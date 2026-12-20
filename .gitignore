@@ -30,3 +30,8 @@ graphify-out/
 .idea/
 .vscode/
 .DS_Store
+
+# Playwright
+web/test-results/
+web/playwright-report/
+web/screenshots/
