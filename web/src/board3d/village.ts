@@ -54,6 +54,11 @@ function facingCenter(x: number, z: number): number {
   return Math.atan2(-x, -z)
 }
 
+/** Only the exterior face emits light, just clear of the plaster. */
+function pane(width: number, height: number, x: number, y: number, z: number, yaw = 0) {
+  return new THREE.PlaneGeometry(width, height).rotateY(yaw).translate(x, y, z)
+}
+
 /** Map panes and tower clock to their halves of the shared light texture. */
 function windowGeometry(panes: THREE.BufferGeometry[], clock?: THREE.BufferGeometry) {
   for (const pane of panes) {
@@ -65,6 +70,55 @@ function windowGeometry(panes: THREE.BufferGeometry[], clock?: THREE.BufferGeome
     for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 + uv.getX(i) * 0.5)
   }
   return merge(clock ? [...panes, clock] : panes)
+}
+
+const DORMER_FRONT = 0.68
+const DORMER_WINDOW_Y = 1.57
+
+/** Fit the cheeks and both layers of the little saddle roof to the main snow plane. */
+function dormer(ridgeY: number, angle: number, snowDepth: number) {
+  const front = DORMER_FRONT
+  const halfWidth = 0.2
+  const eave = 1.73
+  const peak = 1.89
+  const snowY = ridgeY + snowDepth / Math.cos(angle)
+  const slope = Math.tan(angle)
+  const base = snowY - slope * front
+  const backAt = (y: number) => (snowY - y) / slope
+
+  const face = new THREE.Shape()
+  face.moveTo(-halfWidth, base)
+  face.lineTo(halfWidth, base)
+  face.lineTo(halfWidth, eave)
+  face.lineTo(0, peak)
+  face.lineTo(-halfWidth, eave)
+  const walls = [new THREE.ShapeGeometry(face).translate(0, 0, front)]
+  const roof: THREE.BufferGeometry[] = []
+  const snow: THREE.BufferGeometry[] = []
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Shape()
+    cheek.moveTo(-side * front, base)
+    cheek.lineTo(-side * front, eave)
+    cheek.lineTo(-side * backAt(eave), eave)
+    walls.push(new THREE.ShapeGeometry(cheek).rotateY(side * Math.PI / 2).translate(side * halfWidth, 0, 0))
+
+    // Shear the slabs vertically for a flush ridge. Trim the rear edge at each
+    // vertex height, burying the end face just under the snow to avoid z-fighting.
+    function panel(width: number, bottom: number, thickness: number, overhang: number) {
+      const slab = new THREE.BoxGeometry(width, thickness, 1).translate(side * width / 2, thickness / 2, 0)
+      const p = slab.getAttribute('position')
+      for (let i = 0; i < p.count; i++) {
+        const y = peak + bottom + p.getY(i) - Math.abs(p.getX(i)) * (peak - eave) / halfWidth
+        p.setY(i, y)
+        p.setZ(i, p.getZ(i) > 0 ? front + overhang : backAt(y) - 0.005)
+      }
+      slab.computeVertexNormals()
+      return slab
+    }
+    roof.push(panel(0.26, 0, 0.05, 0.07))
+    snow.push(panel(0.25, 0.05, 0.045, 0.06))
+  }
+  return { walls, roof, snow }
 }
 
 function houseGeometries() {
@@ -90,7 +144,7 @@ function houseGeometries() {
   for (const z of [zf, -zf]) {
     for (const y of [0.04, H * 0.52, H - 0.03]) timber.push(box(W + 0.02, t, 0.03, 0, y, z))
     for (const x of [-W / 2 + 0.03, -W / 6, W / 6, W / 2 - 0.03]) timber.push(box(t, H, 0.03, x, H / 2, z))
-    timber.push(box(t, 0.72, 0.03, -W / 3 - 0.02, H * 0.26, z, 0, 0.62))
+    if (z < 0) timber.push(box(t, 0.72, 0.03, -W / 3 - 0.02, H * 0.26, z, 0, 0.62))
     timber.push(box(t, 0.72, 0.03, W / 3 + 0.02, H * 0.26, z, 0, -0.62))
   }
   for (const x of [W / 2 + 0.01, -W / 2 - 0.01]) {
@@ -100,8 +154,10 @@ function houseGeometries() {
 
   const angle = Math.atan2(ridge, D / 2)
   const slabLen = Math.hypot(ridge, D / 2) + 0.2
-  const roof: THREE.BufferGeometry[] = []
-  const snow: THREE.BufferGeometry[] = []
+  const snowOffset = 0.11
+  const snowThickness = 0.07
+  const { walls: cheeks, roof, snow } = dormer(H + ridge, angle, snowOffset + snowThickness / 2)
+  walls.push(...cheeks)
   for (const side of [1, -1]) {
     const theta = side * angle
     const dir = new THREE.Vector3(0, -Math.sin(angle), side * Math.cos(angle))
@@ -110,18 +166,18 @@ function houseGeometries() {
     const r = box(W + 0.3, 0.08, slabLen, 0, 0, 0, theta)
     r.translate(center.x, center.y + normal.y * 0.04, center.z + normal.z * 0.04)
     roof.push(r)
-    const s = box(W + 0.26, 0.07, slabLen - 0.06, 0, 0, 0, theta)
-    s.translate(center.x, center.y + normal.y * 0.11, center.z + normal.z * 0.11)
+    const s = box(W + 0.26, snowThickness, slabLen - 0.06, 0, 0, 0, theta)
+    s.translate(center.x, center.y + normal.y * snowOffset, center.z + normal.z * snowOffset)
     snow.push(s)
   }
   roof.push(box(0.22, 0.55, 0.22, W / 4, H + ridge * 0.75, -0.2)) // chimney
   snow.push(box(0.26, 0.06, 0.26, W / 4, H + ridge * 0.75 + 0.3, -0.2))
 
   const windows: THREE.BufferGeometry[] = []
-  for (const x of [-W / 3 - 0.02, W / 3 + 0.02]) windows.push(box(0.28, 0.3, 0.04, x, H * 0.76, zf + 0.01))
-  windows.push(box(0.26, 0.28, 0.04, -W / 3, H * 0.27, zf + 0.01))
-  windows.push(box(0.26, 0.24, 0.04, 0, H + 0.3, zf - 0.02))
-  for (const x of [-W / 3, W / 3]) windows.push(box(0.26, 0.28, 0.04, x, H * 0.76, -zf - 0.01))
+  for (const x of [-W / 3 - 0.02, W / 3 + 0.02]) windows.push(pane(0.28, 0.3, x, H * 0.76, zf))
+  windows.push(pane(0.26, 0.28, -W / 3, H * 0.27, zf))
+  windows.push(pane(0.26, 0.24, 0, DORMER_WINDOW_Y, DORMER_FRONT + 0.003))
+  for (const x of [-W / 3, W / 3]) windows.push(pane(0.26, 0.28, x, H * 0.76, -zf, Math.PI))
 
   return { walls: merge(walls), timber: merge(timber), roof: merge(roof), snow: merge(snow), windows: windowGeometry(windows) }
 }
@@ -138,8 +194,19 @@ function firGeometries() {
     const c = new THREE.ConeGeometry(t.r, t.h, 9)
     c.translate(0, t.y, 0)
     green.push(c)
-    const s = new THREE.ConeGeometry(t.r * 0.45, t.h * 0.42, 9)
-    s.translate(0, t.y + t.h * 0.31, 0)
+    // Follow the cone down to uneven, overhanging snow tips. The lower
+    // caps need to reach beyond the foot of the next tier to be visible.
+    const cover = t === tiers.at(-1) ? 0.48 : 0.72
+    const s = new THREE.ConeGeometry(t.r * cover, t.h * cover, 9)
+    const p = s.getAttribute('position')
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i)
+      const z = p.getZ(i)
+      if (x === 0 && z === 0) continue
+      const factor = 1 + 0.12 * Math.cos(4 * Math.atan2(x, z) + t.y)
+      p.setXYZ(i, x * factor, t.h * cover * (0.5 - factor), z * factor)
+    }
+    s.translate(0, t.y + t.h * (1 - cover) / 2 + 0.035, 0)
     snow.push(s)
   }
   const trunk = new THREE.CylinderGeometry(0.1, 0.13, 0.4, 7)
@@ -150,14 +217,14 @@ function firGeometries() {
 function lanternGeometries() {
   const post = new THREE.CylinderGeometry(0.035, 0.05, 1.3, 7)
   post.translate(0, 0.65, 0)
-  const cap = new THREE.ConeGeometry(0.1, 0.1, 4)
+  const cap = new THREE.ConeGeometry(0.22, 0.13, 4)
   cap.rotateY(Math.PI / 4)
-  cap.translate(0, 1.56, 0)
+  cap.translate(0, 1.595, 0)
   const base = new THREE.CylinderGeometry(0.1, 0.12, 0.08, 7)
   base.translate(0, 0.04, 0)
-  const lamp = new THREE.SphereGeometry(0.15, 12, 8)
-  lamp.translate(0, 1.4, 0)
-  return { frame: merge([post, cap, base]), lamp }
+  const collar = box(0.25, 0.045, 0.25, 0, 1.26, 0)
+  const lamp = box(0.22, 0.25, 0.22, 0, 1.405, 0)
+  return { frame: merge([post, cap, base, collar]), lamp }
 }
 
 function stripeTexture(): THREE.CanvasTexture {
@@ -242,9 +309,9 @@ function churchGeometries() {
   const clock = new THREE.CylinderGeometry(0.24, 0.24, 0.04, 20)
   clock.rotateX(Math.PI / 2)
   clock.translate(0, 2.75, zf + 0.01)
-  const windows: THREE.BufferGeometry[] = [box(0.3, 0.55, 0.04, 0, 1.65, zf)]
+  const windows: THREE.BufferGeometry[] = [pane(0.3, 0.55, 0, 1.65, zf)]
   for (const x of [W / 2 + 0.01, -W / 2 - 0.01]) {
-    for (const z of [-0.1, -1.0, -1.9]) windows.push(box(0.04, 0.72, 0.3, x, 0.95, z))
+    for (const z of [-0.1, -1.0, -1.9]) windows.push(pane(0.3, 0.72, x, 0.95, z, Math.sign(x) * Math.PI / 2))
   }
   const door = box(0.42, 0.72, 0.04, 0, 0.36, zf)
   return { walls: merge(wallParts), roof: merge(roof), snow: merge(snow), gold, windows: windowGeometry(windows, clock), door }
@@ -427,7 +494,7 @@ const HOUSE_FRONT_WINDOWS = [
   new THREE.Vector3(-0.55, 0.91, 0.7),
   new THREE.Vector3(0.55, 0.91, 0.7),
   new THREE.Vector3(-0.53, 0.32, 0.7),
-  new THREE.Vector3(0, 1.5, 0.68),
+  new THREE.Vector3(0, DORMER_WINDOW_Y, DORMER_FRONT + 0.03),
 ]
 const WALL_COLORS = [0xf0e2c6, 0xf2d9cf, 0xf3e7b8, 0xdfe3ea, 0xf0e2c6, 0xe9d2b4]
 

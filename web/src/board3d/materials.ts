@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { powderTexture, tileEdgeTexture, windowTexture, woodTexture } from './textures'
+import { lanternTexture, powderTexture, tileEdgeTexture, windowTexture, woodTexture } from './textures'
 import { FIELD_META } from '../board/fields'
 
 /** Palette (see docs/art-direction.md): fir green, bordeaux, warm gold, snow white, deep blue. */
@@ -15,7 +15,7 @@ export const COLORS = {
   deepBlue: 0x14213d,
   stone: 0xfff8eb,
   wood: 0xffe6ca,
-  timber: 0x3b261b,
+  timber: 0x925f51,
   plaster: 0xf0e2c6,
   roof: 0x8a3a2a,
   skin: 0xf1c3a0,
@@ -34,6 +34,7 @@ const std = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterial
 /** All shared materials. Created once per scene and disposed with it. */
 export function createMaterials() {
   const powder = powderTexture()
+  const wood = woodTexture()
   return {
     ground: std(0xffffff, { vertexColors: true, map: powder, roughness: 1 }),
     snow: std(0xffffff, { map: powder, roughness: 0.95 }),
@@ -48,15 +49,15 @@ export function createMaterials() {
     gold: std(COLORS.gold, { metalness: 0.5, roughness: 0.35, emissive: 0x4a3000, emissiveIntensity: 0.4 }),
     fir: std(COLORS.firGreen, { roughness: 0.9 }),
     firDark: std(COLORS.firDark, { roughness: 0.9 }),
-    wood: std(COLORS.wood, { map: woodTexture(), emissive: 0x301204 }),
-    timber: std(COLORS.timber),
+    wood: std(COLORS.wood, { map: wood, emissive: 0x301204 }),
+    timber: std(COLORS.timber, { map: wood, emissive: 0x210f08 }),
     plaster: std(COLORS.plaster, { roughness: 0.95 }),
     roof: std(COLORS.roof),
     walls: std(0xffffff, { map: powder, roughness: 0.95, emissive: 0x462306 }), // tinted per instance
     slate: std(COLORS.slate, { roughness: 0.85 }),
     // Lit windows, lamps and bulbs: unlit colors that bypass tone mapping so they glow.
     window: new THREE.MeshBasicMaterial({ map: windowTexture(), toneMapped: false }),
-    lamp: new THREE.MeshBasicMaterial({ color: 0xffe3a6, toneMapped: false }),
+    lamp: new THREE.MeshBasicMaterial({ map: lanternTexture(), toneMapped: false }),
     red: std(COLORS.red, { roughness: 0.6 }),
     bordeaux: std(COLORS.bordeaux, { roughness: 0.7 }),
     white: std(0xfafafa, { roughness: 0.9 }),

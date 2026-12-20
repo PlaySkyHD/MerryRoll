@@ -40,6 +40,8 @@ Feldsymbole: Stern gold, Frage violett `#7b3fa8`, Aktion rot `#b0283a` (Glocke),
 - Mitte: Tannenbaum aus sechs unregelmäßigen Ebenen mit verschneiten Zweigspitzen, bunten Kugeln (instanziert), Geschenken auf einem Schneehügel (nur Deko) und 5 Lichterketten (unten = Etappe 1). Unbeleuchtete Birnen bleiben gedämpft sichtbar; leuchtende Ketten strahlen warm mit Halo und funkeln leicht (nicht bei reduzierter Bewegung). Der Stern glimmt immer etwas und strahlt bei 5/5 hell.
 - Drumherum: Häuserreihe mit Fachwerk und Schneedächern direkt hinter dem Brett, Kirche mit Turm in der hinteren linken Ecke, Tannen, Laternen, zwei Marktstände mit Lichterketten, ferne Schneehügel, leichter Schneefall. Hohe Objekte nur hinter oder seitlich des Bretts.
 
+Die Fachwerkhäuser haben seitliche Giebel. Auf der vorderen Dachschräge sitzt eine Gaube mit verputzten Seitenwänden und verschneitem Satteldach. Der Anschluss folgt der geneigten Schneeoberfläche. Nur die Außenseite der Fenster leuchtet. Das Fachwerk nutzt die Holztextur der Marktstände. Die Laternen haben vier gerahmte Glasscheiben unter einem dunklen Spitzdach, die Dorftannen unregelmäßige Schneeränder auf allen drei Aststufen.
+
 ## Figuren
 
 Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette:
@@ -77,6 +79,7 @@ Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette
 - Geteilte Geometrien und Materialien; Platten, Symbole, Häuser, Tannen, Laternen, Stände, Kugeln, Geschenke und Birnen als InstancedMesh; Figurenteile werden je Material zu einem Mesh verschmolzen.
 - Gemessen (SwiftShader, `?debug`): vorher 244 Draw Calls / 134 k Dreiecke, nachher 141 Draw Calls / 161 k Dreiecke (jeweils inkl. Schattenpass).
 - Materialvergleich in der Proberunde (Chromium/SwiftShader, 1366×1024, DPR 2, reduzierte Bewegung, `?debug`): 141 → 140 Draw Calls, 160 778 → 163 466 Dreiecke, 15 → 19 Texturen. Der Weg ist Teil des feineren Bodengitters. Keine FPS-Messung am iPad.
+- Zweite Dorfrunde unter denselben Bedingungen (Proberunde, Brettübersicht, inklusive Schattenpass) mit 140 → 140 Draw Calls, 163 466 → 162 406 Dreiecken und 19 → 20 Texturen. Neu ist nur das Laternenglas mit 32×32 px (rund 5,3 KiB RGBA8 inklusive Mipmaps). Keine zusätzlichen Render-Pässe. Die Bildrate auf dem iPad bleibt offen.
 - Farbtexturen mit sRGB und Mipmaps. Größte Kachel 256×256 für die Körnung. Markise und Körnung verwenden zweifache Anisotropie, die Würfelseiten vierfache.
 - Schneefall ≤ 600 Partikel (Standard 450).
 - Größenänderung über ResizeObserver; bei `webglcontextlost` Wechsel auf das 2D-Brett; `dispose()` gibt Renderer, GPU-Ressourcen, Listener und Tweens frei.
@@ -84,4 +87,4 @@ Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette
 
 ## Assets und Lizenzen
 
-Keine externen Assets: alle Formen, Texturen (Schneekörnung, Plattenränder, Fenster und Turmuhr, Holzmaserung, Würfelaugen, Markisenstreifen, Schneeflocken, Glanz) entstehen zur Laufzeit per Code bzw. Canvas. Keine Schriftdateien (Systemschriften), keine Downloads zur Laufzeit. Bibliotheken: three (MIT), gsap („Standard 'no charge' license“, https://gsap.com/standard-license), vue/vue-router (MIT).
+Keine externen Assets: alle Formen, Texturen (Schneekörnung, Plattenränder, Fenster und Turmuhr, Laternenglas, Holzmaserung, Würfelaugen, Markisenstreifen, Schneeflocken, Glanz) entstehen zur Laufzeit per Code bzw. Canvas. Keine Schriftdateien (Systemschriften), keine Downloads zur Laufzeit. Bibliotheken: three (MIT), gsap („Standard 'no charge' license“, https://gsap.com/standard-license), vue/vue-router (MIT).

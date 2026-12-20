@@ -113,3 +113,17 @@ export function woodTexture() {
     }
   })
 }
+
+/** One backlit pane per side of the lantern, with narrow dark corner bars. */
+export function lanternTexture() {
+  return paintTexture(32, 32, (g) => {
+    const glass = g.createRadialGradient(16, 18, 3, 16, 18, 22)
+    glass.addColorStop(0, '#fffde2')
+    glass.addColorStop(0.6, '#ffdc85')
+    glass.addColorStop(1, '#e78a32')
+    g.fillStyle = '#412622'
+    g.fillRect(0, 0, 32, 32)
+    g.fillStyle = glass
+    g.fillRect(2, 0, 28, 32)
+  })
+}
