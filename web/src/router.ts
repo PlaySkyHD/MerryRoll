@@ -1,0 +1,12 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import StartView from './views/StartView.vue'
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', name: 'start', component: StartView },
+    // Lazy: the board chunk (and, inside it, the three.js chunk) loads only on /board.
+    { path: '/board', name: 'board', component: () => import('./views/BoardPage.vue') },
+    { path: '/play', name: 'play', component: () => import('./views/PlayView.vue') },
+  ],
+})
