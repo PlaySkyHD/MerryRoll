@@ -2,23 +2,17 @@ import * as THREE from 'three'
 import { gsap } from 'gsap'
 import type { BoardField, BoardView, Figure, PlayerSummary } from '../types/views'
 import { defaultFields } from '../board/fields'
-import {
-  crowdScale,
-  DEFAULT_LOOP,
-  figureSlots,
-  hopPath,
-  loopPoints,
-  stepsBetween,
-  type FigureSlot,
-} from '../board/layout'
+import { DEFAULT_LOOP, hopPath, loopPoints, stepsBetween } from '../board/layout'
 import { dieRestRotation, dieRollRotation } from '../board/dice'
 import { AnimationTracker } from './anim'
 import { resolvePixelRatio, TIMING } from './config'
 import { buildDie } from './die'
 import { buildFigure, createFigureGeometries } from './figures'
+import { arrangeCrowd } from './crowd'
+import { createHaloMaterial, haloScale } from './glow'
 import { createMaterials } from './materials'
 import { createSnowfall } from './snow'
-import { buildTiles, TILE_DEPTH, TILE_TOP, TILE_WIDTH, type BoardTiles } from './tiles'
+import { buildTiles, TILE_TOP, type BoardTiles } from './tiles'
 import { buildTree } from './tree'
 import { buildVillage } from './village'
 
@@ -54,6 +48,13 @@ export interface BoardScene {
   /** Jumps all running animations to their end state. */
   skipAnimations(): void
   setReducedMotion(reduced: boolean): void
+  /**
+   * Optional: CSS px covered at the bottom by an open panel (e.g. up to 45 %
+   * of the height). If the active figure would be hidden, the view eases up
+   * just enough to keep it visible; 0 (default, or never called) keeps the
+   * regular framing from `viewInsets`.
+   */
+  setFocusInset(bottomPx: number): void
   /** Releases renderer, GPU resources, listeners and tweens. */
   dispose(): void
 }
@@ -62,11 +63,19 @@ export interface BoardScene {
 export const CONTEXT_LOST_EVENT = 'boardscene:contextlost'
 
 const CAMERA_FOV = 30
-const CAMERA_ELEVATION = THREE.MathUtils.degToRad(49)
+const CAMERA_ELEVATION = THREE.MathUtils.degToRad(45)
+/** Share of spare vertical room placed above the board (shows the village behind it). */
+const FRAME_TOP_BIAS = 0.8
 const TREE_Z = 0.4
 const DIE_HOME = new THREE.Vector3(0, 0, 2.45)
 const DIE_SIZE = 0.62
 const HOP_HEIGHT = 0.75
+const NIGHT_FOG = 0x16244a
+
+interface Slot {
+  pos: THREE.Vector3
+  scale: number
+}
 
 interface FigureEntry {
   seat: number
@@ -80,9 +89,9 @@ function backgroundTexture(): THREE.CanvasTexture {
   c.height = 256
   const g = c.getContext('2d')!
   const grad = g.createLinearGradient(0, 0, 0, 256)
-  grad.addColorStop(0, '#0c1630')
-  grad.addColorStop(0.55, '#1d2d55')
-  grad.addColorStop(1, '#3b4c78')
+  grad.addColorStop(0, '#070e24')
+  grad.addColorStop(0.6, '#101d40')
+  grad.addColorStop(1, '#16244a')
   g.fillStyle = grad
   g.fillRect(0, 0, 2, 256)
   const tex = new THREE.CanvasTexture(c)
@@ -109,15 +118,18 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
   const scene = new THREE.Scene()
   scene.background = backgroundTexture()
-  scene.fog = new THREE.Fog(0x2a3a66, 30, 58)
+  // Fog fades the village edge and hills into the night; distances follow the camera (see fitCamera).
+  scene.fog = new THREE.Fog(NIGHT_FOG, 40, 70)
 
-  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.5, 120)
+  const camera = new THREE.PerspectiveCamera(CAMERA_FOV, 1, 0.5, 140)
   const cameraTarget = new THREE.Vector3(0, 0.4, 0.2)
 
-  // Lighting: hemisphere fill + one warm shadow-casting key light (+ tree glow point light).
-  scene.add(new THREE.HemisphereLight(0x9fb4e6, 0x3a3040, 0.95))
-  const key = new THREE.DirectionalLight(0xffd7a3, 2.6)
-  key.position.set(5, 14, 9)
+  // Evening lighting: cool sky/snow fill, a cool moon key light (the only shadow caster),
+  // a soft warm front fill so tiles and figures read, plus the tree's point light.
+  // Windows, lanterns and fairy lights are emissive/unlit materials with additive halos.
+  scene.add(new THREE.HemisphereLight(0x7088c8, 0x1c1e36, 0.9))
+  const key = new THREE.DirectionalLight(0xa8bcff, 1.05)
+  key.position.set(-6, 14, 7)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
   key.shadow.camera.left = -14
@@ -129,13 +141,17 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   key.shadow.bias = -0.0006
   key.shadow.normalBias = 0.02
   scene.add(key, key.target)
+  const fill = new THREE.DirectionalLight(0xffcf98, 0.6)
+  fill.position.set(3, 6, 14)
+  scene.add(fill, fill.target)
 
   const mats = createMaterials()
   const figureGeo = createFigureGeometries()
   const loop = DEFAULT_LOOP
 
-  scene.add(buildVillage(mats, loop))
-  const tree = buildTree(mats)
+  const haloMaterial = createHaloMaterial()
+  scene.add(buildVillage(mats, loop, { haloMaterial }))
+  const tree = buildTree(mats, haloMaterial)
   tree.group.position.z = TREE_Z
   scene.add(tree.group)
 
@@ -172,14 +188,27 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
   // ---------- figures & layout ----------
 
-  function slotPosition(slot: FigureSlot): THREE.Vector3 {
-    return tiles
-      .fieldCenter(slot.field)
-      .add(new THREE.Vector3(slot.offset.dx * TILE_WIDTH, 0, slot.offset.dz * TILE_DEPTH))
+  function slotPosition(slot: Slot): THREE.Vector3 {
+    return slot.pos.clone()
   }
 
-  function currentSlots(): Map<number, FigureSlot> {
-    return figureSlots([...positions].map(([seat, position]) => ({ seat, position })))
+  /** Where every figure stands: crowded fields arrange on an arc, the active figure in front. */
+  function currentSlots(): Map<number, Slot> {
+    const byField = new Map<number, number[]>()
+    for (const [seat, field] of positions) {
+      const list = byField.get(field) ?? []
+      list.push(seat)
+      byField.set(field, list)
+    }
+    const result = new Map<number, Slot>()
+    for (const [field, seats] of byField) {
+      seats.sort((a, b) => a - b)
+      const center = tiles.fieldCenter(field)
+      for (const [seat, c] of arrangeCrowd(seats, activeSeat)) {
+        result.set(seat, { pos: center.clone().add(new THREE.Vector3(c.dx, 0, c.dz)), scale: c.scale })
+      }
+    }
+    return result
   }
 
   function placeAllInstant() {
@@ -187,7 +216,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       const f = figures.get(seat)
       if (!f) continue
       f.root.position.copy(slotPosition(slot))
-      f.root.scale.setScalar(crowdScale(slot.count))
+      f.root.scale.setScalar(slot.scale)
     }
   }
 
@@ -198,7 +227,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       const f = figures.get(seat)
       if (!f) continue
       const p = slotPosition(slot)
-      const s = crowdScale(slot.count)
+      const s = slot.scale
       if (f.root.position.distanceToSquared(p) < 1e-6 && Math.abs(f.root.scale.x - s) < 1e-6) continue
       tl.to(f.root.position, { x: p.x, y: p.y, z: p.z, duration: TIMING.rearrange, ease: 'power2.out' }, at)
       tl.to(f.root.scale, { x: s, y: s, z: s, duration: TIMING.rearrange, ease: 'power2.out' }, at)
@@ -227,6 +256,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       if (existing && existing.figure === p.figure) continue
       if (existing) {
         scene.remove(existing.root)
+        disposeObject(existing.root)
       }
       const root = buildFigure(p.figure, figureGeo, mats)
       scene.add(root)
@@ -238,6 +268,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     for (const [seat, f] of figures) {
       if (!seen.has(seat)) {
         scene.remove(f.root)
+        disposeObject(f.root)
         figures.delete(seat)
         positions.delete(seat)
       }
@@ -276,8 +307,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     for (const p of view.players) positions.set(p.seat, p.position)
 
     if (!animate || reduced || moving.length === 0) {
-      if (moving.length > 0 && animate) {
-        // Reduced motion: short glide instead of hops.
+      if (animate && (moving.length > 0 || !reduced)) {
+        // Reduced motion: short glide instead of hops; otherwise e.g. a new active figure steps forward.
         const tl = gsap.timeline()
         addRearrange(tl, 0, null)
         tracker.add({ anim: tl, finish: placeAllInstant })
@@ -300,7 +331,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
           // Long jumps (corrections): shrink away and pop up at the target.
           tl.to(f.root.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.2 }, 0)
           tl.set(f.root.position, { x: end.x, y: end.y, z: end.z }, 0.2)
-          const s = crowdScale(slot.count)
+          const s = slot.scale
           tl.to(f.root.scale, { x: s, y: s, z: s, duration: 0.25, ease: 'back.out(2)' }, 0.2)
         }
       }
@@ -397,7 +428,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
           addRearrange(tl, hopStart, seat)
           positions.set(seat, to)
           const end = slotPosition(slots.get(seat)!)
-          const endScale = crowdScale(slots.get(seat)!.count)
+          const endScale = slots.get(seat)!.scale
           if (steps > 0) {
             tl.to(entry.root.scale, { x: 1, y: 1, z: 1, duration: 0.15 }, hopStart)
             addHops(tl, entry, hopPath(from, steps, n), end, hopStart)
@@ -473,12 +504,74 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     }
     placeCamera(hi)
     const e = extents()
-    const contentCenter = (e.maxY + e.minY) / 2
-    const bandCenter = (bandTop + bandBottom) / 2
-    const offsetY = ((bandCenter - contentCenter) * h) / 2
-    const offsetX = ((0 - (e.maxX + e.minX) / 2) * w) / 2
-    camera.setViewOffset(w, h, -offsetX, offsetY, w, h)
+    // Anchor the board low in the free band so the spare room shows the village above it.
+    const slack = Math.max(0, bandTop - bandBottom - (e.maxY - e.minY))
+    const shift = bandTop - slack * FRAME_TOP_BIAS - e.maxY
+    baseOffsetY = (shift * h) / 2
+    baseOffsetX = ((0 - (e.maxX + e.minX) / 2) * w) / 2
+    focusShift = focusTarget()
+    applyViewOffset()
+    // Fog starts behind the board and swallows the village edge and the hills.
+    const dist = camera.position.distanceTo(cameraTarget)
+    const fog = scene.fog as THREE.Fog
+    fog.near = dist + 9
+    fog.far = dist + 34
+    haloMaterial.uniforms.scale!.value = haloScale(renderer.getDrawingBufferSize(drawSize).y, CAMERA_FOV)
+  }
+
+  // ---------- focus inset (optional, wired by the overlay owner) ----------
+
+  const drawSize = new THREE.Vector2()
+  let baseOffsetX = 0
+  let baseOffsetY = 0
+  /** CSS px covered at the bottom by an open panel (0 = only the regular HUD). */
+  let focusBottom = 0
+  /** Current upward shift in CSS px (eased towards focusTarget()). */
+  let focusShift = 0
+  const focusProbe = new THREE.Vector3()
+
+  function applyViewOffset() {
+    const w = Math.max(1, canvas.clientWidth)
+    const h = Math.max(1, canvas.clientHeight)
+    camera.setViewOffset(w, h, -baseOffsetX, baseOffsetY + focusShift, w, h)
     camera.updateProjectionMatrix()
+  }
+
+  /**
+   * Upward shift (CSS px) so the active figure stays above a panel covering
+   * `focusBottom` px. Only as much as needed, never more than the extra cover.
+   */
+  function focusTarget(): number {
+    const h = Math.max(1, canvas.clientHeight)
+    const extra = focusBottom - insets.bottom
+    if (extra <= 0) return 0
+    const active = activeSeat !== null ? figures.get(activeSeat) : undefined
+    if (!active) return 0
+    // Project the figure's feet with the unshifted view.
+    camera.setViewOffset(Math.max(1, canvas.clientWidth), h, -baseOffsetX, baseOffsetY, Math.max(1, canvas.clientWidth), h)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    focusProbe.copy(active.root.position).project(camera)
+    const feetPx = ((1 - focusProbe.y) / 2) * h
+    const panelTop = h - focusBottom - 24
+    const shift = Math.min(extra, Math.max(0, feetPx - panelTop))
+    applyViewOffset()
+    return shift
+  }
+
+  function updateFocus(dt: number) {
+    if (focusBottom <= insets.bottom && focusShift === 0) return
+    const target = focusTarget()
+    const next = reduced ? target : focusShift + (target - focusShift) * Math.min(1, dt * 6)
+    if (Math.abs(next - focusShift) < 0.25 && Math.abs(target - next) < 0.25) {
+      if (focusShift !== target) {
+        focusShift = target
+        applyViewOffset()
+      }
+      return
+    }
+    focusShift = next
+    applyViewOffset()
   }
 
   function resize() {
@@ -496,6 +589,21 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
   // ---------- render loop ----------
 
+  // `?debug`: expose renderer statistics (draw calls, triangles) for the iPad budget.
+  const debugInfo = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug')
+  let lastInfo = 0
+  function reportInfo() {
+    const info = {
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
+    }
+    ;(window as unknown as { __boardInfo?: typeof info }).__boardInfo = info
+    console.info(`[board3d] calls=${info.calls} triangles=${info.triangles} geometries=${info.geometries} textures=${info.textures} programs=${info.programs}`)
+  }
+
   let raf = 0
   let last = performance.now()
   let time = 0
@@ -505,6 +613,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     last = now
     time += dt
     if (snow && !reduced) snow.update(dt)
+    tree.update(time, reduced)
+    updateFocus(dt)
     const active = activeSeat !== null ? figures.get(activeSeat) : undefined
     if (active) {
       ring.visible = true
@@ -515,6 +625,10 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       ring.visible = false
     }
     renderer.render(scene, camera)
+    if (debugInfo && now - lastInfo > 2000) {
+      lastInfo = now
+      reportInfo()
+    }
   }
   raf = requestAnimationFrame(frame)
 
@@ -564,6 +678,10 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     playRoll,
     skipAnimations() {
       if (!disposed) tracker.skipAll()
+    },
+    setFocusInset(bottomPx: number) {
+      if (disposed) return
+      focusBottom = Number.isFinite(bottomPx) ? Math.max(0, bottomPx) : 0
     },
     setReducedMotion(b: boolean) {
       reduced = b

@@ -1,14 +1,16 @@
 # Art Direction – Spielbrett (iPad)
 
-Leitbild: verschneites deutsches Weihnachtsdorf als Miniatur auf dem Tisch. Warmes Licht, Spielzeugfiguren, ruhige Bewegung. Lesbarkeit aus 1–2 m Abstand geht vor Detail.
+Leitbild: verschneites deutsches Weihnachtsdorf als Miniatur auf dem Tisch am Abend – tiefblaue Nacht, warm leuchtende Fenster, Laternen und Lichterketten, Spielzeugfiguren, ruhige Bewegung. Lesbarkeit aus 1–2 m Abstand geht vor Detail.
 
 Umsetzung: `web/src/board3d/` (Three.js + GSAP), 2D-Fallback `web/src/board2d/`, HUD `web/src/components/hud/`.
 
 ## Kamera
 
-- Perspektive, FOV 30°, Blick von vorn, ca. 49° erhöht („leicht isometrische“ Tischsicht), keine Kamerafahrten im Spiel.
+- Perspektive, FOV 30°, Blick von vorn, ca. 45° erhöht („leicht isometrische“ Tischsicht), keine Kamerafahrten im Spiel.
 - Start (Feld 0) vorn Mitte, Zählrichtung nach rechts und hinten herum.
-- Der Rundweg wird bei jeder Größe automatisch eingepasst; der Bereich unter dem HTML‑HUD (oben 64 px, unten 104 px) wird freigehalten.
+- Der Rundweg wird bei jeder Größe automatisch eingepasst; der Bereich unter dem HTML‑HUD (oben 64 px, unten 172 px) wird freigehalten. Hauptziel ist das iPad Pro 12,9″ (1366×1024 CSS‑px), 1024×768 und 1180×820 müssen ebenfalls passen.
+- Freier Platz in der Höhe geht zu 80 % nach oben: hinter dem Brett erscheint die Häuserreihe vollständig; nur die Kirche in der Ecke darf angeschnitten sein.
+- Optional `setFocusInset(px)`: Deckt ein offenes Panel mehr als den HUD-Bereich ab, schiebt sich das Bild nur so weit hoch, dass die aktive Figur sichtbar bleibt.
 - Der Baum ist so niedrig und so weit vorn, dass er keine hinteren Felder verdeckt.
 
 ## Farben
@@ -19,7 +21,15 @@ Umsetzung: `web/src/board3d/` (Three.js + GSAP), 2D-Fallback `web/src/board2d/`,
 | Bordeaux (Startfeld, Stände, Topf) | `#7a1f2b` |
 | Warmgold (Sterne, Lichter, Akzente) | `#e0a526`, Licht `#ffc874` |
 | Schneeweiß | `#f4f6fb` |
-| Tiefblau (Himmel, Schatten, HUD) | `#14213d`, Nacht `#0c1630` |
+| Tiefblau (Himmel, Schatten, HUD) | `#14213d`, Nacht `#0c1630`, Nebel `#16244a` |
+| Fensterlicht | `#ffbf5e` (ungetönt, leuchtet) |
+
+## Abendstimmung
+
+- Kühles Hemisphärenlicht und kühles Mondlicht (einziger Schattenwerfer), weiches warmes Frontlicht, damit Felder und Figuren lesbar bleiben.
+- Boden: Schnee um das Brett mondhell, zum Dorfrand hin in Nachtblau verlaufend (Vertex-Farben), Nebel schluckt Hügel und Rand.
+- Fenster, Laternen, Lichterketten: unbeleuchtete (`toneMapped: false`) Materialien plus additive Halos (ein Points-Objekt) und warme Lichtpfützen am Boden (eine InstancedMesh) statt echter Lichter.
+- Lesbarkeit zuerst: Schneekappen der Felder und Symbole leuchten leicht in Eigenfarbe; Symbole sind um ~17° zur Kamera geneigt.
 
 Feldsymbole: Stern gold, Frage violett `#7b3fa8`, Aktion rot `#b0283a` (Glocke), Wichtel grün `#2f8a3c` (Wichtelmütze), Schnee blau `#2f6fb5` (Schneeflocke). Keine Geschenksymbole auf dem Brett – Geschenke gibt es nur in der Bescherung.
 
@@ -27,8 +37,8 @@ Feldsymbole: Stern gold, Frage violett `#7b3fa8`, Aktion rot `#b0283a` (Glocke),
 
 - 24 erhabene, verschneite Steinplatten auf einem Superellipsen-Rundweg mit gleichen Abständen; Symbole plastisch, aufrecht zur Kamera, ca. 60 % der Plattenbreite.
 - Startfeld: bordeauxfarbener Stein und Wimpel.
-- Mitte: Tannenbaum mit 5 Lichterketten (unten = Etappe 1). Unbeleuchtete Birnen bleiben dunkel sichtbar, damit der Fortschritt lesbar ist; bei 5/5 leuchtet der Stern.
-- Drumherum: Fachwerkhäuser, Tannen, Laternen, zwei Marktstände, ferne Schneehügel, leichter Schneefall. Hohe Objekte nur hinter oder seitlich des Bretts.
+- Mitte: Tannenbaum aus sechs unregelmäßigen Ebenen mit verschneiten Zweigspitzen, bunten Kugeln (instanziert), Geschenken auf einem Schneehügel (nur Deko) und 5 Lichterketten (unten = Etappe 1). Unbeleuchtete Birnen bleiben gedämpft sichtbar; leuchtende Ketten strahlen warm mit Halo und funkeln leicht (nicht bei reduzierter Bewegung). Der Stern glimmt immer etwas und strahlt bei 5/5 hell.
+- Drumherum: Häuserreihe mit Fachwerk und Schneedächern direkt hinter dem Brett, Kirche mit Turm in der hinteren linken Ecke, Tannen, Laternen, zwei Marktstände mit Lichterketten, ferne Schneehügel, leichter Schneefall. Hohe Objekte nur hinter oder seitlich des Bretts.
 
 ## Figuren
 
@@ -42,7 +52,7 @@ Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette
 | Schneemann | drei Kugeln, Zylinder, Karottennase |
 | Lebkuchen | flach, ausgestreckte Arme, Zuckerguss |
 
-- Mehrere Figuren auf einem Feld stehen nebeneinander im Zickzack (vorn/hinten versetzt) und werden bei 4–5 Figuren auf 68 % verkleinert; keine Figur verdeckt eine andere vollständig.
+- Mehrere Figuren auf einem Feld (3D): die aktive Figur (sonst der kleinste Sitz) steht vorn Mitte und etwas größer, die übrigen auf einem flachen Bogen dahinter; Skalierung 84/76/68/62 % für 2–5 Figuren (`board3d/crowd.ts`). Das 2D-Brett nutzt weiter das Zickzack aus `board/layout.ts`.
 - Aktive Figur: pulsierender goldener Ring auf dem Feld.
 - Keine kopierten Figuren oder Marken.
 
@@ -63,8 +73,9 @@ Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette
 ## Performance-Budget (iPad)
 
 - Pixel Ratio Standard `min(devicePixelRatio, 1.5)`, maximal 2.
-- Genau 1 schattenwerfendes Richtungslicht (Shadow Map 2048), 1 Punktlicht (Baum), sonst Hemisphärenlicht.
-- Geteilte Geometrien und Materialien; Platten, Symbole, Häuser, Tannen, Laternen, Stände und Lichterkettenbirnen als InstancedMesh.
+- Genau 1 schattenwerfendes Richtungslicht (Shadow Map 2048), 1 Punktlicht (Baum), 1 schattenloses Frontlicht, sonst Hemisphärenlicht.
+- Geteilte Geometrien und Materialien; Platten, Symbole, Häuser, Tannen, Laternen, Stände, Kugeln, Geschenke und Birnen als InstancedMesh; Figurenteile werden je Material zu einem Mesh verschmolzen.
+- Gemessen (SwiftShader, `?debug`): vorher 244 Draw Calls / 134 k Dreiecke, nachher 141 Draw Calls / 161 k Dreiecke (jeweils inkl. Schattenpass).
 - Schneefall ≤ 600 Partikel (Standard 450).
 - Größenänderung über ResizeObserver; bei `webglcontextlost` Wechsel auf das 2D-Brett; `dispose()` gibt Renderer, GPU-Ressourcen, Listener und Tweens frei.
 - Three.js liegt in eigenem Chunk und wird nur auf `/board` geladen.

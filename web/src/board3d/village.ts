@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { loopPoints, type LoopShape } from '../board/layout'
-import { COLORS, type Materials } from './materials'
+import type { Materials } from './materials'
+import { createHalos, createLightPools, type HaloSpec, type PoolSpec } from './glow'
 
 /**
  * Procedural village around the board: snow ground, trodden path under the
@@ -178,11 +179,105 @@ function stallGeometries() {
   return { counter: merge([counter, posts]), roof, goods }
 }
 
-export function buildVillage(mats: Materials, loop: LoopShape): THREE.Group {
+/** Village church: nave with gable roof, tower with slate spire, gold cross, lit windows and clock. */
+function churchGeometries() {
+  const W = 1.9
+  const H = 1.6
+  const D = 3.0
+  const ridge = 0.9
+  const naveZ = -1.0
+  const walls: THREE.BufferGeometry[] = [box(W, H, D, 0, H / 2, naveZ)]
+  const tri = new THREE.Shape()
+  tri.moveTo(-W / 2, 0)
+  tri.lineTo(W / 2, 0)
+  tri.lineTo(0, ridge)
+  tri.closePath()
+  const gable = new THREE.ExtrudeGeometry(tri, { depth: D, bevelEnabled: false })
+  gable.translate(0, H, naveZ - D / 2)
+  walls.push(box(0.95, 3.4, 0.95, 0, 1.7, 0.75)) // tower
+  // ExtrudeGeometry is non-indexed: merge everything non-indexed.
+  const wallParts = [...walls.map((g) => g.toNonIndexed()), gable]
+  walls.forEach((g) => g.dispose())
+
+  const angle = Math.atan2(ridge, W / 2)
+  const slabLen = Math.hypot(ridge, W / 2) + 0.18
+  const roof: THREE.BufferGeometry[] = []
+  const snow: THREE.BufferGeometry[] = []
+  for (const side of [1, -1]) {
+    const normal = new THREE.Vector3(side * Math.sin(angle), Math.cos(angle), 0)
+    const center = new THREE.Vector3((side * W) / 4, H + ridge / 2, naveZ)
+    const r = box(slabLen, 0.08, D + 0.2, 0, 0, 0, 0, -side * angle)
+    r.translate(center.x + normal.x * 0.05, center.y + normal.y * 0.05, center.z)
+    roof.push(r)
+    const s = box(slabLen - 0.06, 0.07, D + 0.14, 0, 0, 0, 0, -side * angle)
+    s.translate(center.x + normal.x * 0.12, center.y + normal.y * 0.12, center.z)
+    snow.push(s)
+  }
+  const spire = new THREE.ConeGeometry(0.74, 1.8, 4)
+  spire.rotateY(Math.PI / 4)
+  spire.translate(0, 3.4 + 0.9, 0.75)
+  roof.push(spire)
+  snow.push(box(1.05, 0.07, 1.05, 0, 3.43, 0.75))
+
+  const gold = merge([
+    new THREE.SphereGeometry(0.08, 10, 8).translate(0, 5.24, 0.75),
+    box(0.05, 0.36, 0.05, 0, 5.46, 0.75),
+    box(0.22, 0.05, 0.05, 0, 5.5, 0.75),
+  ])
+  const zf = 0.75 + 0.48
+  const clock = new THREE.CylinderGeometry(0.24, 0.24, 0.04, 20)
+  clock.rotateX(Math.PI / 2)
+  clock.translate(0, 2.75, zf + 0.01)
+  const windows: THREE.BufferGeometry[] = [clock, box(0.3, 0.55, 0.04, 0, 1.65, zf)]
+  for (const x of [W / 2 + 0.01, -W / 2 - 0.01]) {
+    for (const z of [-0.1, -1.0, -1.9]) windows.push(box(0.04, 0.72, 0.3, x, 0.95, z))
+  }
+  const door = box(0.42, 0.72, 0.04, 0, 0.36, zf)
+  return { walls: merge(wallParts), roof: merge(roof), snow: merge(snow), gold, windows: merge(windows), door }
+}
+
+/** Maps a local point of an object placed at `p` (rotation about y, uniform scale) to world space. */
+function toWorld(local: THREE.Vector3, p: Placement): THREE.Vector3 {
+  return local
+    .clone()
+    .multiplyScalar(p.scale ?? 1)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), p.rotY ?? 0)
+    .add(new THREE.Vector3(p.x, 0, p.z))
+}
+
+export interface VillageOptions {
+  /** Shared additive halo material (see glow.ts). */
+  haloMaterial: THREE.ShaderMaterial
+}
+
+/** Night ground: snow lit around the board, fading to deep blue towards the village edge. */
+function groundGeometry(): THREE.BufferGeometry {
+  const g = new THREE.RingGeometry(0, 40, 72, 28)
+  const pos = g.getAttribute('position')
+  const colors = new Float32Array(pos.count * 3)
+  const lit = new THREE.Color(0xb6c4e4)
+  const mid = new THREE.Color(0x7484b0)
+  const dark = new THREE.Color(0x1a274d)
+  const c = new THREE.Color()
+  for (let i = 0; i < pos.count; i++) {
+    // The ring lies in XY; after laying it flat, -y becomes +z.
+    const x = pos.getX(i)
+    const z = -pos.getY(i)
+    const e = Math.hypot(x / 9.6, (z - 0.3) / 6.4)
+    if (e < 1) c.copy(lit)
+    else if (e < 1.5) c.copy(lit).lerp(mid, (e - 1) / 0.5)
+    else c.copy(mid).lerp(dark, Math.min(1, (e - 1.5) / 0.9))
+    c.toArray(colors, i * 3)
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  return g
+}
+
+export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOptions): THREE.Group {
   const group = new THREE.Group()
   group.name = 'village'
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), mats.ground)
+  const ground = new THREE.Mesh(groundGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }))
   ground.rotation.x = -Math.PI / 2
   ground.receiveShadow = true
   group.add(ground)
@@ -207,34 +302,51 @@ export function buildVillage(mats: Materials, loop: LoopShape): THREE.Group {
   outer.holes.push(hole)
   const path = new THREE.Mesh(
     new THREE.ShapeGeometry(outer),
-    new THREE.MeshStandardMaterial({ color: 0xc9d2e3, roughness: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0xa9b5d0, roughness: 1 }),
   )
   path.rotation.x = -Math.PI / 2
   path.position.y = 0.01
   path.receiveShadow = true
   group.add(path)
 
-  // Houses: behind the board and on the sides, facing the center.
-  const housePlaces: Placement[] = [
-    { x: -8.6, z: -7.2, scale: 1.1 },
-    { x: -5.6, z: -7.9, scale: 1.25 },
-    { x: -2.2, z: -8.4, scale: 1.0 },
-    { x: 1.4, z: -8.6, scale: 1.3 },
-    { x: 4.9, z: -8.0, scale: 1.05 },
-    { x: 8.2, z: -7.0, scale: 1.2 },
-    { x: -11.2, z: -3.0, scale: 1.1 },
-    { x: 11.4, z: -2.6, scale: 1.15 },
-    { x: -12.0, z: 1.8, scale: 1.0 },
-    { x: 12.2, z: 2.2, scale: 1.05 },
-  ].map((p) => ({ ...p, rotY: facingCenter(p.x, p.z) }))
+  const halos: HaloSpec[] = []
+  const pools: PoolSpec[] = []
+
+  // Houses: behind the board and on the sides, facing the center; lit windows spill light.
+  const housePlaces: Placement[] = HOUSES.map((p) => ({ ...p, rotY: facingCenter(p.x, p.z) }))
   const house = houseGeometries()
+  const walls = instanced(house.walls, mats.walls, housePlaces)
+  housePlaces.forEach((_, i) => walls.setColorAt(i, new THREE.Color(WALL_COLORS[i % WALL_COLORS.length]!)))
   group.add(
-    instanced(house.walls, mats.plaster, housePlaces),
+    walls,
     instanced(house.timber, mats.timber, housePlaces),
     instanced(house.roof, mats.roof, housePlaces),
     instanced(house.snow, mats.snow, housePlaces),
     instanced(house.windows, mats.window, housePlaces, false),
   )
+  for (const p of housePlaces) {
+    const s = p.scale ?? 1
+    for (const w of HOUSE_FRONT_WINDOWS) halos.push({ position: toWorld(w, p), color: 0x6a4216, size: 0.9 * s })
+    const spill = toWorld(new THREE.Vector3(0, 0, 1.5), p)
+    pools.push({ x: spill.x, z: spill.z, size: 3.2 * s, color: 0x6a3c12 })
+  }
+
+  // Church.
+  const church = churchGeometries()
+  const cp: Placement = { ...CHURCH, rotY: facingCenter(CHURCH.x, CHURCH.z) }
+  group.add(
+    instanced(church.walls, mats.plaster, [cp]),
+    instanced(church.roof, mats.slate, [cp]),
+    instanced(church.snow, mats.snow, [cp]),
+    instanced(church.gold, mats.gold, [cp]),
+    instanced(church.windows, mats.window, [cp], false),
+    instanced(church.door, mats.timber, [cp]),
+  )
+  const cs = cp.scale ?? 1
+  halos.push({ position: toWorld(new THREE.Vector3(0, 2.75, 1.3), cp), color: 0x7a4c1c, size: 1.4 * cs })
+  halos.push({ position: toWorld(new THREE.Vector3(0, 1.65, 1.3), cp), color: 0x6a4216, size: 1.1 * cs })
+  const churchSpill = toWorld(new THREE.Vector3(0, 0, 2.2), cp)
+  pools.push({ x: churchSpill.x, z: churchSpill.z, size: 3.6, color: 0x6a3c12 })
 
   // Firs: deterministic pseudo-random clusters outside the loop.
   const firPlaces: Placement[] = []
@@ -243,18 +355,7 @@ export function buildVillage(mats: Materials, loop: LoopShape): THREE.Group {
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
-  const clusters = [
-    { x: -10.5, z: -5.8, n: 4 },
-    { x: 10.4, z: -5.4, n: 4 },
-    { x: -7.2, z: -10.2, n: 4 },
-    { x: 6.8, z: -10.4, n: 4 },
-    { x: 0, z: -11.2, n: 3 },
-    { x: -10.8, z: 5.2, n: 3 },
-    { x: 10.8, z: 5.4, n: 3 },
-    { x: -14, z: -1, n: 3 },
-    { x: 14, z: -0.5, n: 3 },
-  ]
-  for (const c of clusters) {
+  for (const c of FIR_CLUSTERS) {
     for (let i = 0; i < c.n; i++) {
       firPlaces.push({ x: c.x + (rnd() - 0.5) * 2.6, z: c.z + (rnd() - 0.5) * 2.2, rotY: rnd() * 6, scale: 0.8 + rnd() * 0.7 })
     }
@@ -268,36 +369,46 @@ export function buildVillage(mats: Materials, loop: LoopShape): THREE.Group {
     instanced(fir.trunk, mats.darkBrown, firPlaces),
   )
 
-  // Lanterns inside the loop and along the village street.
-  const lanternPlaces: Placement[] = [
-    { x: -4.9, z: 2.2 },
-    { x: 4.9, z: 2.2 },
-    { x: -5.2, z: -1.6 },
-    { x: 5.2, z: -1.6 },
-    { x: -9.0, z: -4.6 },
-    { x: 9.0, z: -4.4 },
-    { x: -3.8, z: -6.4 },
-    { x: 3.4, z: -6.6 },
-  ]
+  // Lanterns inside the loop and along the village street, each with a halo and a warm pool.
   const lantern = lanternGeometries()
-  group.add(instanced(lantern.frame, mats.black, lanternPlaces), instanced(lantern.lamp, mats.lamp, lanternPlaces, false))
+  group.add(instanced(lantern.frame, mats.black, LANTERNS), instanced(lantern.lamp, mats.lamp, LANTERNS, false))
+  for (const l of LANTERNS) {
+    halos.push({ position: new THREE.Vector3(l.x, 1.4, l.z), color: 0xc88a3a, size: 1.5 })
+    pools.push({ x: l.x, z: l.z, size: 3.0, color: 0x8a5a22 })
+  }
 
-  // Market stalls inside the loop.
-  const stallPlaces: Placement[] = [
-    { x: -3.7, z: 0.6, rotY: 0.35 },
-    { x: 3.7, z: 0.6, rotY: -0.35 },
-  ]
+  // Market stalls inside the loop, with a string of fairy lights along the awning.
   const stall = stallGeometries()
   const roofMat = new THREE.MeshStandardMaterial({ map: stripeTexture(), roughness: 0.8 })
   group.add(
-    instanced(stall.counter, mats.wood, stallPlaces),
-    instanced(stall.roof, roofMat, stallPlaces),
-    instanced(stall.goods, mats.gold, stallPlaces),
+    instanced(stall.counter, mats.wood, STALLS),
+    instanced(stall.roof, roofMat, STALLS),
+    instanced(stall.goods, mats.gold, STALLS),
   )
+  const stallBulbs: THREE.Vector3[] = []
+  for (const s of STALLS) {
+    const n = 9
+    for (let k = 0; k < n; k++) {
+      const x = -0.76 + (1.52 * k) / (n - 1)
+      const y = 1.14 - 0.07 * Math.abs(Math.sin(((k + 0.5) / n) * Math.PI * 3))
+      stallBulbs.push(toWorld(new THREE.Vector3(x, y, 0.66), s))
+    }
+    const front = toWorld(new THREE.Vector3(0, 0, 1.0), s)
+    pools.push({ x: front.x, z: front.z, size: 2.6, color: 0x7a4a1a })
+  }
+  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), mats.bulbs, stallBulbs.length)
+  const m = new THREE.Matrix4()
+  const warm = [0xffd27a, 0xfff2cf, 0xffb347].map((c) => new THREE.Color(c))
+  stallBulbs.forEach((p, i) => {
+    bulbs.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z))
+    bulbs.setColorAt(i, warm[i % warm.length]!)
+    halos.push({ position: p, color: 0x7a5426, size: 0.45 })
+  })
+  group.add(bulbs)
 
-  // Distant snowy hills.
+  // Distant snowy hills (fade into the night via fog).
   const hillGeo = new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2)
-  const hillMat = new THREE.MeshStandardMaterial({ color: COLORS.snow, roughness: 1 })
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x9aa8cc, roughness: 1 })
   for (const h of [
     { x: -16, z: -18, sx: 9, sy: 3.5 },
     { x: 2, z: -22, sx: 12, sy: 5 },
@@ -309,5 +420,58 @@ export function buildVillage(mats: Materials, loop: LoopShape): THREE.Group {
     group.add(hill)
   }
 
+  group.add(createLightPools(pools), createHalos(halos, opts.haloMaterial).points)
   return group
 }
+
+const HOUSE_FRONT_WINDOWS = [
+  new THREE.Vector3(-0.55, 0.91, 0.7),
+  new THREE.Vector3(0.55, 0.91, 0.7),
+  new THREE.Vector3(-0.53, 0.32, 0.7),
+  new THREE.Vector3(0, 1.5, 0.68),
+]
+const WALL_COLORS = [0xf0e2c6, 0xf2d9cf, 0xf3e7b8, 0xdfe3ea, 0xf0e2c6, 0xe9d2b4]
+
+// Back row just behind the board: low enough to fit fully into the frame above the loop.
+const HOUSES: Placement[] = [
+  { x: 7.9, z: -5.7, scale: 0.9 },
+  { x: -4.7, z: -6.4, scale: 0.9 },
+  { x: -1.55, z: -6.5, scale: 0.8 },
+  { x: 1.55, z: -6.5, scale: 0.82 },
+  { x: 4.7, z: -6.4, scale: 0.9 },
+  { x: -11.2, z: -3.0, scale: 1.1 },
+  { x: 11.4, z: -2.6, scale: 1.15 },
+  { x: -12.0, z: 1.8, scale: 1.0 },
+  { x: 12.2, z: 2.2, scale: 1.05 },
+]
+/** Church in the back-left corner; its tower may leave the frame at the edge. */
+const CHURCH = { x: -8.3, z: -6.2, scale: 0.72 }
+
+const FIR_CLUSTERS = [
+  { x: -11.2, z: -4.6, n: 3 },
+  { x: 10.8, z: -6.8, n: 4 },
+  { x: -6.4, z: -9.4, n: 4 },
+  { x: 6.2, z: -9.6, n: 4 },
+  { x: 0, z: -9.4, n: 4 },
+  { x: -10.8, z: 5.2, n: 3 },
+  { x: 10.8, z: 5.4, n: 3 },
+  { x: -14, z: -1, n: 3 },
+  { x: 14, z: -0.5, n: 3 },
+]
+
+const LANTERNS: Placement[] = [
+  { x: -4.9, z: 2.2 },
+  { x: 4.9, z: 2.2 },
+  { x: -5.2, z: -1.6 },
+  { x: 5.2, z: -1.6 },
+  { x: -9.2, z: -3.9 },
+  { x: 9.4, z: -3.6 },
+  { x: -3.1, z: -5.9 },
+  { x: 0, z: -5.9 },
+  { x: 3.1, z: -5.9 },
+]
+
+const STALLS: Placement[] = [
+  { x: -3.7, z: 0.6, rotY: 0.35 },
+  { x: 3.7, z: 0.6, rotY: -0.35 },
+]

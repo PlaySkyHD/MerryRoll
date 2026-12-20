@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Figure } from '../types/views'
 import type { Materials } from './materials'
 
@@ -144,9 +145,11 @@ export const FIGURE_SCALE = 1.75
 export function buildFigure(figure: Figure, geo: FigureGeometries, mats: Materials): THREE.Group {
   const b = new Builder(geo)
   BUILDERS[figure](b, mats)
-  b.group.name = `figure-${figure}`
+  // Draw-call budget: bake the parts into one mesh per material (own geometries,
+  // disposed with the figure; shared unit geometries stay untouched).
+  const inner = mergeByMaterial(b.group)
+  inner.name = `figure-${figure}`
   // Toy look: slightly larger than life on the tiles.
-  const inner = b.group
   const outer = new THREE.Group()
   inner.scale.setScalar(FIGURE_SCALE)
   // The reindeer is built in profile; a 3/4 turn keeps it narrow on crowded fields.
@@ -154,4 +157,27 @@ export function buildFigure(figure: Figure, geo: FigureGeometries, mats: Materia
   outer.add(inner)
   outer.name = `figure-${figure}`
   return outer
+}
+
+function mergeByMaterial(group: THREE.Group): THREE.Group {
+  const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  for (const child of group.children) {
+    const mesh = child as THREE.Mesh
+    mesh.updateMatrix()
+    const g = mesh.geometry.clone().applyMatrix4(mesh.matrix)
+    const mat = mesh.material as THREE.Material
+    const list = byMat.get(mat) ?? []
+    list.push(g)
+    byMat.set(mat, list)
+  }
+  const out = new THREE.Group()
+  for (const [mat, geos] of byMat) {
+    const merged = mergeGeometries(geos)
+    geos.forEach((g) => g.dispose())
+    if (!merged) throw new Error('figure merge failed')
+    const mesh = new THREE.Mesh(merged, mat)
+    mesh.castShadow = true
+    out.add(mesh)
+  }
+  return out
 }
