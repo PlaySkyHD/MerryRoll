@@ -64,7 +64,6 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 
 - Gesamter Abend automatisch nur auf dem 2D-Brett geprüft (Software-Rendering auf dem Pi zu langsam für 3D über 50 Züge).
 - Bei fünf Figuren auf einem Seitenfeld stehen die äußeren leicht neben dem Feld im Schnee; bei zwei Figuren verdeckt eine große vordere Figur Teile des Feldsymbols.
-- .NET SDK ist 11 RC2; Pakete 11.0.1. Vor dem 24.12. SDK auf GA aktualisieren empfohlen.
 
 ## Nächster konkreter Test
 
