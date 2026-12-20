@@ -46,6 +46,9 @@ export function createMockBoardView(): BoardView {
     snowstormActive: false,
     minigame: null,
     gifts: null,
+    missionsEnabled: false,
+    results: null,
+    joinCode: "DEV123",
   }
 }
 

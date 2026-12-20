@@ -110,6 +110,14 @@ export interface FieldCard {
   cardId: string | null
   /** Card text in German, or null if the field has no card. */
   text: string | null
+  /** Trivia solution; the iPad hides it until the host taps „Lösung zeigen“. */
+  answer: string | null
+  /** Easier variant for action cards. */
+  alternative: string | null
+  /** Snow effect applied (None, StarsAll, StarsSelf, StarsLowest, Blizzard), else null. */
+  snowEffect: string | null
+  /** Stars booked automatically on landing (star field, snow card). */
+  awards: { seat: number; amount: number }[]
 }
 
 export interface MinigameTimer {
@@ -121,11 +129,16 @@ export interface MinigameTimer {
 /** Released results of a minigame, only present in `GroupReveal`. */
 export interface MinigameReveal {
   /** Estimate: released guesses per seat (only after CloseInput). */
-  estimates: { seat: number; value: number }[] | null
+  estimates: { seat: number; value: number; distance: number }[] | null
   /** WouldRather: vote totals per seat, never the assignment of votes. */
   voteTotals: { seat: number; count: number }[] | null
   /** Solution text, or null if the format has none. */
   solution: string | null
+  explanation: string | null
+  /** Pantomime: first correct guesser, else null. */
+  guesserSeat: number | null
+  /** Final quiz: seats that answered correctly, else null. */
+  correctSeats: number[] | null
   winners: number[]
   /** Stars to be booked on ConfirmMinigame (already doubled by snowstorm). */
   points: { seat: number; amount: number }[]
@@ -149,6 +162,8 @@ export interface MinigameBlock {
   timer: MinigameTimer | null
   /** True if a snowstorm doubles this minigame. */
   doubled: boolean
+  /** Would-rather: host entered paper vote totals (no per-person votes). */
+  paperVotes: boolean
   /** Only in GroupReveal (or FinalQuiz reveal), else null. */
   reveal: MinigameReveal | null
 }
@@ -157,7 +172,7 @@ export interface GiftOpeningBlock {
   /** Stage 1..5 this gift opening belongs to. */
   stage: number
   /** Order of gifts to open in this gift opening. */
-  order: { giftId: string; seat: number }[]
+  order: { giftId: string; seat: number; number: number }[]
   /** Number of confirmed openings in `order`; `order[openedCount]` is next. */
   openedCount: number
   /** Gift id that `UndoGift` would revert, or null. */
@@ -194,6 +209,36 @@ export interface BoardView {
   snowstormActive: boolean
   minigame: MinigameBlock | null
   gifts: GiftOpeningBlock | null
+  missionsEnabled: boolean
+  /** Only in Finished. */
+  results: ResultsBlock | null
+  /** Short code phones use to join. */
+  joinCode: string
+}
+
+export interface Standing {
+  seat: number
+  stars: number
+  /** 1 = winner; ties share a rank. */
+  rank: number
+  sixes: number
+  minigameWins: number
+  elfStarsGiven: number
+  quizCorrect: number
+}
+
+export interface ResultsBlock {
+  /** Ordered by rank, then seat. */
+  standings: Standing[]
+  /** All seats with the highest star count (shared winners on ties). */
+  winners: number[]
+}
+
+/** Host-only hand-over view, requested via hub `RequestSecret(seat)`. */
+export interface HostSecretView {
+  seat: number
+  pantomimeTerm: string | null
+  mission: string | null
 }
 
 /** What kind of answer a controller should collect. */
@@ -228,4 +273,6 @@ export interface PlayerView {
   pantomimeTerm: string | null
   /** Own secret mission, or null. */
   mission: string | null
+  /** Names by seat, for would-rather voting. */
+  seatNames: string[]
 }
