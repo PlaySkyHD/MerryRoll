@@ -43,6 +43,8 @@ describe('waitingStatus', () => {
     expect(waitingStatus(view('GiftOpening')).title).toBe('Bescherung läuft')
     expect(waitingStatus(view('Paused')).title).toBe('Pause')
     expect(waitingStatus(view('Finished')).title).toBe('Siegerehrung')
+    expect(waitingStatus({ ...view('GroupInput'), minigameFormat: 'WouldRather' }).title).toBe('Abstimmung auf Papier')
+    expect(waitingStatus({ ...view('GroupInput'), minigameFormat: 'Pantomime' }).title).toBe('Pantomime läuft')
   })
 
   it('falls back gracefully without an active seat', () => {

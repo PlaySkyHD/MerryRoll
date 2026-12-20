@@ -9,7 +9,8 @@ export interface StatusText {
   detail: string
 }
 
-type StatusSource = Pick<PlayerView, 'phase' | 'previousPhase' | 'activeSeat' | 'seat' | 'seatNames'>
+type StatusSource = Pick<PlayerView, 'phase' | 'previousPhase' | 'activeSeat' | 'seat' | 'seatNames'> &
+  Partial<Pick<PlayerView, 'minigameFormat'>>
 
 /** Answers „Wer ist dran? Was passiert gerade?“ for the calm waiting screen. */
 export function waitingStatus(v: StatusSource): StatusText {
@@ -32,7 +33,11 @@ export function waitingStatus(v: StatusSource): StatusText {
     case 'MinigameIntro':
       return { title: 'Minispiel!', detail: 'Die Aufgabe wird gerade am iPad erklärt.' }
     case 'GroupInput':
-      // Only the pantomime has no phone input (performer sees the term separately).
+      if (v.minigameFormat === 'WouldRather')
+        return { title: 'Abstimmung auf Papier', detail: 'Diesmal wird am Tisch auf Zetteln abgestimmt.' }
+      if (v.minigameFormat === 'Estimate' || v.minigameFormat === 'FinalQuiz')
+        return { title: 'Eingabe am iPad', detail: 'Deine Antwort wird diesmal am iPad eingetragen.' }
+      // Pantomime has no phone input (performer sees the term separately).
       return { title: 'Pantomime läuft', detail: 'Rate laut mit – wer zuerst richtig liegt, bekommt Sterne.' }
     case 'GroupReveal':
       return { title: 'Auflösung', detail: 'Das Ergebnis steht auf dem iPad.' }

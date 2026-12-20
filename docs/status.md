@@ -62,7 +62,6 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 
 ## Bekannte Einschränkungen
 
-- Papiermodus bei „Wer würde eher?“: Handys zeigen weiter die Abstimmung, ihre Stimmen werden ignoriert.
 - Gesamter Abend automatisch nur auf dem 2D-Brett geprüft (Software-Rendering auf dem Pi zu langsam für 3D über 50 Züge).
 - Figuren auf dem großen iPad eher klein; `setFocusInset` der 3D-Szene noch nicht an die Panels angebunden.
 - .NET SDK ist 11 RC2; Pakete 11.0.1. Vor dem 24.12. SDK auf GA aktualisieren empfohlen.

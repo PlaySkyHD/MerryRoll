@@ -275,4 +275,6 @@ export interface PlayerView {
   mission: string | null
   /** Names by seat, for would-rather voting. */
   seatNames: string[]
+  /** Format of the current minigame/quiz question, or null outside of minigames. */
+  minigameFormat: MinigameFormat | null
 }

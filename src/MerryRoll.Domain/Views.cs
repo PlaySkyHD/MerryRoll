@@ -59,7 +59,7 @@ public sealed record MySubmission(string TaskId, string Value);
 public sealed record PlayerView(
     string SessionId, int Version, int Seat, string Name, string Figure, int Stars, int GiftsOpened, int GiftsTotal,
     Phase Phase, Phase? PreviousPhase, int? ActiveSeat, PlayerInputRequest? Input, MySubmission? MySubmission,
-    string? PantomimeTerm, string? Mission, IReadOnlyList<string> SeatNames);
+    string? PantomimeTerm, string? Mission, IReadOnlyList<string> SeatNames, string? MinigameFormat);
 
 /// <summary>Only for the host's protected hand-over screen, requested explicitly per seat.</summary>
 public sealed record HostSecretView(int Seat, string? PantomimeTerm, string? Mission);
@@ -159,7 +159,7 @@ public static class ViewProjector
         var t = s.Task;
         PlayerInputRequest? input = null;
         MySubmission? mine = null;
-        if (s.Phase == Phase.GroupInput && t is not null && t.Kind != TaskKind.Pantomime)
+        if (s.Phase == Phase.GroupInput && t is not null && t.Kind != TaskKind.Pantomime && t.ManualVoteTotals is null)
         {
             var inputKind = t.Kind switch { TaskKind.Estimate => "Number", TaskKind.WouldRather => "Seat", _ => "Choice" };
             input = new PlayerInputRequest(t.TaskId, FormatOf(t.Kind), inputKind, t.Prompt, t.Options);
@@ -172,7 +172,8 @@ public static class ViewProjector
             sessionId, s.Version, seat, p.Name, FigureId(p.Figure), s.StarsOf(seat), p.GiftsOpened, p.GiftCount,
             s.Phase, s.Phase == Phase.Paused ? s.PausedFrom : null, InTurns(effective) ? s.ActiveSeat : null,
             input, mine, term, s.MissionsEnabled ? p.MissionText : null,
-            s.Players.Select(x => x.Name).ToList());
+            s.Players.Select(x => x.Name).ToList(),
+            t is null ? null : FormatOf(t.Kind));
     }
 
     public static HostSecretView Secret(GameState s, int seat)
