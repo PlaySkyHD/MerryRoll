@@ -17,6 +17,12 @@ const props = defineProps<{
   view: BoardView
   reducedMotion?: boolean
   insets?: ViewInsets
+  /**
+   * CSS px covered at the bottom by an open panel taller than the regular HUD
+   * (0 = none). The scene shifts the view just enough to keep the active
+   * figure visible (instantly under reduced motion).
+   */
+  focusInset?: number
 }>()
 const emit = defineEmits<{
   /** WebGL failed or the context was lost: switch to the 2D fallback. */
@@ -41,6 +47,7 @@ onMounted(async () => {
       onContextLost: () => emit('contextLost'),
     })
     scene.value.setState(props.view, { instant: true })
+    scene.value.setFocusInset(props.focusInset ?? 0)
     lastView = props.view
     emit('ready')
   } catch (err) {
@@ -71,6 +78,11 @@ watch(
 watch(
   () => props.reducedMotion,
   (v) => scene.value?.setReducedMotion(v ?? false),
+)
+
+watch(
+  () => props.focusInset,
+  (px) => scene.value?.setFocusInset(px ?? 0),
 )
 
 function skipAnimations() {

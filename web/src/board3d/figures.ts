@@ -8,7 +8,7 @@ import type { Materials } from './materials'
  * round Santa with pointed hat, slim elf with long bent hat and ears, reindeer
  * in profile on four legs with antlers, three-ball snowman with top hat, flat
  * gingerbread person. Origin = bottom center; all face the camera (+z); height
- * roughly 0.7–1.0 units. Unit geometries are shared between all figures.
+ * roughly 0.7–1.0 units before FIGURE_SCALE. Unit geometries are shared between all figures.
  */
 
 export interface FigureGeometries {
@@ -139,8 +139,12 @@ function gingerbread(b: Builder, m: Materials) {
 
 const BUILDERS: Record<Figure, (b: Builder, m: Materials) => void> = { santa, elf, reindeer, snowman, gingerbread }
 
-/** Figures are toy-sized but larger than "life" so they read on an iPad from 1–2 m. */
-export const FIGURE_SCALE = 1.75
+/**
+ * Figures are toy-sized but larger than "life" so their silhouettes read on
+ * the 12.9" iPad from across the table (1–2 m); a lone figure is about as
+ * wide as its tile and roughly twice as tall.
+ */
+export const FIGURE_SCALE = 2.35
 
 export function buildFigure(figure: Figure, geo: FigureGeometries, mats: Materials): THREE.Group {
   const b = new Builder(geo)

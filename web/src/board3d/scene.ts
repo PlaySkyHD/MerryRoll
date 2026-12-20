@@ -8,7 +8,7 @@ import { AnimationTracker } from './anim'
 import { resolvePixelRatio, TIMING } from './config'
 import { buildDie } from './die'
 import { buildFigure, createFigureGeometries } from './figures'
-import { arrangeCrowd } from './crowd'
+import { arrangeCrowd, FIGURE_CROWD_RANK } from './crowd'
 import { createHaloMaterial, haloScale } from './glow'
 import { createMaterials } from './materials'
 import { createSnowfall } from './snow'
@@ -164,7 +164,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   die.rotation.set(dieRest.x, dieRest.y, dieRest.z)
   scene.add(dieYaw)
 
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 40), mats.ring)
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.5, 40), mats.ring)
   ring.rotation.x = -Math.PI / 2
   ring.visible = false
   ring.renderOrder = 1
@@ -192,6 +192,11 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     return slot.pos.clone()
   }
 
+  const crowdRank = (seat: number) => {
+    const f = figures.get(seat)
+    return f ? FIGURE_CROWD_RANK[f.figure] : 0
+  }
+
   /** Where every figure stands: crowded fields arrange on an arc, the active figure in front. */
   function currentSlots(): Map<number, Slot> {
     const byField = new Map<number, number[]>()
@@ -204,7 +209,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     for (const [field, seats] of byField) {
       seats.sort((a, b) => a - b)
       const center = tiles.fieldCenter(field)
-      for (const [seat, c] of arrangeCrowd(seats, activeSeat)) {
+      for (const [seat, c] of arrangeCrowd(seats, activeSeat, crowdRank)) {
         result.set(seat, { pos: center.clone().add(new THREE.Vector3(c.dx, 0, c.dz)), scale: c.scale })
       }
     }

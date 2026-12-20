@@ -7,6 +7,7 @@
         :view="shown!"
         :reduced-motion="reducedMotion"
         :insets="INSETS"
+        :focus-inset="focusInset"
         @context-lost="contextLost = true"
         @animating="onAnimating"
       />
@@ -43,7 +44,7 @@
       </p>
       <p v-if="toast" class="toast" role="status" @click="toast = null">{{ toast }}</p>
 
-      <div class="dock" :class="{ 'no-strip': !showStrip }">
+      <div ref="dock" class="dock" :class="{ 'no-strip': !showStrip }">
         <template v-if="view.phase !== 'Paused'">
           <section v-if="rolling" class="t-panel compact rolling" aria-live="polite">
             <p class="t-text">
@@ -156,7 +157,7 @@ import FinalePanel from './FinalePanel.vue'
 import ResultsPanel from './ResultsPanel.vue'
 import HandoverDialog from './HandoverDialog.vue'
 import JoinPanel from './JoinPanel.vue'
-import { nameOf } from './logic'
+import { nameOf, panelCover } from './logic'
 import './table.css'
 
 const props = defineProps<{ creds: HostCredentials }>()
@@ -242,7 +243,40 @@ function skipAnimation() {
   host.value?.skipAnimations()
   animating.value = false
 }
+// --- focus inset: a panel taller than the regular HUD lifts the 3D view so the active figure stays visible ---
+const dock = ref<HTMLElement | null>(null)
+const focusInset = ref(0)
+const dockResize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measureDock) : null
+const dockChildren = typeof MutationObserver !== 'undefined' ? new MutationObserver(observeDock) : null
+function measureDock() {
+  const el = dock.value
+  const page = el?.parentElement
+  if (!el || !page) {
+    focusInset.value = 0
+    return
+  }
+  // offsetTop ignores the panels' entry transform; the dock is their offset parent.
+  const tops = [...el.children].map((c) => el.offsetTop + (c as HTMLElement).offsetTop)
+  focusInset.value = panelCover(page.clientHeight, tops, INSETS.bottom)
+}
+function observeDock() {
+  dockResize?.disconnect()
+  const el = dock.value
+  if (el) {
+    dockResize?.observe(el)
+    for (const c of el.children) dockResize?.observe(c)
+  }
+  measureDock()
+}
+watch(dock, (el) => {
+  dockChildren?.disconnect()
+  if (el) dockChildren?.observe(el, { childList: true })
+  observeDock()
+})
+
 onBeforeUnmount(() => {
+  dockResize?.disconnect()
+  dockChildren?.disconnect()
   media?.removeEventListener('change', onMedia)
   if (gateTimer) clearTimeout(gateTimer)
   if (toastTimer) clearTimeout(toastTimer)
