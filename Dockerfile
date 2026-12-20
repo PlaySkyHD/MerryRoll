@@ -24,6 +24,7 @@ COPY --from=web /src/web/dist ./wwwroot
 COPY content/default ./content/default
 COPY content/README.md ./content/README.md
 ENV ASPNETCORE_URLS=http://+:8080 \
+    ASPNETCORE_HTTP_PORTS= \
     MERRYROLL_DATA_DIR=/data \
     MERRYROLL_CONTENT_DIR=/app/content \
     DOTNET_gcServer=0

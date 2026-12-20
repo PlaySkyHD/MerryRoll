@@ -30,7 +30,8 @@ Stand: 20.12.2026. Legende: ✅ implementiert und automatisch geprüft · 🟡 i
 
 | Bereich | Status |
 |---|---|
-| 3D-Brett, 2D-Fallback | in Arbeit |
+| 3D-Brett, 2D-Fallback (Vorschau mit Testdaten) | ✅ 30 Vitest, Screenshots |
+| Verbindungsschicht (Reconnect, Retry gleiche commandId) | ✅ 4 Vitest |
 | Spielablauf am iPad (Lobby bis Siegerehrung) | ⬜ |
 | Controller am iPhone | ⬜ |
 | Playwright-Abläufe | ⬜ |
@@ -39,7 +40,9 @@ Stand: 20.12.2026. Legende: ✅ implementiert und automatisch geprüft · 🟡 i
 
 | Bereich | Status |
 |---|---|
-| Dockerfile, compose.yaml, .env.example | 🟡 geschrieben, Build ungeprüft |
+| Docker-Image ARM64 auf dem Pi 5 gebaut (507 MB) | ✅ 20.12., `docker build` |
+| Container: /health ok, Healthcheck „healthy“, Spielstand nach `docker restart` erhalten | ✅ 20.12., Test-Volume |
+| `compose.yaml` mit host-Netzwerk | 🟡 noch nicht mit `docker compose up` gestartet |
 
 ## Gerätetests (🔒, alle offen)
 
