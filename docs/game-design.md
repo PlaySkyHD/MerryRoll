@@ -129,3 +129,4 @@ Alle Zahlen stehen in `GameRules` (`src/MerryRoll.Domain/GameRules.cs`): Stages 
 | A5 | Pantomime-Darsteller rotiert über Platz 0..2 | offen |
 | A6 | Geschenke 4–6 zulässig | offen |
 | A7 | Frage-/Aktionsfelder bewertet der Tisch am iPad | offen |
+| A8 | Sechs = genau ein Bonusstern; Geschenke nur bei der Bescherung (kein Sofort-Geschenk wie früher, damit niemand früh leerläuft und der Abend nicht verkürzt) | bestätigt (20.12.) |
