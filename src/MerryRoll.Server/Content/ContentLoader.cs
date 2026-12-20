@@ -9,7 +9,7 @@ namespace MerryRoll.Server.Content;
 /// </summary>
 public sealed class ContentLoader(string contentRoot, ILogger<ContentLoader> logger)
 {
-    private static readonly string[] Decks = ["questions", "actions", "snow", "estimate", "wouldRather", "pantomime", "finalQuiz", "missions"];
+    private static readonly string[] Decks = ["questions", "actions", "snow", "estimate", "wouldRather", "pantomime", "finalQuiz", "missions", "tableDuels"];
 
     public ContentLibrary Load()
     {
@@ -27,10 +27,11 @@ public sealed class ContentLoader(string contentRoot, ILogger<ContentLoader> log
             Pantomime = Parse(cards["pantomime"], e => new PantomimeCard(Id(e), Text(e, "term")!)),
             FinalQuiz = Parse(cards["finalQuiz"], ParseQuiz),
             Missions = Parse(cards["missions"], e => new MissionCard(Id(e), Text(e, "text")!)),
+            TableDuels = Parse(cards["tableDuels"], e => new TableDuelCard(Id(e), Text(e, "title")!, Text(e, "text")!, Text(e, "material"))),
         };
         logger.LogInformation(
-            "Content loaded: {Questions} questions, {Actions} actions, {Snow} snow, {Estimates} estimates, {WouldRather} would-rather, {Pantomime} pantomime, {Quiz} quiz, {Missions} missions",
-            lib.Questions.Count, lib.Actions.Count, lib.Snow.Count, lib.Estimates.Count, lib.WouldRather.Count, lib.Pantomime.Count, lib.FinalQuiz.Count, lib.Missions.Count);
+            "Content loaded: {Questions} questions, {Actions} actions, {Snow} snow, {Estimates} estimates, {WouldRather} would-rather, {Pantomime} pantomime, {Quiz} quiz, {Missions} missions, {TableDuels} table duels",
+            lib.Questions.Count, lib.Actions.Count, lib.Snow.Count, lib.Estimates.Count, lib.WouldRather.Count, lib.Pantomime.Count, lib.FinalQuiz.Count, lib.Missions.Count, lib.TableDuels.Count);
         return lib;
     }
 

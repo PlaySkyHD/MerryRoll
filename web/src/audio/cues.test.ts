@@ -59,6 +59,7 @@ function minigame(extra: Partial<MinigameBlock> = {}): MinigameBlock {
     doubled: false,
     paperVotes: false,
     reveal: null,
+    duel: null,
     ...extra,
   }
 }
@@ -312,6 +313,7 @@ function player(extra: Partial<PlayerView> = {}): PlayerView {
     mission: null,
     seatNames: NAMES,
     minigameFormat: null,
+    duel: null,
     ...extra,
   }
 }

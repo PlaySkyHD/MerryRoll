@@ -79,6 +79,16 @@ Kurzanleitung, um eigene Familienfragen, Schätzfragen, Fotos und Missionen einz
 
 Fragen bitte immer freundlich – niemand soll bloßgestellt werden.
 
+## Tischduelle
+
+```json
+{ "deck": "tableDuels", "version": 1, "cards": [
+  { "id": "td-fam-001", "title": "Kurzer Titel", "text": "Regel in ein bis zwei Sätzen.", "material": "was bereitliegen muss (optional)" }
+] }
+```
+
+Ein Duell für zwei Personen am Tisch, in höchstens zwei Minuten entschieden. Keine Marken.
+
 ## Missionen
 
 ```json

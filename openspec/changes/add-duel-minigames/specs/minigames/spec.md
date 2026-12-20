@@ -1,0 +1,153 @@
+## ADDED Requirements
+
+### Requirement: MG-07 Minispielreihenfolge mit Duellen
+Die Hauptpartie MUST die zehn Minispiele in dieser Reihenfolge spielen: Schätzen, Schneeballduell, Wer würde eher, Reaktionsduell, Pantomime, Tischduell, Schätzen, Schneeballduell, Pantomime, Reaktionsduell. Die Proberunde MUST Schneeballduell und Schätzen spielen. Der Pantomime-Darsteller ist Platz `PantomimesPlayed mod 5`.
+
+#### Scenario: Etappe 1
+- **WHEN** Runde 1 und Runde 2 der Etappe 1 enden
+- **THEN** folgt zuerst ein Schätzspiel und danach ein Schneeballduell
+
+#### Scenario: Pantomime-Darsteller
+- **WHEN** Minispiel 5 und Minispiel 9 beginnen
+- **THEN** stellt zuerst Platz 0 und danach Platz 1 dar
+
+### Requirement: MG-08 Duell-Paarung
+Beim Start eines Duells MUST der Server die zwei Plätze mit den wenigsten bisherigen Duellen wählen; bei Gleichstand die mit weniger Sternen, danach per Zufall über `IRandom`. Die drei anderen Plätze sind Zuschauende.
+
+#### Scenario: Jede Person zweimal
+- **WHEN** eine ganze Partie mit fünf Duellen gespielt wird
+- **THEN** hat jede Person genau zwei Duelle bestritten
+
+#### Scenario: Weniger Sterne bei Gleichstand
+- **GIVEN** alle haben gleich viele Duelle und Platz 3 und Platz 4 haben die wenigsten Sterne
+- **WHEN** das Duell beginnt
+- **THEN** duellieren sich Platz 3 und Platz 4
+
+### Requirement: MG-09 Duell-Ablauf
+Jedes Duell MUST Einleitung, Tipps, Duell, Auflösung und bestätigte Wertung durchlaufen. Der Host startet jede Runde mit `StartDuelRound`. Ist das Duell entschieden, MUST der Server sofort in die Auflösung (`GroupReveal`) wechseln; gebucht wird erst bei `ConfirmMinigame`.
+
+#### Scenario: Entscheidung führt zur Auflösung
+- **WHEN** die entscheidende Runde aufgelöst ist
+- **THEN** ist die Phase `GroupReveal` mit Sieger und Punkten, und die Sterne sind noch nicht gebucht
+
+#### Scenario: Doppelte Bestätigung
+- **WHEN** `ConfirmMinigame` als Retry zweimal eintrifft
+- **THEN** sind die Duellsterne genau einmal gebucht
+
+### Requirement: MG-10 Tipps der Zuschauenden
+Jede zuschauende Person MUST vor Duellbeginn auf einen der beiden Duellanten tippen können, per Telefon für den eigenen Platz oder vom Host am iPad für jeden zuschauenden Platz. Tipps sind öffentlich und bis zum ersten `StartDuelRound` (Tischduell auch `DecideTableDuel`) änderbar; danach MUST jeder weitere Tipp mit `WrongPhase` abgelehnt werden.
+
+#### Scenario: Tipp ändern
+- **WHEN** eine zuschauende Person erst auf Papa und dann auf Mama tippt
+- **THEN** zählt nur der Tipp auf Mama
+
+#### Scenario: Gesperrt
+- **WHEN** nach dem Start der ersten Runde ein Tipp eintrifft
+- **THEN** wird er mit `WrongPhase` abgelehnt
+
+#### Scenario: Duellant darf nicht tippen
+- **WHEN** ein Duellant tippt oder jemand auf eine zuschauende Person tippt
+- **THEN** wird der Tipp mit `InvalidTarget` abgelehnt
+
+### Requirement: MG-11 Duell-Wertung
+Der Sieger eines Duells MUST 2 Sterne erhalten und jede zuschauende Person mit richtigem Tipp 1 Stern. Bei Unentschieden MUST jeder Duellant 1 Stern erhalten und kein Tipp gilt als richtig. Ein Schneesturm verdoppelt alle Sterne dieses Duells. Nur Duellsiege zählen als „Minispielsiege“.
+
+#### Scenario: Sieg mit Tipps
+- **GIVEN** zwei Zuschauende tippen auf Papa, eine auf Mama
+- **WHEN** Papa das Duell gewinnt und der Host bestätigt
+- **THEN** erhält Papa 2 Sterne, die zwei richtig Tippenden je 1 Stern, sonst niemand
+
+#### Scenario: Unentschieden
+- **WHEN** ein Duell unentschieden endet
+- **THEN** erhalten beide Duellanten je 1 Stern und niemand für Tipps
+
+#### Scenario: Schneesturm
+- **GIVEN** ein Schneesturm ist angekündigt
+- **WHEN** das nächste Minispiel ein Duell ist und Papa gewinnt
+- **THEN** erhält Papa 4 Sterne und jede richtig tippende Person 2 Sterne
+
+### Requirement: MG-12 Reaktionsduell
+Das Reaktionsduell MUST nach zwei Rundensiegen entschieden sein. Je Runde zieht der Server eine Wartezeit von 2000–5000 ms; jedes Gerät misst ab dem eigenen „JETZT!“ und meldet `reactionMs` oder einen Fehlstart. Sind beide Eingaben da, gewinnt bei genau einem Fehlstart die andere Person, sonst die kleinere Zeit; zwei Fehlstarts oder gleiche Zeiten ergeben eine Runde ohne Sieger.
+
+#### Scenario: Schneller gewinnt
+- **WHEN** Papa 320 ms und Mama 410 ms meldet
+- **THEN** gewinnt Papa die Runde
+
+#### Scenario: Fehlstart
+- **WHEN** Papa einen Fehlstart meldet und Mama 900 ms
+- **THEN** gewinnt Mama die Runde
+
+#### Scenario: Doppelter Fehlstart oder Gleichstand
+- **WHEN** beide einen Fehlstart melden oder beide 300 ms
+- **THEN** hat die Runde keinen Sieger und der Host startet eine neue
+
+#### Scenario: Zwei Siege
+- **WHEN** Mama ihre zweite Runde gewinnt
+- **THEN** ist Mama Siegerin und die Auflösung beginnt
+
+### Requirement: MG-13 Schneeballduell
+Im Schneeballduell MUST jeder Duellant je Runde verdeckt wählen, wo er hinter dem Fass auftaucht (Links/Rechts/Oben) und wohin er wirft (Links/Rechts/Oben). Sind beide Wahlen da, trifft A genau dann B, wenn As Wurf gleich Bs Auftauchen ist. Genau ein Treffer entscheidet das Duell; sonst folgt eine neue Runde. Nach fünf Runden ohne Entscheidung endet das Duell unentschieden.
+
+#### Scenario: Ein Treffer
+- **WHEN** Papa Links auftaucht und Oben wirft und Mama Oben auftaucht und Rechts wirft
+- **THEN** trifft Papa, Mama verfehlt und Papa gewinnt
+
+#### Scenario: Beide treffen
+- **WHEN** beide treffen oder beide verfehlen
+- **THEN** hat die Runde keinen Sieger
+
+#### Scenario: Fünf Runden ohne Entscheidung
+- **WHEN** die fünfte Runde ohne Sieger endet
+- **THEN** endet das Duell unentschieden
+
+### Requirement: MG-14 Tischduell
+Beim Tischduell MUST das iPad eine Karte aus dem Deck `tableDuels` (Titel, Text, optional Material) zeigen; gespielt wird am Tisch. Der Host MUST mit `DecideTableDuel` einen der beiden Duellanten als Sieger oder „Unentschieden“ wählen. Ein leeres Deck ergibt eine Fallback-Karte.
+
+#### Scenario: Host entscheidet
+- **WHEN** der Host Mama als Siegerin wählt
+- **THEN** beginnt die Auflösung mit Mama als Siegerin
+
+#### Scenario: Unentschieden am Tisch
+- **WHEN** der Host „Unentschieden“ wählt
+- **THEN** endet das Duell unentschieden
+
+#### Scenario: Leeres Deck
+- **WHEN** kein Tischduell geladen ist
+- **THEN** zeigt das iPad die Fallback-Karte und das Duell ist spielbar
+
+### Requirement: MG-15 Duell-Eingaben
+Duell-Eingaben (`SubmitReaction`, `SubmitSnowball`) MUST nur ein Duellant für den eigenen Platz oder der Host für einen der Duellanten senden, nur für die laufende Runde. Je Runde und Platz gilt genau eine Eingabe: dieselbe Eingabe erneut MUST ohne Änderung angenommen werden, eine abweichende MUST mit `AlreadySubmitted` abgelehnt werden. Eingaben für eine andere Runde MUST mit `WrongRound` abgelehnt werden.
+
+#### Scenario: Retry
+- **WHEN** dieselbe Schneeballwahl mit neuer `commandId` erneut eintrifft
+- **THEN** wird sie angenommen und nichts ändert sich
+
+#### Scenario: Zuschauende Person
+- **WHEN** eine zuschauende Person eine Duell-Eingabe sendet
+- **THEN** wird sie mit `Forbidden` abgelehnt
+
+#### Scenario: Alte Runde
+- **WHEN** eine Eingabe für eine bereits abgebrochene Runde eintrifft
+- **THEN** wird sie mit `WrongRound` abgelehnt
+
+### Requirement: MG-16 Geheimhaltung im Duell
+Schneeballwahlen und gemeldete Reaktionszeiten MUST bis zur Auflösung der Runde nur in der `PlayerView` des eingebenden Platzes stehen, nie in der `BoardView`, in der `PlayerView` anderer Plätze oder in Logs. Öffentlich ist bis dahin nur, ob ein Duellant eingegeben hat. Nach der Auflösung trägt die `BoardView` die vollständige Rundenhistorie. Abgebrochene Runden zeigen keine Eingaben.
+
+#### Scenario: T09 Schneeball verdeckt
+- **WHEN** Papa seine Wahl abgegeben hat und Mama noch nicht
+- **THEN** zeigen BoardView und Mamas PlayerView nur „Papa hat gewählt“, nicht die Wahl
+
+#### Scenario: Nach der Runde
+- **WHEN** beide gewählt haben
+- **THEN** zeigt die BoardView beide Wahlen und wer getroffen hat
+
+### Requirement: MG-17 Duell-Korrektur und Notausgang
+Der Host MUST eine laufende Reaktions- oder Schneeballrunde mit `ReplayDuelRound` abbrechen und sofort neu starten können. `CloseInput` MUST ein Duell ohne Wertung beenden. `ReopenInput` MUST aus der Auflösung die entscheidende Runde bzw. die Tischentscheidung zurücknehmen.
+
+#### Scenario: Runde neu starten
+- **WHEN** der Host während einer offenen Reaktionsrunde „Runde neu starten“ wählt
+- **THEN** ist die alte Runde als abgebrochen vermerkt und eine neue Runde mit neuer Wartezeit läuft
+
+#### Scenario: Ohne Wertung beenden
+- **WHEN** der Host ein Duell mit `CloseInput` beendet und bestätigt
+- **THEN** werden keine Sterne gebucht und das Spiel geht weiter

@@ -86,15 +86,15 @@ public class MinigameTests
     [Fact]
     public void Would_rather_rewards_majority_voters_but_not_the_chosen_person()
     {
-        var d = AtMinigame(2);
+        var d = AtMinigame(3);
         Assert.Equal(TaskKind.WouldRather, d.State.Task!.Kind);
         // Mama (1) gets votes from 0, 1, 2; Papa (0) from 3, 4.
-        d.Host(new SubmitAnswer("mg2", 0, "1"));
-        d.Host(new SubmitAnswer("mg2", 1, "1"));
-        d.Host(new SubmitAnswer("mg2", 2, "1"));
-        d.Host(new SubmitAnswer("mg2", 3, "0"));
-        d.Host(new SubmitAnswer("mg2", 4, "0"));
-        d.Host(new CloseInput("mg2"));
+        d.Host(new SubmitAnswer("mg3", 0, "1"));
+        d.Host(new SubmitAnswer("mg3", 1, "1"));
+        d.Host(new SubmitAnswer("mg3", 2, "1"));
+        d.Host(new SubmitAnswer("mg3", 3, "0"));
+        d.Host(new SubmitAnswer("mg3", 4, "0"));
+        d.Host(new CloseInput("mg3"));
         var r = d.State.Task.Result!;
         Assert.Equal(3, r.VoteTotals[1]);
         Assert.Equal(2, r.VoteTotals[0]);
@@ -104,9 +104,9 @@ public class MinigameTests
     [Fact]
     public void Would_rather_paper_mode_uses_totals_and_manual_winners()
     {
-        var d = AtMinigame(2);
-        d.Host(new SetVoteTotals("mg2", new() { [1] = 3, [0] = 2 }));
-        d.Host(new CloseInput("mg2", ManualWinners: [3, 4]));
+        var d = AtMinigame(3);
+        d.Host(new SetVoteTotals("mg3", new() { [1] = 3, [0] = 2 }));
+        d.Host(new CloseInput("mg3", ManualWinners: [3, 4]));
         Assert.Equal([3, 4], d.State.Task!.Result!.Winners);
         Assert.Equal(3, d.State.Task.Result.VoteTotals[1]);
     }
@@ -114,14 +114,14 @@ public class MinigameTests
     [Fact]
     public void Pantomime_rewards_performer_and_first_guesser()
     {
-        var d = AtMinigame(3);
+        var d = AtMinigame(5);
         var t = d.State.Task!;
         Assert.Equal(TaskKind.Pantomime, t.Kind);
         Assert.Equal(0, t.Performer);
         Assert.NotNull(t.SecretTerm);
-        Assert.Equal(ErrorCode.InvalidTarget, d.Try(new CloseInput("mg3", PantomimeGuesser: 0)).Error);
-        d.Host(new CloseInput("mg3", PantomimeGuesser: 2));
-        d.Host(new ConfirmMinigame("mg3"));
+        Assert.Equal(ErrorCode.InvalidTarget, d.Try(new CloseInput("mg5", PantomimeGuesser: 0)).Error);
+        d.Host(new CloseInput("mg5", PantomimeGuesser: 2));
+        d.Host(new ConfirmMinigame("mg5"));
         Assert.Contains(d.State.Ledger, e => e is { Seat: 0, Reason: ScoreReason.Minigame, Amount: 2 });
         Assert.Contains(d.State.Ledger, e => e is { Seat: 2, Reason: ScoreReason.Minigame, Amount: 2 });
     }
@@ -129,14 +129,14 @@ public class MinigameTests
     [Fact]
     public void Pantomime_timer_pauses_and_resumes()
     {
-        var d = AtMinigame(3);
-        d.Host(new PantomimeTimer("mg3", TimerAction.Start));
+        var d = AtMinigame(5);
+        d.Host(new PantomimeTimer("mg5", TimerAction.Start));
         d.Clock.NowMs += 10_000;
-        d.Host(new PantomimeTimer("mg3", TimerAction.Pause));
+        d.Host(new PantomimeTimer("mg5", TimerAction.Pause));
         d.Clock.NowMs += 50_000;
-        d.Host(new PantomimeTimer("mg3", TimerAction.Start));
+        d.Host(new PantomimeTimer("mg5", TimerAction.Start));
         d.Clock.NowMs += 5_000;
-        d.Host(new PantomimeTimer("mg3", TimerAction.Pause));
+        d.Host(new PantomimeTimer("mg5", TimerAction.Pause));
         Assert.Equal(15_000, d.State.Task!.TimerElapsedMs);
     }
 
@@ -159,7 +159,8 @@ public class MinigameTests
             Snow = [new SnowCard("s-bl", "Schneesturm!", SnowEffectType.Blizzard, 0)],
             Estimates = [new EstimateCard("est-001", "x", 1440, null, null)],
         };
-        var d = new GameDriver(content: content);
+        var rules = GameRules.Default with { MinigameOrder = [TaskKind.Estimate, TaskKind.WouldRather] };
+        var d = new GameDriver(rules, content);
         d.Start();
         d.PlayTurn(6); // Papa → 6
         for (var i = 1; i < 5; i++) d.PlayTurn(1);

@@ -9,6 +9,7 @@
     { "id": "fb-wouldRather", "forDeck": "wouldRather", "text": "Keine „Wer würde eher?“-Frage mehr übrig – dieses Minispiel wird übersprungen." },
     { "id": "fb-pantomime", "forDeck": "pantomime", "text": "Kein Pantomime-Begriff mehr übrig – dieses Minispiel wird übersprungen." },
     { "id": "fb-finalQuiz", "forDeck": "finalQuiz", "text": "Keine Quizfrage mehr übrig – weiter zur Siegerehrung." },
-    { "id": "fb-missions", "forDeck": "missions", "text": "Heute keine geheime Mission – einfach den Abend genießen!" }
+    { "id": "fb-missions", "forDeck": "missions", "text": "Heute keine geheime Mission – einfach den Abend genießen!" },
+    { "id": "fb-tableDuels", "forDeck": "tableDuels", "text": "Kein Tischduell mehr übrig – Schnick-Schnack-Schnuck entscheidet!" }
   ]
 }

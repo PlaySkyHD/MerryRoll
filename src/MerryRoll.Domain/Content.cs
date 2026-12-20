@@ -11,6 +11,8 @@ public sealed record WouldRatherCard(string Id, string Text);
 public sealed record PantomimeCard(string Id, string Term);
 public sealed record QuizCard(string Id, string Question, string[] Options, int CorrectIndex);
 public sealed record MissionCard(string Id, string Text);
+/// <summary>Analog duel played at the table; the host picks the winner.</summary>
+public sealed record TableDuelCard(string Id, string Title, string Text, string? Material);
 
 /// <summary>Validated content available when a game starts. The engine copies shuffled cards into the game state.</summary>
 public sealed record ContentLibrary
@@ -23,6 +25,7 @@ public sealed record ContentLibrary
     public IReadOnlyList<PantomimeCard> Pantomime { get; init; } = [];
     public IReadOnlyList<QuizCard> FinalQuiz { get; init; } = [];
     public IReadOnlyList<MissionCard> Missions { get; init; } = [];
+    public IReadOnlyList<TableDuelCard> TableDuels { get; init; } = [];
 
     public static ContentLibrary Empty { get; } = new();
 
@@ -33,5 +36,7 @@ public sealed record ContentLibrary
     public static EstimateCard FallbackEstimate { get; } = new("fallback-estimate", "Wie viele Minuten hat der 24. Dezember?", 1440, "Minuten", "24 × 60 = 1.440");
     public static WouldRatherCard FallbackWouldRather { get; } = new("fallback-wouldrather", "Wer würde eher das letzte Plätzchen essen?");
     public static PantomimeCard FallbackPantomime { get; } = new("fallback-pantomime", "Einen Schneemann bauen");
+    public static TableDuelCard FallbackTableDuel { get; } = new("fallback-tableduel", "Schnick-Schnack-Schnuck",
+        "Schere, Stein, Papier – wer zuerst zwei Runden gewinnt, gewinnt das Duell.", null);
     public static QuizCard FallbackQuiz { get; } = new("fallback-quiz", "An welchem Tag ist Heiligabend?", ["23. Dezember", "24. Dezember", "25. Dezember"], 1);
 }

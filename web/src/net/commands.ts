@@ -2,7 +2,7 @@
  * Commands the clients send to the server (mirrors MerryRoll.Domain/Commands.cs).
  * The server decides everything; these are intents only.
  */
-import type { Figure } from '../types/views'
+import type { Figure, SnowballSpot } from '../types/views'
 
 export type FieldOutcome = 'Done' | 'Correct' | 'Wrong' | 'Skip'
 export type TimerAction = 'Start' | 'Pause' | 'Reset'
@@ -25,6 +25,19 @@ export type GameCommand =
   | { type: 'CloseInput'; taskId: string; pantomimeGuesser?: number | null; manualWinners?: number[] | null }
   | { type: 'ReopenInput'; taskId: string }
   | { type: 'ConfirmMinigame'; taskId: string }
+  // Duels. SubmitDuelTip/SubmitReaction/SubmitSnowball skip the version check (like SubmitAnswer).
+  /** Spectator (own seat) or host (any spectator); tipSeat null clears. MinigameIntro or Tipping. */
+  | { type: 'SubmitDuelTip'; taskId: string; seat: number; tipSeat: number | null }
+  /** Host: starts the next round (locks tips). TableDuel: once, from Tipping. */
+  | { type: 'StartDuelRound'; taskId: string }
+  /** Duelist (own seat) or host; round = PlayerDuelView/DuelBlock.round. falseStart → reactionMs ignored. */
+  | { type: 'SubmitReaction'; taskId: string; round: number; seat: number; reactionMs: number | null; falseStart: boolean }
+  /** Duelist (own seat) or host via protected hand-over. */
+  | { type: 'SubmitSnowball'; taskId: string; round: number; seat: number; peek: SnowballSpot; throw: SnowballSpot }
+  /** Host: abort the open Reaction/Snowball round and start a new one immediately. */
+  | { type: 'ReplayDuelRound'; taskId: string }
+  /** Host: TableDuel winner, null = „Unentschieden“. */
+  | { type: 'DecideTableDuel'; taskId: string; winnerSeat: number | null }
   | { type: 'ConfirmGift'; giftId: string }
   | { type: 'UndoGift'; giftId: string }
   | { type: 'FinishGifting' }
@@ -47,6 +60,9 @@ export interface CommandResult {
 
 /** Errors that are not shown to people: the fresh view arrives by itself. */
 export const SILENT_ERRORS = new Set(['StaleVersion'])
+
+/** Duel-specific errors: `WrongRound` (input for a round that is no longer open), `AlreadySubmitted` (different input for a locked round). */
+export const DUEL_ERRORS = new Set(['WrongRound', 'AlreadySubmitted'])
 
 export function newCommandId(): string {
   const c: Crypto = globalThis.crypto

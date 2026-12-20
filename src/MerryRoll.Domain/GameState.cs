@@ -9,7 +9,8 @@ public enum Phase
     GiftOpening, MissionReveal, FinalQuiz, Finished, Paused,
 }
 
-public enum ScoreReason { Six, Field, Elf, Snow, Minigame, Quiz }
+/// <summary>Minigame = won a minigame or duel (counts as „Minispielsieg“); DuelTip = correct tip; DuelDraw = duel draw.</summary>
+public enum ScoreReason { Six, Field, Elf, Snow, Minigame, Quiz, DuelTip, DuelDraw }
 
 /// <summary>A single star booking. (Reason, SourceId, Seat) is unique, which rules out double bookings.</summary>
 public sealed record ScoreEntry(int Seat, int Amount, ScoreReason Reason, string SourceId, int? FromSeat = null);
@@ -24,6 +25,7 @@ public sealed class Player
     public int GiftsOpened { get; set; }
     public string? MissionId { get; set; }
     public string? MissionText { get; set; }
+    public int DuelsPlayed { get; set; }
 }
 
 public sealed record RollInfo(string TurnId, int Seat, int Value, int From, int To, bool IsBonus);
@@ -80,6 +82,59 @@ public sealed class TaskState
     public long TimerStartedAtMs { get; set; }
     public long TimerElapsedMs { get; set; }
     public TaskResult? Result { get; set; }
+    public DuelState? Duel { get; set; }
+}
+
+public enum DuelStage { Tipping, RoundOpen, BetweenRounds, Decided }
+public enum DuelRoundOutcome { Win, NoWinner, Aborted }
+public enum DuelOutcome { Winner, Draw, Cancelled }
+
+/// <summary>One duelist's input of a round. Secret while the round is open.</summary>
+public sealed class DuelEntry
+{
+    public int Seat { get; set; }
+    public int? ReactionMs { get; set; }
+    public bool FalseStart { get; set; }
+    public SnowballSpot? Peek { get; set; }
+    public SnowballSpot? Throw { get; set; }
+    /// <summary>Snowball: this duelist's throw hit the opponent.</summary>
+    public bool HitOpponent { get; set; }
+}
+
+public sealed class DuelRound
+{
+    public int Round { get; set; }
+    public DuelRoundOutcome Outcome { get; set; }
+    public int? WinnerSeat { get; set; }
+    /// <summary>Both entries ordered like the duel seats; empty for aborted rounds.</summary>
+    public List<DuelEntry> Entries { get; set; } = [];
+}
+
+public sealed class DuelState
+{
+    /// <summary>The two duelists, ascending.</summary>
+    public int[] Seats { get; set; } = [];
+    public DuelStage Stage { get; set; }
+    /// <summary>Spectator seat → tipped duelist seat. Public.</summary>
+    public Dictionary<int, int> Tips { get; set; } = [];
+    public bool TipsLocked { get; set; }
+    /// <summary>Number of the current (or last) round attempt; 0 before the first round. Every start increments it.</summary>
+    public int Round { get; set; }
+    /// <summary>Reaction duel: delay until „JETZT!“ for the open round.</summary>
+    public int? GoDelayMs { get; set; }
+    /// <summary>Inputs of the open round. Secret until the round resolves.</summary>
+    public Dictionary<int, DuelEntry> Pending { get; set; } = [];
+    /// <summary>Resolved (and aborted) rounds in order.</summary>
+    public List<DuelRound> Rounds { get; set; } = [];
+    public DuelOutcome? Outcome { get; set; }
+    public int? WinnerSeat { get; set; }
+    /// <summary>Stage before CloseInput cancelled the duel, so ReopenInput can return there.</summary>
+    public DuelStage? StageBeforeCancel { get; set; }
+    public string? CardText { get; set; }
+    public string? CardMaterial { get; set; }
+
+    public int WinsOf(int seat) => Rounds.Count(r => r.Outcome == DuelRoundOutcome.Win && r.WinnerSeat == seat);
+    public int NoWinnerRounds => Rounds.Count(r => r.Outcome == DuelRoundOutcome.NoWinner);
 }
 
 public sealed record GiftSlot(string GiftId, int Seat, int Number);
@@ -106,6 +161,7 @@ public sealed class Decks
     public Deck<WouldRatherCard> WouldRather { get; set; } = new();
     public Deck<PantomimeCard> Pantomime { get; set; } = new();
     public Deck<QuizCard> FinalQuiz { get; set; } = new();
+    public Deck<TableDuelCard> TableDuels { get; set; } = new();
 }
 
 public sealed class GameState

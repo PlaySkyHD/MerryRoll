@@ -48,6 +48,8 @@ public class ServerTests
         Assert.Contains(lib.Estimates, e => e.Id == "est-001" && e.Answer == 1440);
         Assert.Single(lib.Snow, s => s.Effect == SnowEffectType.Blizzard);
         Assert.True(lib.FinalQuiz.Count >= 3);
+        Assert.True(lib.TableDuels.Count >= 4);
+        Assert.All(lib.TableDuels, t => Assert.False(string.IsNullOrWhiteSpace(t.Title)));
     }
 
     [Fact]
@@ -208,22 +210,25 @@ public class ServerTests
         var players = new List<PlayerClient>();
         for (var seat = 0; seat < 5; seat++) players.Add(await app.ControllerAsync(s, seat));
         await host.DoAsync(new StartGame());
-        // mg1 estimate, mg2 would-rather, mg3 pantomime (performer seat 0)
-        for (var mg = 0; mg < 2; mg++)
+        // mg1..mg4 neutral (duels end via CloseInput), mg5 pantomime (performer seat 0)
+        for (var mg = 0; mg < 4; mg++)
         {
             for (var i = 0; i < 5; i++) await PlayTurnAsync(host, 1, app);
             var id = host.Board.GetProperty("minigame").GetProperty("taskId").GetString()!;
             await host.DoAsync(new OpenMinigameInput(id));
             await host.DoAsync(new CloseInput(id));
             await host.DoAsync(new ConfirmMinigame(id));
+            if (mg % 2 == 1)
+            {
+                var gifts = host.Board.GetProperty("gifts").GetProperty("order");
+                foreach (var g in gifts.EnumerateArray()) await host.DoAsync(new ConfirmGift(g.GetProperty("giftId").GetString()!));
+                await host.DoAsync(new FinishGifting());
+            }
         }
-        var gifts = host.Board.GetProperty("gifts").GetProperty("order");
-        foreach (var g in gifts.EnumerateArray()) await host.DoAsync(new ConfirmGift(g.GetProperty("giftId").GetString()!));
-        await host.DoAsync(new FinishGifting());
         for (var i = 0; i < 5; i++) await PlayTurnAsync(host, 1, app);
         var mini = host.Board.GetProperty("minigame");
         Assert.Equal("Pantomime", mini.GetProperty("format").GetString());
-        await host.DoAsync(new OpenMinigameInput("mg3"));
+        await host.DoAsync(new OpenMinigameInput("mg5"));
         await Task.Delay(150);
         var term = players[0].View!.Value.GetProperty("pantomimeTerm").GetString();
         Assert.False(string.IsNullOrEmpty(term));
@@ -231,6 +236,70 @@ public class ServerTests
         Assert.DoesNotContain(host.RawBoards, b => b.Contains(term!));
         var secret = await host.Connection.InvokeAsync<JsonElement>("RequestSecret", 0);
         Assert.Equal(term, secret.GetProperty("pantomimeTerm").GetString());
+    }
+
+    [Fact]
+    public async Task Snowball_duel_round_trip_keeps_choices_secret_until_resolved()
+    {
+        await using var app = new TestApp();
+        var s = await app.NewGameAsync();
+        var host = await app.HostAsync(s);
+        var players = new List<PlayerClient>();
+        for (var seat = 0; seat < 5; seat++) players.Add(await app.ControllerAsync(s, seat));
+        await host.DoAsync(new StartGame());
+        for (var i = 0; i < 5; i++) await PlayTurnAsync(host, 1, app);
+        await host.DoAsync(new OpenMinigameInput("mg1"));
+        await host.DoAsync(new CloseInput("mg1"));
+        await host.DoAsync(new ConfirmMinigame("mg1"));
+        for (var i = 0; i < 5; i++) await PlayTurnAsync(host, 1, app);
+
+        var mini = host.Board.GetProperty("minigame");
+        Assert.Equal("SnowballDuel", mini.GetProperty("format").GetString());
+        var seats = mini.GetProperty("duel").GetProperty("seats").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+        var (a, b) = (seats[0], seats[1]);
+        var spectators = Enumerable.Range(0, 5).Except(seats).ToArray();
+
+        // Tips skip the version check (sent with a stale version) and are public.
+        foreach (var sp in spectators)
+            Assert.True((await players[sp].SendAsync(new SubmitDuelTip("mg2", sp, a), 0)).Accepted);
+        await host.DoAsync(new OpenMinigameInput("mg2"));
+        await host.DoAsync(new StartDuelRound("mg2"));
+        Assert.Equal("Forbidden", (await players[spectators[0]].SendAsync(new SubmitSnowball("mg2", 1, a, SnowballSpot.Top, SnowballSpot.Top), 0)).Error);
+
+        var first = await players[a].SendAsync(new SubmitSnowball("mg2", 1, a, SnowballSpot.Left, SnowballSpot.Top), 0);
+        Assert.True(first.Accepted, first.Error);
+        var board = await host.WaitForBoardAsync(x => x.GetProperty("minigame").GetProperty("duel").GetProperty("submitted")[0].GetBoolean());
+        var duel = board.GetProperty("minigame").GetProperty("duel");
+        Assert.Equal(0, duel.GetProperty("rounds").GetArrayLength());
+        Assert.False(duel.GetProperty("submitted")[1].GetBoolean());
+        await Task.Delay(150);
+        Assert.Equal("Left", players[a].View!.Value.GetProperty("duel").GetProperty("mySubmission").GetProperty("peek").GetString());
+        Assert.Equal(JsonValueKind.Null, players[b].View!.Value.GetProperty("duel").GetProperty("mySubmission").ValueKind);
+        Assert.DoesNotContain(host.RawBoards, x => x.Contains("\"peek\":\"Left\""));
+        foreach (var other in players.Where(p => p.Seat != a))
+            Assert.DoesNotContain(other.RawViews, v => v.Contains("\"peek\":\"Left\""));
+
+        // Retry with a new command id is accepted without change.
+        Assert.True((await players[a].SendAsync(new SubmitSnowball("mg2", 1, a, SnowballSpot.Left, SnowballSpot.Top), 0)).Accepted);
+        Assert.True((await players[b].SendAsync(new SubmitSnowball("mg2", 1, b, SnowballSpot.Top, SnowballSpot.Right), 0)).Accepted);
+
+        board = await host.WaitForBoardAsync(x => x.GetProperty("phase").GetString() == "GroupReveal");
+        duel = board.GetProperty("minigame").GetProperty("duel");
+        Assert.Equal("Winner", duel.GetProperty("outcome").GetString());
+        Assert.Equal(a, duel.GetProperty("winnerSeat").GetInt32());
+        var round = duel.GetProperty("rounds")[0];
+        Assert.Equal("Left", round.GetProperty("entries")[0].GetProperty("peek").GetString());
+        Assert.True(round.GetProperty("entries")[0].GetProperty("hitOpponent").GetBoolean());
+        Assert.Equal("Right", round.GetProperty("entries")[1].GetProperty("throw").GetString());
+
+        Dictionary<int, int> Stars() => host.Board.GetProperty("players").EnumerateArray()
+            .ToDictionary(p => p.GetProperty("seat").GetInt32(), p => p.GetProperty("stars").GetInt32());
+        var before = Stars();
+        await host.DoAsync(new ConfirmMinigame("mg2"));
+        var after = Stars();
+        Assert.Equal(before[a] + 2, after[a]);
+        Assert.All(spectators, sp => Assert.Equal(before[sp] + 1, after[sp]));
+        Assert.Equal(before[b], after[b]);
     }
 
     [Fact]

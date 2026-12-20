@@ -45,6 +45,7 @@ describe('waitingStatus', () => {
     expect(waitingStatus(view('Finished')).title).toBe('Siegerehrung')
     expect(waitingStatus({ ...view('GroupInput'), minigameFormat: 'WouldRather' }).title).toBe('Abstimmung auf Papier')
     expect(waitingStatus({ ...view('GroupInput'), minigameFormat: 'Pantomime' }).title).toBe('Pantomime läuft')
+    expect(waitingStatus({ ...view('GroupInput'), minigameFormat: 'SnowballDuel' }).title).toBe('Duell!')
   })
 
   it('falls back gracefully without an active seat', () => {

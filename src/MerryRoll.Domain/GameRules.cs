@@ -2,7 +2,7 @@ namespace MerryRoll.Domain;
 
 public enum FieldKind { Star, Question, Action, Elf, Snow }
 
-public enum TaskKind { Estimate, WouldRather, Pantomime, Quiz }
+public enum TaskKind { Estimate, WouldRather, Pantomime, Quiz, ReactionDuel, SnowballDuel, TableDuel }
 
 public enum Figure { Santa, Elf, Reindeer, Snowman, Gingerbread }
 
@@ -23,16 +23,29 @@ public sealed record GameRules
     public int MaxGifts { get; init; } = 6;
     public int MaxNameLength { get; init; } = 20;
 
+    // Duels: winner gets MinigameStarsPerWinner, each correct spectator tip DuelTipStars, a draw DuelDrawStars per duelist.
+    public int DuelTipStars { get; init; } = 1;
+    public int DuelDrawStars { get; init; } = 1;
+    public int ReactionWinsNeeded { get; init; } = 2;
+    public int ReactionMinDelayMs { get; init; } = 2000;
+    public int ReactionMaxDelayMs { get; init; } = 5000;
+    public int ReactionMaxMs { get; init; } = 60_000;
+    /// <summary>Snowball duel ends in a draw after this many rounds without a decision.</summary>
+    public int SnowballMaxRounds { get; init; } = 5;
+
     public FieldKind[] Board { get; init; } = DefaultBoard;
 
     /// <summary>Minigame format per minigame number (index 0 = first minigame of the evening).</summary>
     public TaskKind[] MinigameOrder { get; init; } =
     [
-        TaskKind.Estimate, TaskKind.WouldRather, TaskKind.Pantomime,
-        TaskKind.Estimate, TaskKind.WouldRather, TaskKind.Pantomime,
-        TaskKind.Estimate, TaskKind.WouldRather, TaskKind.Pantomime,
-        TaskKind.Estimate,
+        TaskKind.Estimate, TaskKind.SnowballDuel,
+        TaskKind.WouldRather, TaskKind.ReactionDuel,
+        TaskKind.Pantomime, TaskKind.TableDuel,
+        TaskKind.Estimate, TaskKind.SnowballDuel,
+        TaskKind.Pantomime, TaskKind.ReactionDuel,
     ];
+
+    public static bool IsDuel(TaskKind kind) => kind is TaskKind.ReactionDuel or TaskKind.SnowballDuel or TaskKind.TableDuel;
 
     public int BoardSize => Board.Length;
     public int TotalTurns => Stages * RoundsPerStage * SeatCount;
@@ -55,6 +68,6 @@ public sealed record GameRules
         QuizQuestions = 1,
         MinGifts = 1,
         MaxGifts = 1,
-        MinigameOrder = [TaskKind.Estimate, TaskKind.Pantomime],
+        MinigameOrder = [TaskKind.SnowballDuel, TaskKind.Estimate],
     };
 }

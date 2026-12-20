@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-GAME_DECKS = ["questions", "actions", "snow", "estimate", "wouldRather", "pantomime", "finalQuiz", "missions"]
+GAME_DECKS = ["questions", "actions", "snow", "estimate", "wouldRather", "pantomime", "finalQuiz", "missions", "tableDuels"]
 ALL_DECKS = GAME_DECKS + ["fallback"]
 
 PREFIX = {
@@ -25,6 +25,7 @@ PREFIX = {
     "pantomime": "pan",
     "finalQuiz": "fq",
     "missions": "mis",
+    "tableDuels": "td",
 }
 
 MIN_COUNT = {
@@ -36,11 +37,14 @@ MIN_COUNT = {
     "pantomime": 8,
     "finalQuiz": 6,
     "missions": 8,
+    "tableDuels": 4,
 }
 
 PHOTO_DECKS = {"questions", "actions", "estimate", "wouldRather", "finalQuiz"}
 PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 READ_ALOUD_FIELDS = {"text", "question", "term", "title"}
+# Tischduell-Texte werden am iPad gelesen, nicht vorgelesen; etwas mehr Platz.
+READ_ALOUD_MAX_BY_DECK = {"tableDuels": 200}
 READ_ALOUD_MAX = 160
 STAR_EFFECTS = {"starsAll", "starsSelf", "starsLowest", "stealFromLeader"}
 NO_AMOUNT_EFFECTS = {"blizzard", "none"}
@@ -55,6 +59,7 @@ FIELDS = {
     "pantomime": {"term": "text"},
     "finalQuiz": {"question": "text", "options": "options", "correctIndex": "int", "explanation": "text?"},
     "missions": {"text": "text"},
+    "tableDuels": {"title": "text", "text": "text", "material": "text?"},
     "fallback": {"forDeck": "forDeck", "text": "text"},
 }
 
@@ -150,8 +155,9 @@ def check_card(deck: str, card: object, where: str, photos_dir: Path, rep: Repor
             if not is_text(value):
                 rep.error(where, f"'{field}' muss ein nicht-leerer String sein")
                 ok = False
-            elif field in READ_ALOUD_FIELDS and len(value.strip()) > READ_ALOUD_MAX:
-                rep.warn(where, f"'{field}' hat {len(value.strip())} Zeichen (> {READ_ALOUD_MAX}), zu lang zum Vorlesen")
+            elif field in READ_ALOUD_FIELDS and len(value.strip()) > READ_ALOUD_MAX_BY_DECK.get(deck, READ_ALOUD_MAX):
+                limit = READ_ALOUD_MAX_BY_DECK.get(deck, READ_ALOUD_MAX)
+                rep.warn(where, f"'{field}' hat {len(value.strip())} Zeichen (> {limit}), zu lang zum Vorlesen")
         elif kind == "int":
             if not is_int(value):
                 rep.error(where, f"'{field}' muss eine ganze Zahl sein")
