@@ -1,0 +1,18 @@
+{
+  "deck": "snow",
+  "version": 1,
+  "cards": [
+    { "id": "snow-001", "title": "Schneesturm!", "text": "Ein Schneesturm zieht auf: Im nächsten Minispiel zählen alle Sterne doppelt.", "effect": { "type": "blizzard" } },
+    { "id": "snow-002", "title": "Puderzuckerschnee", "text": "Leise rieselt Puderzucker auf den Tisch. Alle bekommen einen Stern.", "effect": { "type": "starsAll", "amount": 1 } },
+    { "id": "snow-003", "title": "Sternschnuppe", "text": "Über dem Schnee fällt eine Sternschnuppe. Alle bekommen einen Stern.", "effect": { "type": "starsAll", "amount": 1 } },
+    { "id": "snow-004", "title": "Schneeengel", "text": "Alle legen sich in Gedanken in den Schnee und machen einen Engel. Alle bekommen einen Stern.", "effect": { "type": "starsAll", "amount": 1 } },
+    { "id": "snow-005", "title": "Glücksflocke", "text": "Eine besonders schöne Schneeflocke landet auf deiner Nase. Du bekommst einen Stern.", "effect": { "type": "starsSelf", "amount": 1 } },
+    { "id": "snow-006", "title": "Perfekter Schneemann", "text": "Dein Schneemann ist der schönste im ganzen Dorf. Du bekommst zwei Sterne.", "effect": { "type": "starsSelf", "amount": 2 } },
+    { "id": "snow-007", "title": "Warmer Kakao", "text": "Wer gerade die wenigsten Sterne hat, bekommt einen heißen Kakao – und einen Stern.", "effect": { "type": "starsLowest", "amount": 1 } },
+    { "id": "snow-008", "title": "Rückenwind", "text": "Der Winterwind schiebt von hinten: Wer gerade die wenigsten Sterne hat, bekommt einen Stern.", "effect": { "type": "starsLowest", "amount": 1 } },
+    { "id": "snow-009", "title": "Knapp vorbei", "text": "Ein Schneeball fliegt haarscharf an dir vorbei. Nichts passiert – alle rufen einmal „Puh!“.", "effect": { "type": "none" } },
+    { "id": "snow-010", "title": "Eiszapfen", "text": "Du bewunderst einen riesigen Eiszapfen. Schön, aber ohne Stern.", "effect": { "type": "none" } },
+    { "id": "snow-011", "title": "Schneeflockenzählen", "text": "Du versuchst, die Schneeflocken zu zählen, und gibst bei 37 auf. Kein Stern, aber viel Ruhe.", "effect": { "type": "none" } },
+    { "id": "snow-012", "title": "Schlittenfahrt", "text": "Eine rasante Schlittenfahrt für alle! Alle bekommen einen Stern.", "effect": { "type": "starsAll", "amount": 1 } }
+  ]
+}

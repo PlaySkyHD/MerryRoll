@@ -1,0 +1,16 @@
+{
+  "deck": "missions",
+  "version": 1,
+  "cards": [
+    { "id": "mis-001", "text": "Bring drei Personen gleichzeitig zum Lachen." },
+    { "id": "mis-002", "text": "Mach heute Abend jeder Person am Tisch mindestens ein Kompliment." },
+    { "id": "mis-003", "text": "Bring jemanden dazu, ein Weihnachtslied zu summen oder zu singen." },
+    { "id": "mis-004", "text": "Sorge dafür, dass dir jemand etwas reicht, ohne dass du direkt darum bittest." },
+    { "id": "mis-005", "text": "Bau das Wort „Rentier“ dreimal ins Gespräch ein, ohne dass es auffällt." },
+    { "id": "mis-006", "text": "Bring jemanden dazu, von einer Erinnerung aus der Kindheit zu erzählen." },
+    { "id": "mis-007", "text": "Sag zu jeder Person am Tisch einmal „Danke“ für etwas Bestimmtes." },
+    { "id": "mis-008", "text": "Bring alle am Tisch dazu, gemeinsam anzustoßen." },
+    { "id": "mis-009", "text": "Benutze heute Abend dreimal das Wort „zauberhaft“." },
+    { "id": "mis-010", "text": "Bring jemanden dazu, dir zu verraten, was sein Lieblingsplätzchen ist." }
+  ]
+}

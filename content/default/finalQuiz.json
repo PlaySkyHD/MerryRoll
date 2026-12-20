@@ -1,0 +1,14 @@
+{
+  "deck": "finalQuiz",
+  "version": 1,
+  "cards": [
+    { "id": "fq-001", "question": "Wer komponierte das Ballett „Der Nussknacker“?", "options": ["Wolfgang Amadeus Mozart", "Peter Tschaikowski", "Ludwig van Beethoven", "Antonio Vivaldi"], "correctIndex": 1, "explanation": "Tschaikowskis Ballett wurde 1892 in Sankt Petersburg uraufgeführt." },
+    { "id": "fq-002", "question": "Wer schrieb den Text von „Stille Nacht, heilige Nacht“?", "options": ["Franz Xaver Gruber", "Martin Luther", "Joseph Mohr", "Johann Sebastian Bach"], "correctIndex": 2, "explanation": "Den Text schrieb der Hilfspfarrer Joseph Mohr, die Melodie der Lehrer Franz Xaver Gruber." },
+    { "id": "fq-003", "question": "Wie viele Rentiere ziehen in der klassischen amerikanischen Geschichte den Schlitten des Weihnachtsmanns – ohne Rudolph?", "options": ["Sechs", "Acht", "Zehn", "Zwölf"], "correctIndex": 1, "explanation": "Im Gedicht „A Visit from St. Nicholas“ von 1823 sind es acht – Rudolph kam erst 1939 dazu." },
+    { "id": "fq-004", "question": "Welches Land schenkt London jedes Jahr den großen Weihnachtsbaum auf dem Trafalgar Square?", "options": ["Norwegen", "Schweden", "Dänemark", "Finnland"], "correctIndex": 0, "explanation": "Seit 1947 als Dank Norwegens für die Hilfe im Zweiten Weltkrieg." },
+    { "id": "fq-005", "question": "Wie nennt man die zwölf Nächte zwischen Weihnachten und dem Dreikönigstag?", "options": ["Lichtnächte", "Sternnächte", "Wolfsnächte", "Raunächte"], "correctIndex": 3 },
+    { "id": "fq-006", "question": "Welche Farbe haben die Beeren der Stechpalme?", "options": ["Weiß", "Rot", "Blau"], "correctIndex": 1 },
+    { "id": "fq-007", "question": "In welcher Stadt findet der Striezelmarkt statt, einer der ältesten Weihnachtsmärkte Deutschlands?", "options": ["Leipzig", "München", "Dresden", "Erfurt"], "correctIndex": 2 },
+    { "id": "fq-008", "question": "Aus welchem Material waren die ersten Christbaumkugeln aus Lauscha in Thüringen?", "options": ["Glas", "Porzellan", "Holz", "Zinn"], "correctIndex": 0 }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "deck": "wouldRather",
+  "version": 1,
+  "cards": [
+    { "id": "wr-001", "text": "Wer würde im Juli schon die Weihnachtsbeleuchtung aufhängen?" },
+    { "id": "wr-002", "text": "Wer würde eher heimlich Plätzchen naschen, bevor sie ganz abgekühlt sind?" },
+    { "id": "wr-003", "text": "Wer würde eher ein Geschenk vorsichtig öffnen und das Papier für nächstes Jahr aufheben?" },
+    { "id": "wr-004", "text": "Wer würde eher beim Weihnachtsfilm auf dem Sofa einschlafen?" },
+    { "id": "wr-005", "text": "Wer würde eher am lautesten Weihnachtslieder mitsingen?" },
+    { "id": "wr-006", "text": "Wer würde eher eine Schneeballschlacht anfangen?" },
+    { "id": "wr-007", "text": "Wer würde eher den ganzen Dezember im Weihnachtspulli herumlaufen?" },
+    { "id": "wr-008", "text": "Wer würde eher den Weihnachtsbaum schon im November aufstellen?" },
+    { "id": "wr-009", "text": "Wer würde eher beim Schlittenfahren als Erstes unten ankommen?" },
+    { "id": "wr-010", "text": "Wer würde eher die Geschenke schon im Sommer besorgt haben?" },
+    { "id": "wr-011", "text": "Wer würde eher einen Schneemann mit Sonnenbrille bauen?" },
+    { "id": "wr-012", "text": "Wer würde eher als Erstes am Plätzchenteller sein?" }
+  ]
+}
