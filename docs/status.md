@@ -58,15 +58,15 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 
 - `dotnet test` (SDK 11.0.101): Domain 56/56, Server 9/9
 - `npm run typecheck`: ok · `npm test`: 87/87
-- `npm run e2e` (iPad 1366×1024): 9/10 in 9,6 min; „Wer würde eher …? mit Papierstimmen" einmal rot (Text „je +2 Sterne" fehlte nach dem Auflösen), danach einzeln 2/2 grün. Vorherige Gesamtläufe 10/10.
-- Docker-Image (ARM64, 508 MB) mit .NET 11.0.1-Runtime gebaut; Container auf Testport: healthy, `/` 200. Danach entfernt.
+- `npm run e2e` (iPad 1366×1024): 10/10 in 9,8 min. Davor einmal 9/10: „Wer würde eher …? mit Papierstimmen" rot (Text „je +2 Sterne" fehlte nach dem Auflösen); einzeln danach 10/10 grün (2 + 8 Wiederholungen). Der Test prüft jetzt jedes Gewinner-Antippen einzeln.
+- Docker-Image (ARM64, 508 MB) mit .NET 11.0.1-Runtime gebaut; Container auf Testport: healthy, `/` 200. Seit 20.12. läuft `docker compose up -d` auf dem Pi (Port 8080, `restart: unless-stopped`), erreichbar unter http://192.168.178.134:8080.
 
 ## Bekannte Einschränkungen
 
 - Gesamter Abend automatisch nur auf dem 2D-Brett geprüft (Software-Rendering auf dem Pi zu langsam für 3D über 50 Züge).
 - Bei fünf Figuren auf einem Seitenfeld stehen die äußeren leicht neben dem Feld im Schnee; bei zwei Figuren verdeckt eine große vordere Figur Teile des Feldsymbols.
 
-- Papier-Abstimmungstest einmal wackelig (Ursache nicht gefunden; Gewinner-Auswahl ist rein lokal im iPad). Bei der Generalprobe Gewinner-Antippen + „Auflösen" bewusst prüfen.
+- Papier-Abstimmungstest war einmal rot (1 von 13 Läufen, nur im Gesamtlauf); Ursache nicht gefunden, vermutlich ein verlorenes Gewinner-Antippen unter Last. Bei der Generalprobe Gewinner antippen (Knopf zeigt „Gewinnt ★") und dann „Auflösen" bewusst prüfen.
 
 ## Nächster konkreter Test
 

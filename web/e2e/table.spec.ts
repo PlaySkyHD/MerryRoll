@@ -373,8 +373,13 @@ test.describe('iPad table', () => {
     await shoot(page, 'wouldrather-paper')
     await act(page, 'Stimmen speichern')
     await expect(page.getByText(/Jetzt die Gewinner antippen/)).toBeVisible()
-    await page.getByRole('button', { name: /gewinnt$/ }).nth(0).click()
-    await page.getByRole('button', { name: /gewinnt$/ }).nth(1).click()
+    // Check each tap landed, so a flaky run points at the exact tap instead of the reveal text.
+    for (const i of [0, 1]) {
+      const winner = page.getByRole('button', { name: /gewinnt$/ }).nth(i)
+      await winner.click()
+      await expect(winner).toHaveAttribute('aria-pressed', 'true')
+    }
+    await expect(page.getByRole('button', { name: /gewinnt$/, pressed: true })).toHaveCount(2)
     await act(page, 'Auflösen')
 
     await expect(board(page)).toHaveAttribute('data-phase', 'GroupReveal')
