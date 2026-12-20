@@ -18,6 +18,8 @@ const STONE_HEIGHT = 0.26
 const STONE_BEVEL = 0.05
 const CAP_HEIGHT = 0.04
 const CAP_BEVEL = 0.03
+/** Symbols lean back towards the camera so they read better from the elevated front view. */
+const SYMBOL_TILT = 0.3
 /** Height of the walkable snow surface on top of a tile. */
 export const TILE_TOP = STONE_HEIGHT + 2 * STONE_BEVEL + CAP_HEIGHT + CAP_BEVEL * 2 - 0.02
 
@@ -40,7 +42,7 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
   capGeo.translate(0, STONE_HEIGHT + 2 * STONE_BEVEL - 0.03, 0)
 
   const stones = new THREE.InstancedMesh(stoneGeo, mats.stone, n)
-  const caps = new THREE.InstancedMesh(capGeo, mats.snow, n)
+  const caps = new THREE.InstancedMesh(capGeo, mats.tileSnow, n)
   stones.castShadow = true
   stones.receiveShadow = true
   caps.receiveShadow = true
@@ -84,7 +86,7 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
       mesh.castShadow = true
       indices.forEach((fieldIndex, k) => {
         const p = pts[fieldIndex]!
-        m.makeTranslation(p.x, TILE_TOP - 0.02, p.z)
+        m.makeRotationX(SYMBOL_TILT).setPosition(p.x, TILE_TOP + 0.05, p.z + 0.02)
         mesh.setMatrixAt(k, m)
       })
       mesh.name = `symbol-${kind}`
