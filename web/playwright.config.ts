@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 // Runs against the real server serving the production build (same origin as on the Pi).
+// Default viewport = the family's iPad Pro 12.9" (4th gen) in landscape.
 // Uses the system Chromium on the Raspberry Pi (Playwright's bundled browsers are not available for ARM64 Debian).
 const port = Number(process.env.E2E_PORT ?? 5180)
 const dataDir = process.env.E2E_DATA_DIR ?? `${process.env.TMPDIR ?? '/tmp'}/merryroll-e2e-${Date.now()}`
@@ -20,7 +21,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'ipad', use: { ...devices['Desktop Chrome'], viewport: { width: 1180, height: 820 }, hasTouch: true } },
+    { name: 'ipad', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 1024 }, deviceScaleFactor: 2, hasTouch: true } },
   ],
   webServer: {
     command: `npm run build && cd .. && dotnet run --project src/MerryRoll.Server --urls http://127.0.0.1:${port}`,
