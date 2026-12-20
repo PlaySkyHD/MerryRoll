@@ -9,7 +9,12 @@ using MerryRoll.Server.Sessions;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
 
-var builder = WebApplication.CreateBuilder(args);
+var webDir = Environment.GetEnvironmentVariable("MERRYROLL_WEB_DIR");
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    WebRootPath = string.IsNullOrEmpty(webDir) ? null : Path.GetFullPath(webDir),
+});
 
 var dataDir = builder.Configuration["MERRYROLL_DATA_DIR"] ?? Path.Combine(builder.Environment.ContentRootPath, "data");
 Directory.CreateDirectory(dataDir);
