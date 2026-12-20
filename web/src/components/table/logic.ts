@@ -1,0 +1,215 @@
+/**
+ * Pure helpers for the iPad table flow (no Vue, no DOM) – unit tested in logic.test.ts.
+ */
+import type { GameCommand, PlayerSetup } from '../../net/commands'
+import type { SessionInfo } from '../../net/api'
+import type { HostCredentials } from '../../net/storage'
+import type { BoardView, Figure, MinigameFormat, MinigameReveal, PlayerSummary } from '../../types/views'
+
+/** Gift count range offered in the lobby (GameRules.Default). */
+export const MIN_GIFTS = 4
+export const MAX_GIFTS = 6
+export const MAX_NAME_LENGTH = 20
+
+export type PrimaryCommand = GameCommand | 'home' | null
+
+export interface PrimaryAction {
+  label: string
+  /** Command to send, `'home'` to leave the board, or null if the action needs a local choice first. */
+  command: PrimaryCommand
+}
+
+/** The one highlighted next action per phase (TU-02). Returns null if there is none (e.g. Wichtel needs a pick). */
+export function primaryAction(view: BoardView): PrimaryAction | null {
+  const mg = view.minigame
+  switch (view.phase) {
+    case 'Lobby':
+      return { label: "Los geht's!", command: { type: 'StartGame' } }
+    case 'AwaitRoll':
+      return view.turnId ? { label: 'Würfeln', command: { type: 'Roll', turnId: view.turnId } } : null
+    case 'ResolveField': {
+      const card = view.fieldCard
+      if (!card || !view.turnId) return null
+      switch (card.kind) {
+        case 'Star':
+        case 'Snow':
+          return { label: 'Weiter', command: { type: 'ResolveField', turnId: view.turnId, outcome: 'Done' } }
+        case 'Question':
+          return { label: 'Richtig', command: { type: 'ResolveField', turnId: view.turnId, outcome: 'Correct' } }
+        case 'Action':
+          return { label: 'Geschafft', command: { type: 'ResolveField', turnId: view.turnId, outcome: 'Done' } }
+        case 'Elf':
+          return { label: 'Person wählen', command: null }
+      }
+      return null
+    }
+    case 'MinigameIntro':
+      return mg ? { label: 'Eingabe starten', command: { type: 'OpenMinigameInput', taskId: mg.taskId } } : null
+    case 'GroupInput':
+      return mg ? { label: 'Auflösen', command: { type: 'CloseInput', taskId: mg.taskId } } : null
+    case 'GroupReveal':
+      return mg ? { label: 'Sterne vergeben', command: { type: 'ConfirmMinigame', taskId: mg.taskId } } : null
+    case 'GiftOpening': {
+      const g = giftProgress(view)
+      if (!g) return null
+      if (g.current) return { label: 'Geschenk geöffnet', command: { type: 'ConfirmGift', giftId: g.current.giftId } }
+      return { label: g.finishLabel, command: { type: 'FinishGifting' } }
+    }
+    case 'MissionReveal':
+      return { label: 'Weiter zum Quiz', command: { type: 'Continue' } }
+    case 'FinalQuiz':
+      return { label: 'Abschlussquiz starten', command: { type: 'Continue' } }
+    case 'Finished':
+      return { label: 'Zur Startseite', command: 'home' }
+    case 'Paused':
+      return { label: 'Weiterspielen', command: { type: 'Resume' } }
+  }
+  return null
+}
+
+export interface GiftProgress {
+  /** Next gift to open, or null when all are opened. */
+  current: { giftId: string; seat: number; number: number } | null
+  opened: number
+  total: number
+  isLastStage: boolean
+  finishLabel: string
+}
+
+export function giftProgress(view: BoardView): GiftProgress | null {
+  const g = view.gifts
+  if (!g) return null
+  const isLastStage = g.stage >= view.stageCount
+  return {
+    current: g.order[g.openedCount] ?? null,
+    opened: g.openedCount,
+    total: g.order.length,
+    isLastStage,
+    finishLabel: isLastStage ? 'Weiter zum Finale' : 'Weiter zur nächsten Etappe',
+  }
+}
+
+/** Released estimates, closest first (ties by seat). */
+export function sortEstimates<T extends { seat: number; distance: number }>(estimates: readonly T[]): T[] {
+  return [...estimates].sort((a, b) => a.distance - b.distance || a.seat - b.seat)
+}
+
+export const FORMAT_INFO: Record<MinigameFormat, { title: string; explanation: string }> = {
+  Estimate: {
+    title: 'Schätzfrage',
+    explanation: 'Alle tippen geheim eine Zahl. Wer am nächsten dran ist, bekommt 2 Sterne – bei Gleichstand alle.',
+  },
+  WouldRather: {
+    title: 'Wer würde eher …?',
+    explanation:
+      'Alle stimmen geheim für eine Person. Gezeigt wird nur, wie viele Stimmen jemand bekommt. Wer mit der Mehrheit stimmt, bekommt 2 Sterne.',
+  },
+  Pantomime: {
+    title: 'Pantomime',
+    explanation:
+      'Nur die darstellende Person sieht den Begriff und stellt ihn ohne Worte dar. Wer zuerst richtig rät, bekommt mit ihr je 2 Sterne. 45 Sekunden Zeit.',
+  },
+  FinalQuiz: {
+    title: 'Abschlussquiz',
+    explanation: 'Alle antworten geheim. Jede richtige Antwort bringt 1 Stern.',
+  },
+}
+
+/** "A", "A und B", "A, B und C". */
+export function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`
+}
+
+export function nameOf(view: Pick<BoardView, 'players'>, seat: number | null | undefined): string {
+  if (seat === null || seat === undefined) return ''
+  return view.players[seat]?.name ?? `Platz ${seat + 1}`
+}
+
+/** Short German summary of who gets which stars in a reveal. */
+export function winnersText(view: Pick<BoardView, 'players'>, reveal: Pick<MinigameReveal, 'winners' | 'points'>): string {
+  if (reveal.winners.length === 0) return 'Diesmal gibt es keine Sterne.'
+  const amounts = new Set(reveal.points.map((p) => p.amount))
+  const names = joinNames(reveal.winners.map((s) => nameOf(view, s)))
+  if (amounts.size === 1) {
+    const n = [...amounts][0]!
+    const each = reveal.winners.length > 1 ? 'je ' : ''
+    return `${names}: ${each}+${n} ${n === 1 ? 'Stern' : 'Sterne'}`
+  }
+  return names
+}
+
+/**
+ * Seconds left on the pantomime timer. The server value is a snapshot taken when the view was
+ * built; while running we count down locally from the moment the view arrived.
+ */
+export function timerSeconds(remaining: number, running: boolean, receivedAtMs: number, nowMs: number): number {
+  if (!running) return Math.max(0, remaining)
+  return Math.max(0, Math.ceil(remaining - (nowMs - receivedAtMs) / 1000))
+}
+
+export function formatClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** „Fortsetzen“ is only offered if a main game exists AND this device holds its host token. */
+export function startOptions(main: SessionInfo | null, host: HostCredentials | null) {
+  const mine = !!main && !!host && host.sessionId === main.sessionId
+  return { canContinue: mine, foreignGame: !!main && !mine }
+}
+
+export function draftFromPlayers(players: readonly PlayerSummary[]): PlayerSetup[] {
+  return players.map((p) => ({ name: p.name, figure: p.figure, giftCount: p.giftsTotal }))
+}
+
+/** Picks `figure` for `seat`; whoever had it gets the seat's old figure (figures stay unique). */
+export function pickFigure(draft: readonly PlayerSetup[], seat: number, figure: Figure): PlayerSetup[] {
+  const next = draft.map((p) => ({ ...p }))
+  const me = next[seat]
+  if (!me) return next
+  const other = next.find((p, i) => i !== seat && p.figure === figure)
+  if (other) other.figure = me.figure
+  me.figure = figure
+  return next
+}
+
+export function clampGifts(n: number): number {
+  return Math.min(MAX_GIFTS, Math.max(MIN_GIFTS, Math.round(n)))
+}
+
+/** German validation message for the lobby, or null if the setup can be sent. */
+export function lobbyError(draft: readonly PlayerSetup[]): string | null {
+  for (const [i, p] of draft.entries()) {
+    const n = p.name.trim()
+    if (n.length === 0) return `Platz ${i + 1} braucht einen Namen.`
+    if (n.length > MAX_NAME_LENGTH) return `Namen dürfen höchstens ${MAX_NAME_LENGTH} Zeichen haben.`
+    if (p.giftCount < MIN_GIFTS || p.giftCount > MAX_GIFTS) return `Geschenke: ${MIN_GIFTS} bis ${MAX_GIFTS}.`
+  }
+  if (new Set(draft.map((p) => p.figure)).size !== draft.length) return 'Jede Figur darf nur einmal vorkommen.'
+  return null
+}
+
+export function sameDraft(a: readonly PlayerSetup[], b: readonly PlayerSetup[]): boolean {
+  return a.length === b.length && a.every((p, i) => p.name.trim() === b[i]!.name && p.figure === b[i]!.figure && p.giftCount === b[i]!.giftCount)
+}
+
+/** Keypad editing for the numeric estimate input. */
+export function keypad(current: string, key: string): string {
+  if (key === 'back') return current.slice(0, -1)
+  if (key === 'clear') return ''
+  if (key === '-') return current.startsWith('-') ? current.slice(1) : `-${current}`
+  if (!/^\d$/.test(key)) return current
+  const digits = current.replace('-', '')
+  if (digits.length >= 12) return current
+  if (digits === '0') return current.replace('0', key)
+  return current + key
+}
+
+/** Formats a digit string with German thousands separators for display ("12345" → "12.345"). */
+export function groupDigits(value: string | number): string {
+  const s = String(value)
+  const neg = s.startsWith('-')
+  const d = neg ? s.slice(1) : s
+  return (neg ? '−' : '') + d.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}

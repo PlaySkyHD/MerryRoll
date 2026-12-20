@@ -4,11 +4,12 @@
       v-for="p in players"
       :key="p.seat"
       class="chip"
-      :class="{ active: p.seat === activeSeat, offline: !p.connected }"
+      :class="{ active: p.seat === activeSeat }"
       :aria-current="p.seat === activeSeat ? 'step' : undefined"
     >
       <span class="token" :style="{ background: FIGURE_META[p.figure].color }" :title="FIGURE_META[p.figure].label">
         {{ p.name.trim().slice(0, 1).toUpperCase() }}
+        <span v-if="p.connected" class="phone" role="img" aria-label="Handy verbunden" title="Handy verbunden"></span>
       </span>
       <span class="info">
         <span class="name">{{ p.name }}</span>
@@ -76,10 +77,18 @@ const STAR = 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9
   border-color: var(--gold);
   box-shadow: 0 0 0 2px rgba(224, 165, 38, 0.45);
 }
-.chip.offline .token {
-  opacity: 0.55;
+.phone {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #3ddc84;
+  border: 2px solid var(--night);
 }
 .token {
+  position: relative;
   width: 32px;
   height: 32px;
   border-radius: 50%;

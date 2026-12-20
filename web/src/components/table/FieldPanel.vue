@@ -1,0 +1,182 @@
+<template>
+  <section v-if="card" class="t-panel enter field" :class="`k-${card.kind}`" aria-labelledby="field-title">
+    <p class="t-kicker">
+      <span class="kind" :style="{ background: FIELD_META[card.kind].color }">{{ FIELD_META[card.kind].label }}</span>
+      <span v-if="roll">{{ active }} hat eine {{ roll.value }} gewürfelt</span>
+      <span v-if="roll?.isBonus" class="t-badge gold">Sechs! +1 Bonusstern</span>
+    </p>
+
+    <div class="t-panel-body">
+      <!-- Stern -->
+      <template v-if="card.kind === 'Star'">
+        <h2 id="field-title" class="t-title">Ein Stern für {{ active }}!</h2>
+      </template>
+
+      <!-- Schnee -->
+      <template v-else-if="card.kind === 'Snow'">
+        <h2 id="field-title" class="t-title">Schneeüberraschung</h2>
+        <p v-if="card.text" class="t-text">{{ card.text }}</p>
+        <p v-if="card.snowEffect === 'Blizzard'" class="t-badge gold">Schneesturm: Das nächste Minispiel zählt doppelt!</p>
+      </template>
+
+      <!-- Frage -->
+      <template v-else-if="card.kind === 'Question'">
+        <h2 id="field-title" class="t-title">Frage an {{ active }}</h2>
+        <p class="t-text">{{ card.text }}</p>
+        <p v-if="showAnswer && card.answer" class="answer" role="status">
+          <span class="label">Lösung:</span> {{ card.answer }}
+        </p>
+      </template>
+
+      <!-- Aktion -->
+      <template v-else-if="card.kind === 'Action'">
+        <h2 id="field-title" class="t-title">Aktion für {{ active }}</h2>
+        <p class="t-text">{{ card.text }}</p>
+        <p v-if="card.alternative" class="t-muted"><strong>Leichter:</strong> {{ card.alternative }}</p>
+      </template>
+
+      <!-- Wichtel -->
+      <template v-else-if="card.kind === 'Elf'">
+        <h2 id="field-title" class="t-title">Wichtelzeit!</h2>
+        <p class="t-text">{{ active }} verschenkt einen Stern. An wen?</p>
+        <div class="t-chooser" role="group" aria-label="Person wählen">
+          <button
+            v-for="p in others"
+            :key="p.seat"
+            type="button"
+            class="t-btn"
+            :aria-pressed="target === p.seat"
+            :disabled="disabled"
+            @click="target = p.seat"
+          >
+            <FigureToken :figure="p.figure" :name="p.name" />{{ p.name }}
+          </button>
+        </div>
+      </template>
+
+      <ul v-if="awards.length" class="awards" aria-label="Sterne">
+        <li v-for="a in awards" :key="a.seat" class="t-badge gold">{{ a.name }} +{{ a.amount }} ★</li>
+      </ul>
+    </div>
+
+    <div class="t-actions">
+      <template v-if="card.kind === 'Star' || card.kind === 'Snow'">
+        <button type="button" class="t-btn primary" :disabled="disabled" @click="resolve('Done')">Weiter</button>
+      </template>
+      <template v-else-if="card.kind === 'Question'">
+        <button type="button" class="t-btn ghost" :disabled="disabled" @click="resolve('Skip')">Überspringen</button>
+        <span class="t-spacer"></span>
+        <button v-if="!showAnswer && card.answer" type="button" class="t-btn primary" @click="showAnswer = true">
+          Lösung zeigen
+        </button>
+        <button type="button" class="t-btn" :disabled="disabled" @click="resolve('Wrong')">Daneben</button>
+        <button
+          type="button"
+          class="t-btn"
+          :class="showAnswer || !card.answer ? 'primary' : 'good'"
+          :disabled="disabled"
+          @click="resolve('Correct')"
+        >
+          Richtig
+        </button>
+      </template>
+      <template v-else-if="card.kind === 'Action'">
+        <button type="button" class="t-btn ghost" :disabled="disabled" @click="resolve('Skip')">Überspringen</button>
+        <span class="t-spacer"></span>
+        <button type="button" class="t-btn primary" :disabled="disabled" @click="resolve('Done')">Geschafft</button>
+      </template>
+      <template v-else-if="card.kind === 'Elf'">
+        <button type="button" class="t-btn ghost" :disabled="disabled" @click="resolve('Skip')">Überspringen</button>
+        <span class="t-spacer"></span>
+        <button type="button" class="t-btn primary" :disabled="disabled || target === null" @click="resolve('Done', target)">
+          {{ target === null ? 'Person antippen' : `Stern an ${nameOf(view, target)}` }}
+        </button>
+      </template>
+    </div>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import type { FieldOutcome, GameCommand } from '../../net/commands'
+import type { BoardView } from '../../types/views'
+import { FIELD_META } from '../../board/fields'
+import FigureToken from './FigureToken.vue'
+import { nameOf } from './logic'
+
+const props = defineProps<{
+  view: BoardView
+  disabled: boolean
+  act: (cmd: GameCommand) => Promise<boolean>
+}>()
+
+const card = computed(() => props.view.fieldCard)
+const active = computed(() => nameOf(props.view, props.view.activeSeat))
+const roll = computed(() => (props.view.lastRoll?.turnId === props.view.turnId ? props.view.lastRoll : null))
+const others = computed(() => props.view.players.filter((p) => p.seat !== props.view.activeSeat))
+const awards = computed(() =>
+  (card.value?.awards ?? []).map((a) => ({ seat: a.seat, amount: a.amount, name: nameOf(props.view, a.seat) })),
+)
+
+const showAnswer = ref(false)
+const target = ref<number | null>(null)
+watch(
+  () => props.view.turnId,
+  () => {
+    showAnswer.value = false
+    target.value = null
+  },
+)
+
+function resolve(outcome: FieldOutcome, targetSeat: number | null = null) {
+  const turnId = props.view.turnId
+  if (!turnId) return
+  void props.act({ type: 'ResolveField', turnId, outcome, targetSeat })
+}
+</script>
+
+<style scoped>
+.t-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+}
+.kind {
+  padding: 0.15rem 0.7rem;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.85rem;
+}
+.answer {
+  margin: 0;
+  padding: 0.7rem 1rem;
+  border-radius: 12px;
+  background: rgba(31, 107, 66, 0.45);
+  border: 1px solid #3a9a63;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.answer .label {
+  opacity: 0.8;
+  font-weight: 400;
+}
+.awards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.awards .t-badge {
+  font-size: 1.05rem;
+  padding: 0.3rem 0.8rem;
+}
+</style>

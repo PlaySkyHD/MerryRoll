@@ -3,12 +3,13 @@
     <div class="card">
       <h2 id="pause-title">Pause</h2>
       <p>Das Spiel ist angehalten.</p>
-      <button type="button" class="resume" @click="emit('resume')">Weiter</button>
+      <button type="button" class="resume" :disabled="disabled" @click="emit('resume')">Weiterspielen</button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{ resume: [] }>()
 </script>
 
@@ -44,5 +45,9 @@ h2 {
   font-size: 1.2rem;
   font-weight: 700;
   cursor: pointer;
+}
+.resume:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 </style>
