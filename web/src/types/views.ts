@@ -387,6 +387,16 @@ export interface PlayerDuelView {
   rounds: DuelRound[]
   outcome: DuelOutcome | null
   winnerSeat: number | null
+  /** Figures of `seats` (same order), for the tip buttons. */
+  figures: Figure[]
+  /** Duelist: the opponent has locked in the open round („<Name> hat gewählt“); never the value. */
+  opponentSubmitted: boolean
+  /** TableDuel card (public), else null. */
+  card: TableDuelCard | null
+  /** Snowstorm doubles all duel stars. */
+  doubled: boolean
+  /** Stars this seat gets on ConfirmMinigame (winner/draw/tip, incl. snowstorm); null until decided. */
+  myAward: number | null
 }
 
 /** What kind of answer a controller should collect. */

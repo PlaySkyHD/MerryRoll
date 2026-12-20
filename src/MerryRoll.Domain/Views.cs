@@ -61,11 +61,16 @@ public sealed record DuelBlock(
 /// <summary>Own input for the open round (only in the submitting seat's PlayerView).</summary>
 public sealed record DuelSubmissionView(int Round, int? ReactionMs, bool FalseStart, SnowballSpot? Peek, SnowballSpot? Throw);
 
+/// <param name="Figures">Figure ids of <c>Seats</c> (phone tip buttons).</param>
+/// <param name="OpponentSubmitted">Duelist: the opponent has locked in the open round (never the value).</param>
+/// <param name="Card">TableDuel card (public), else null.</param>
+/// <param name="MyAward">Stars this seat gets on ConfirmMinigame (incl. snowstorm); null until decided.</param>
 public sealed record PlayerDuelView(
     string TaskId, string Format, IReadOnlyList<int> Seats, DuelRole Role, int? OpponentSeat, DuelStage Stage,
     int Round, bool RoundOpen, bool TipsLocked, bool CanTip, int? MyTip, bool CanSubmit, int? GoDelayMs,
     DuelSubmissionView? MySubmission, IReadOnlyList<int> RoundWins, IReadOnlyList<DuelRoundView> Rounds,
-    DuelOutcome? Outcome, int? WinnerSeat);
+    DuelOutcome? Outcome, int? WinnerSeat,
+    IReadOnlyList<string> Figures, bool OpponentSubmitted, TableDuelCardView? Card, bool Doubled, int? MyAward);
 
 public sealed record GiftOrderItem(string GiftId, int Seat, int Number);
 
@@ -187,9 +192,12 @@ public static class ViewProjector
         t.Kind == TaskKind.SnowballDuel ? s.Rules.SnowballMaxRounds : null,
         d.NoWinnerRounds,
         Rounds(d),
-        t.Kind == TaskKind.TableDuel ? new TableDuelCardView(t.CardId, t.Prompt, d.CardText ?? "", d.CardMaterial) : null,
+        TableCard(t, d),
         d.Outcome,
         d.WinnerSeat);
+
+    private static TableDuelCardView? TableCard(TaskState t, DuelState d) =>
+        t.Kind == TaskKind.TableDuel ? new TableDuelCardView(t.CardId, t.Prompt, d.CardText ?? "", d.CardMaterial) : null;
 
     private static PlayerDuelView PlayerDuel(GameState s, TaskState t, DuelState d, int seat)
     {
@@ -212,7 +220,12 @@ public static class ViewProjector
             d.Seats.Select(d.WinsOf).ToList(),
             Rounds(d),
             d.Outcome,
-            d.WinnerSeat);
+            d.WinnerSeat,
+            d.Seats.Select(x => FigureId(s.Players[x].Figure)).ToList(),
+            isDuelist && roundOpen && d.Pending.ContainsKey(d.Seats.First(x => x != seat)),
+            TableCard(t, d),
+            t.Multiplier > 1,
+            d.Stage == DuelStage.Decided && t.Result is { } res ? res.Awards.Where(a => a.Seat == seat).Sum(a => a.Amount) : null);
     }
 
     public static ResultsBlock Results(GameState s)
