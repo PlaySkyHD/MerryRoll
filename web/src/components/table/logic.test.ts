@@ -7,6 +7,7 @@ import {
   joinNames,
   keypad,
   lobbyError,
+  panelCover,
   pickFigure,
   primaryAction,
   sortEstimates,
@@ -196,5 +197,23 @@ describe('keypad', () => {
     expect(keypad('-1234', '-')).toBe('1234')
     expect(groupDigits('1234567')).toBe('1.234.567')
     expect(groupDigits(-1500)).toBe('−1.500')
+  })
+})
+
+describe('panelCover', () => {
+  it('is 0 without a panel or when the panel fits into the regular HUD inset', () => {
+    expect(panelCover(1024, [], 172)).toBe(0)
+    expect(panelCover(1024, [866], 172)).toBe(0)
+    expect(panelCover(1024, [852], 172)).toBe(0)
+  })
+
+  it('reports the covered height of a taller panel, rounded', () => {
+    expect(panelCover(1024, [733.4], 172)).toBe(291)
+    expect(panelCover(1024, [900, 700], 172)).toBe(324)
+  })
+
+  it('never exceeds the page height', () => {
+    expect(panelCover(1024, [-20], 172)).toBe(1024)
+    expect(panelCover(0, [10], 172)).toBe(0)
   })
 })

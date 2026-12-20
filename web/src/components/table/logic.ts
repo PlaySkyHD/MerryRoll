@@ -213,3 +213,14 @@ export function groupDigits(value: string | number): string {
   const d = neg ? s.slice(1) : s
   return (neg ? '−' : '') + d.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 }
+
+/**
+ * CSS px that the open dock panel covers at the bottom of the board page
+ * (`panelTops`: top edges of the dock's children relative to the page), or 0
+ * if there is no panel or it fits inside the regular HUD inset `hudBottom`.
+ */
+export function panelCover(pageHeight: number, panelTops: readonly number[], hudBottom: number): number {
+  if (panelTops.length === 0 || !(pageHeight > 0)) return 0
+  const cover = Math.round(pageHeight - Math.min(...panelTops))
+  return cover > hudBottom ? Math.min(cover, pageHeight) : 0
+}
