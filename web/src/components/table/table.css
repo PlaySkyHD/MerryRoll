@@ -164,6 +164,8 @@
 .t-row.win {
   background: rgba(224, 165, 38, 0.18);
   outline: 1px solid rgba(246, 210, 122, 0.55);
+  /* Inside the row: the scrolling panel body would clip an outer outline at its edges. */
+  outline-offset: -1px;
 }
 .t-badge {
   display: inline-flex;
