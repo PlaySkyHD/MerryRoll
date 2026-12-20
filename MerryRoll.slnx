@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MerryRoll.Domain/MerryRoll.Domain.csproj" />
+    <Project Path="src/MerryRoll.Server/MerryRoll.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MerryRoll.Domain.Tests/MerryRoll.Domain.Tests.csproj" />
+    <Project Path="tests/MerryRoll.Server.Tests/MerryRoll.Server.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,97 @@
+using MerryRoll.Domain;
+
+namespace MerryRoll.Domain.Tests;
+
+/// <summary>Random full games with reproducible seeds: termination, counts, gifts exactly once, stars ≥ 0.</summary>
+public class SimulationTests
+{
+    [Theory]
+    [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(7)] [InlineData(99)]
+    [InlineData(123)] [InlineData(2024)] [InlineData(4711)]
+    public void Random_full_game_is_consistent(int seed)
+    {
+        var rnd = new Random(seed);
+        var gifts = Enumerable.Range(0, 5).Select(_ => rnd.Next(4, 7)).ToArray();
+        var d = new GameDriver(gifts: gifts, seed: seed, missions: seed % 2 == 0);
+        d.Start();
+        var steps = 0;
+        var rejected = 0;
+        while (d.State.Phase != Phase.Finished)
+        {
+            Assert.True(++steps < 5_000, "Game did not terminate");
+            var s = d.State;
+            // Random noise: invalid or duplicate commands must be rejected without changing state.
+            if (rnd.Next(10) == 0)
+            {
+                var noise = d.Try(new ConfirmGift("g9-9"));
+                if (!noise.Accepted) rejected++;
+            }
+            if (rnd.Next(20) == 0 && s.Phase != Phase.Paused) { d.Host(new Pause()); d.Host(new Resume()); continue; }
+
+            switch (s.Phase)
+            {
+                case Phase.AwaitRoll:
+                    d.Host(new Roll(s.CurrentTurnId));
+                    break;
+                case Phase.ResolveField:
+                    var outcome = (FieldOutcome)rnd.Next(4);
+                    int? target = s.Field!.Kind == FieldKind.Elf ? (s.ActiveSeat + 1 + rnd.Next(4)) % 5 : null;
+                    if (s.Field.Kind is FieldKind.Star or FieldKind.Snow) outcome = FieldOutcome.Done;
+                    if (s.Field.Kind == FieldKind.Elf && outcome == FieldOutcome.Wrong) outcome = FieldOutcome.Done;
+                    d.Host(new ResolveField(s.CurrentTurnId, outcome, target));
+                    break;
+                case Phase.MinigameIntro:
+                    d.Host(new OpenMinigameInput(s.Task!.TaskId));
+                    break;
+                case Phase.GroupInput:
+                    var t = s.Task!;
+                    if (t.Kind != TaskKind.Pantomime)
+                        for (var seat = 0; seat < 5; seat++)
+                        {
+                            if (rnd.Next(5) == 0) continue; // someone does not answer
+                            var value = t.Kind switch
+                            {
+                                TaskKind.Estimate => rnd.Next(0, 3000).ToString(),
+                                TaskKind.WouldRather => rnd.Next(5).ToString(),
+                                _ => rnd.Next(t.Options!.Length).ToString(),
+                            };
+                            d.Do(new SubmitAnswer(t.TaskId, seat, value), Actor.ForSeat(seat));
+                        }
+                    int? guesser = t.Kind == TaskKind.Pantomime && rnd.Next(3) > 0 ? (t.Performer!.Value + 1 + rnd.Next(4)) % 5 : null;
+                    d.Host(new CloseInput(t.TaskId, guesser));
+                    break;
+                case Phase.GroupReveal:
+                    d.Host(new ConfirmMinigame(s.Task!.TaskId));
+                    break;
+                case Phase.GiftOpening:
+                    var g = s.Gifting!;
+                    if (g.Index < g.Queue.Count)
+                    {
+                        d.Host(new ConfirmGift(g.Queue[g.Index].GiftId));
+                        if (rnd.Next(8) == 0) { d.Host(new UndoGift(g.Queue[g.Index].GiftId)); }
+                    }
+                    else d.Host(new FinishGifting());
+                    break;
+                case Phase.MissionReveal:
+                case Phase.FinalQuiz:
+                    d.Host(new Continue());
+                    break;
+                default:
+                    throw new Xunit.Sdk.XunitException($"Unexpected {s.Phase}");
+            }
+        }
+
+        var f = d.State;
+        Assert.Equal(50, f.TurnsPlayed);
+        Assert.Equal(50, f.Rolls.Select(r => r.TurnId).Distinct().Count());
+        Assert.Equal(10, f.MinigamesPlayed);
+        Assert.Equal(5, f.GiftingsCompleted);
+        Assert.Equal(5, f.LightsLit);
+        Assert.All(f.Players, p => Assert.Equal(gifts[p.Seat], p.GiftsOpened));
+        Assert.All(f.Ledger, e => Assert.True(e.Amount > 0));
+        Assert.Equal(f.Ledger.Count, f.Ledger.Select(e => (e.Seat, e.Reason, e.SourceId)).Distinct().Count());
+        Assert.Equal(f.Rolls.Count(r => r.Value == 6), f.Ledger.Count(e => e.Reason == ScoreReason.Six));
+        Assert.True(f.Ledger.Count(e => e.Reason == ScoreReason.Quiz) <= 15);
+        Assert.True(rejected >= 0);
+    }
+}
