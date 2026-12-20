@@ -58,8 +58,8 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 ## Letzter Gesamtlauf (20.12., nach Texturen Runde 2 und .NET 11 GA, ohne Parallel-Last)
 
 - `dotnet test` (SDK 11.0.101): Domain 56/56, Server 9/9
-- `npm run typecheck`: ok · `npm test`: 87/87
-- `npm run e2e` (iPad 1366×1024): 10/10 in 9,8 min. Davor einmal 9/10: „Wer würde eher …? mit Papierstimmen" rot (Text „je +2 Sterne" fehlte nach dem Auflösen); einzeln danach 10/10 grün (2 + 8 Wiederholungen). Der Test prüft jetzt jedes Gewinner-Antippen einzeln.
+- `npm run typecheck`: ok · `npm test`: 166/166 (inkl. Ton)
+- `npm run e2e` (iPad 1366×1024): 10/10 in 10,1 min (nach Ton, Erzähl-mal-Karten, Rahmen-Fixes). Davor einmal 9/10: „Wer würde eher …? mit Papierstimmen" rot (Text „je +2 Sterne" fehlte nach dem Auflösen); einzeln danach 10/10 grün (2 + 8 Wiederholungen). Der Test prüft jetzt jedes Gewinner-Antippen einzeln.
 - Docker-Image (ARM64, 508 MB) mit .NET 11.0.1-Runtime gebaut; Container auf Testport: healthy, `/` 200. Seit 20.12. läuft `docker compose up -d` auf dem Pi (Port 8080, `restart: unless-stopped`), erreichbar unter http://192.168.178.134:8080.
 
 ## Lauf Ton-Change `add-board-sounds` (20.12.)
