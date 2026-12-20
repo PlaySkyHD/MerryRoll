@@ -24,7 +24,7 @@ Stand: 20.12.2026. Legende: ✅ implementiert und automatisch geprüft · 🟡 i
 | Rollen/Rechte, Missionen/Pantomime privat (T09) | ✅ | `ServerTests.T09_…`, `Pantomime_term_…` |
 | Neues Spiel nur mit Bestätigung, Proberunde getrennt | ✅ | `ServerTests.New_game_…` |
 | Content-Loader mit Repository-Inhalten | ✅ | `ServerTests.Health_…` |
-| QR-Code / LAN-Adresse | 🟡 | nur Code vorhanden, Gerätetest offen |
+| QR-Code / LAN-Adresse | 🟡 | im Container geprüft, Scan mit echtem iPhone offen |
 
 ## Frontend (web/)
 
@@ -32,9 +32,10 @@ Stand: 20.12.2026. Legende: ✅ implementiert und automatisch geprüft · 🟡 i
 |---|---|
 | 3D-Brett, 2D-Fallback (Vorschau mit Testdaten) | ✅ 30 Vitest, Screenshots |
 | Verbindungsschicht (Reconnect, Retry gleiche commandId) | ✅ 4 Vitest |
-| Spielablauf am iPad (Lobby bis Siegerehrung) | ⬜ |
-| Controller am iPhone | ⬜ |
-| Playwright-Abläufe | ⬜ |
+| Spielablauf am iPad (Lobby bis Siegerehrung) | ✅ Playwright: komplette Proberunde, Neues-Spiel-Bestätigung, Reload/Fortsetzen, 3D-Brett, Papierabstimmung |
+| Controller am iPhone | ✅ Playwright: Beitritt, Abgabe/Ändern, offline/online, belegter Platz, Freigabe, Pantomime nur für Darsteller |
+| Kompletter Hauptabend (5 Etappen) über die Oberfläche | ⬜ in Arbeit |
+| Optik Abendstimmung | ⬜ in Arbeit |
 
 ## Betrieb
 
@@ -42,7 +43,7 @@ Stand: 20.12.2026. Legende: ✅ implementiert und automatisch geprüft · 🟡 i
 |---|---|
 | Docker-Image ARM64 auf dem Pi 5 gebaut (507 MB) | ✅ 20.12., `docker build` |
 | Container: /health ok, Healthcheck „healthy“, Spielstand nach `docker restart` erhalten | ✅ 20.12., Test-Volume |
-| `compose.yaml` mit host-Netzwerk | 🟡 noch nicht mit `docker compose up` gestartet |
+| `docker compose up` mit host-Netzwerk (Port 8098 zum Test) | ✅ 20.12.: /health ok, QR-Link `http://192.168.178.134:…/play?code=…` (LAN statt Docker/Tailscale) |
 
 ## Gerätetests (🔒, alle offen)
 
