@@ -1,0 +1,83 @@
+schema: spec-driven
+
+context: |
+  Schreibe alle OpenSpec-Artefakte auf Deutsch. Code und technische Bezeichner
+  auf Englisch, Oberfläche und Spielanleitung auf Deutsch.
+
+  Projekt: MerryRoll – „Markforts Weihnachtswelt“. Lokal gehostetes
+  Familienpartyspiel für Heiligabend 2026 (fünf Erwachsene, 90–120 Minuten).
+  Hobbyprojekt mit festem Termin: Lösungen bleiben einfach, ein Server, eine
+  laufende Partie. Der Projektname „MerryRoll“ erscheint nicht in der
+  Oberfläche; dort heißt das Spiel „Markforts Weihnachtswelt“.
+
+  Geräte: Papas iPad im Querformat ist das zentrale Spielbrett und die
+  Spielleitung (Host). iPhones treten per QR-Code als Controller bei und
+  dienen zeitweise als geheime Eingabegeräte. Der gesamte Abend muss auch mit
+  dem iPad allein spielbar sein (Papier-/Übergabemodus).
+
+  Spielregeln (Variante C): fünf Etappen mit je zwei Runden, pro Runde würfelt
+  jede Person genau einmal (50 Züge). Nach jeder Runde ein gemeinsames
+  Minispiel (zehn insgesamt). Nach jeder Etappe eine Lichterkette am Baum und
+  eine Bescherung, bei der jede Person ein eigenes Geschenk öffnet (5 oder 6
+  Geschenke pro Person). Danach Missionsauflösung, Abschlussquiz und
+  Siegerehrung nach Sternen; Gleichstand ergibt gemeinsame Sieger. Niemand
+  verliert Geschenke oder setzt aus. Regelwerte stehen gebündelt in einer
+  Konfiguration (docs/game-design.md).
+
+  Architektur: ASP.NET Core auf .NET 11 als modularer Monolith mit SignalR,
+  SQLite über EF Core. Die Spiellogik ist eine reine, deterministische
+  C#-Zustandsmaschine ohne Abhängigkeit zu Web, Datenbank oder 3D, mit
+  Schnittstellen für Zufall und Zeit. Der Server entscheidet über Würfe,
+  Positionen, Punkte, Phasen und Geschenke; Clients senden nur Absichten
+  (commandId, erwartete Version, Zug-/Aufgaben-ID). Zustand und verarbeitete
+  Befehle werden atomar als versionierter Snapshot gespeichert, bevor
+  Ansichten veröffentlicht werden. Öffentliche und private DTOs sind getrennt.
+
+  Frontend: Vue 3, TypeScript strict, Vite, Three.js und GSAP unter web/.
+  Routen für Spielbrett (iPad, lädt 3D) und Controller (iPhone, ohne 3D).
+  Bedienelemente als zugängliches HTML über der Szene, 2D-Fallback ohne
+  WebGL. Frontend und Hub laufen unter demselben Ursprung.
+
+  Betrieb: Docker Compose auf einem Raspberry Pi 5 (Linux ARM64) im
+  Heim-WLAN, ohne Internetabhängigkeit, ohne Cloud-Anmeldung. Persistentes
+  Volume für SQLite, Backup per Dateikopie.
+
+  Inhalte (Fragen, Begriffe, Lösungen, Missionen) liegen in editierbaren
+  Dateien unter content/, getrennt vom Code. Eigene Familieninhalte bleiben
+  lokal und sind von Git ausgeschlossen. Keine erfundenen Familienfakten.
+  Lösungen und geheime Begriffe nie im Client-Bundle.
+
+  Lies README.md, docs/ und AGENTS.md vor Änderungen. Erfinde keine
+  bestehenden APIs oder Features.
+
+rules:
+  proposal:
+    - Nenne Non-Goals und den Bezug zu den Abnahmetests T01–T11.
+    - Nenne betroffene Phasen, Befehle, DTOs und Komponenten (Domain, Server, Board, Controller, Betrieb).
+    - Halte den Umfang klein; der Abend muss nach jedem Change spielbar bleiben.
+  specs:
+    - Verwende stabile Anforderungs-IDs und Given/When/Then.
+    - Formuliere Anforderungen eindeutig und testbar.
+    - Nenne für jeden Befehl, welche Rolle (Host, Controller eines Platzes) ihn in welcher Phase senden darf.
+    - Beschreibe Fehlerfälle, Wiederholungen (Retry derselben commandId), Verbindungsabbruch und Neustart.
+    - Kennzeichne private Daten und wer sie sehen darf.
+    - Schreibe Deltas in die passende fachliche Spec, nicht in eine neue Mini-Capability je Feature.
+    - Ändert der Change eine bestehende Anforderung, nutze MODIFIED oder REMOVED.
+  design:
+    - Spiellogik bleibt rein und deterministisch; Zufall und Zeit nur über Schnittstellen.
+    - Keine neuen Prozesse, Broker oder Cloud-Dienste.
+    - Begründe neue Dependencies.
+  tasks:
+    - Verknüpfe neues Verhalten mit Tests (xUnit Domäne, Vitest Client, Playwright Browser).
+    - Schreibe zentrale Regeltests vor der Implementierung.
+    - Halte Build und Tests nach jedem Task erfolgreich.
+    - Aktualisiere docs/status.md; physische Gerätetests getrennt markieren.
+    - Verwende Conventional Commits.
+
+operations:
+  apply:
+    guidance:
+      - Führe zuerst fokussierte Tests aus.
+  archive:
+    guidance:
+      - Halte die Abschlusszusammenfassung kurz.
