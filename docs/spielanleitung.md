@@ -4,7 +4,7 @@
 
 1. Raspberry Pi ans Heim-WLAN, Strom an. Nach ca. 1 Minute läuft das Spiel.
 2. Am iPad in Safari `http://<Pi-Adresse>:8080` öffnen (Lesezeichen bzw. Home-Bildschirm-Symbol „Weihnachtswelt“).
-3. iPad quer hinlegen, Bildschirmsperre in den Einstellungen auf „Nie“, Ton an.
+3. iPad quer hinlegen, Bildschirmsperre in den Einstellungen auf „Nie“, Ton an (Lautstärketasten; der Stummschalter bzw. „Stumm“ im Kontrollzentrum muss aus sein).
 4. Geschenke beschriftet bereitlegen: jede Person 5 oder 6.
 
 ## Spielstart
@@ -56,6 +56,14 @@ In der letzten Etappe öffnen alle mit sechs Geschenken ihr sechstes nach der er
 - **⏸** oben rechts pausiert. **Weiterspielen** setzt genau dort fort.
 - iPad aus Versehen neu geladen oder Safari geschlossen? Seite öffnen → **Fortsetzen**. Nichts geht verloren, nichts wird doppelt gezählt.
 
+## Ton
+
+- Das Brett spielt kurze Weihnachtsklänge: Würfel, Hüpfer, Feld, Sterne, Minispiel, Countdown der Pantomime, Bescherung, Lichterkette und am Ende eine Fanfare.
+- Der Ton startet erst mit der ersten Berührung (z. B. **Fortsetzen** oder **Würfeln**). Vorher bleibt das iPad still – das ist Absicht von Safari, kein Fehler.
+- Oben rechts der **Lautsprecher-Knopf** („Ton an“/„Ton aus“): darin **Ton an** / **Ton aus**, **Lautstärke** und **Kaminknistern** (leises Feuer im Hintergrund, standardmäßig aus). Das iPad merkt sich die Einstellung.
+- Handys geben höchstens kurze, leise Hinweise (du bist dran, Eingabe offen, Abgabe angekommen) – erst nachdem man einmal aufs Handy getippt hat. Abschalten im Handy-Menü **⋮** → **Töne aus**.
+- Kein Klang verrät etwas: Abgaben klingen immer gleich, richtig oder falsch hört man erst bei der Auflösung.
+
 ## Wenn etwas hakt
 
 | Problem | Lösung |
@@ -64,6 +72,7 @@ In der letzten Etappe öffnen alle mit sechs Geschenken ihr sechstes nach der er
 | Handy zeigt „Platz schon verbunden“ | Am iPad unter **Handys verbinden** den Platz **freigeben**, dann neu beitreten. |
 | WLAN fällt aus | Am iPad weiterspielen ist nur möglich, wenn das iPad den Pi noch erreicht. Sonst: Router neu starten, Seite neu laden → **Fortsetzen**. Bis dahin klassisch mit Würfel weiter, Sterne auf Papier notieren und danach in Ruhe weiterspielen. |
 | 3D-Brett ruckelt oder bleibt schwarz | Seite neu laden; das Spiel schaltet bei Problemen selbst auf das einfache 2D-Brett. |
+| Kein Ton am iPad | Einmal irgendwo auf den Bildschirm tippen. Lautsprecher-Knopf oben rechts auf **Ton an**, Lautstärketasten, Stummschalter/Kontrollzentrum prüfen. Ohne Ton läuft das Spiel genauso. |
 | Pi reagiert nicht | Stecker kurz ziehen, 1 Minute warten, Seite neu laden → **Fortsetzen**. |
 
 ## Generalprobe (23.12.)
@@ -71,6 +80,6 @@ In der letzten Etappe öffnen alle mit sechs Geschenken ihr sechstes nach der er
 1. Pi im Heim-WLAN starten, `http://<Pi-Adresse>:8080/health` zeigt `ok`.
 2. Am iPad **Proberunde** spielen (eine Etappe, ca. 15 Minuten) – sie ändert den echten Spielstand nicht.
 3. Zwei bis drei iPhones per QR-Code verbinden, je eine Schätzfrage abgeben; ein Handy in Standby schicken und zurückholen.
-4. iPad während eines Zuges neu laden → **Fortsetzen** prüfen.
+4. iPad während eines Zuges neu laden → **Fortsetzen** prüfen. Dabei Ton prüfen: nach dem ersten Tippen hörbar, Lautstärke passend, nach Sperren/Entsperren wieder hörbar; Handy-Hinweise leise.
 5. Pi-Strom kurz trennen und wieder an → **Fortsetzen** prüfen.
 6. Dauer der Etappe stoppen und in `docs/status.md` eintragen (Ziel 16–21 Minuten), ebenso Lesbarkeit und ob es flüssig läuft.

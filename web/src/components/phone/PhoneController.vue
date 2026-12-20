@@ -30,6 +30,14 @@
     <div v-if="menuOpen" class="menu" data-testid="menu-panel">
       <p>Falsch getippt oder Handy getauscht? Das Handy wird von diesem Platz getrennt.</p>
       <button type="button" class="secondary" data-testid="leave-seat" @click="emit('leave')">Anderen Platz wählen</button>
+      <button
+        type="button"
+        class="secondary"
+        data-testid="phone-sound"
+        @click="toggleSound"
+      >
+        {{ soundSettings.enabled ? 'Töne aus' : 'Töne an' }}
+      </button>
     </div>
 
     <p v-if="!online" class="offline-banner" role="status" data-testid="offline-banner">
@@ -79,6 +87,7 @@ import FigureBadge from './FigureBadge.vue'
 import HoldReveal from './HoldReveal.vue'
 import PhoneInput from './PhoneInput.vue'
 import { waitingStatus } from './phoneText'
+import { getSoundOutput, PhoneSoundDirector, useSoundSettings } from '../../audio'
 
 const props = defineProps<{ creds: DeviceCredentials }>()
 const emit = defineEmits<{ leave: []; unauthorized: [] }>()
@@ -101,6 +110,17 @@ watch(
   },
   { immediate: true },
 )
+
+// Quiet cues (CO-04): own turn, new input, own submission arrived – audible only after a tap.
+const { settings: soundSettings, update: updateSound } = useSoundSettings('phone')
+const sounds = new PhoneSoundDirector(getSoundOutput())
+watch(view, (v) => {
+  if (v) sounds.onView(v)
+})
+function toggleSound() {
+  updateSound({ enabled: !soundSettings.value.enabled })
+  if (soundSettings.value.enabled) getSoundOutput().play('phone.sent', 0.05)
+}
 
 async function submit(value: string): Promise<boolean> {
   const v = view.value
