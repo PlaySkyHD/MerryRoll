@@ -4,6 +4,7 @@ using System.Text.Json;
 using MerryRoll.Domain;
 using MerryRoll.Server.Sessions;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 using MerryRoll.Server.Content;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -265,5 +266,19 @@ public class ServerTests
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
             if (Directory.Exists(Path.Combine(d.FullName, "content", "default"))) return Path.Combine(d.FullName, "content");
         throw new DirectoryNotFoundException("content");
+    }
+}
+
+public class BackupTests
+{
+    [Fact]
+    public async Task Backup_writes_a_readable_copy()
+    {
+        await using var app = new TestApp();
+        var s = await app.NewGameAsync();
+        var backup = app.Services.GetRequiredService<MerryRoll.Server.Operations.BackupService>();
+        var file = await backup.BackupNowAsync();
+        Assert.True(File.Exists(file));
+        Assert.True(new FileInfo(file).Length > 0);
     }
 }

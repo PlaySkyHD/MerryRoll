@@ -58,17 +58,20 @@ curl http://localhost:8080/health  # {"status":"ok"}
 
 ### Backup und Wiederherstellung
 
-```bash
-# Backup (während das Spiel läuft möglich, konsistent dank SQLite .backup)
-mkdir -p backups
-docker run --rm -v merryroll-data:/data -v "$PWD/backups":/backup alpine \
-  sh -c 'apk add --no-cache sqlite >/dev/null && sqlite3 /data/merryroll.db ".backup /backup/merryroll-$(date +%Y%m%d-%H%M).db"'
+Der Server schreibt alle 5 Minuten automatisch eine konsistente Kopie nach `/data/backups/` im Volume (die neuesten 24 bleiben erhalten). Kein Internet und kein Zusatzwerkzeug nötig.
 
-# Wiederherstellen (Container vorher stoppen)
+```bash
+# Backups ansehen und auf den Pi kopieren
+docker exec merryroll ls -l /data/backups
+docker cp merryroll:/data/backups ./backups
+
+# Wiederherstellen einer Kopie
 docker compose stop
-docker run --rm -v merryroll-data:/data -v "$PWD/backups":/backup alpine \
-  sh -c 'cp /backup/<DATEI>.db /data/merryroll.db && rm -f /data/merryroll.db-wal /data/merryroll.db-shm && chown 1654:1654 /data/merryroll.db'
+docker run --rm -v merryroll-data:/data alpine sh -c \
+  'cp /data/backups/<DATEI>.db /data/merryroll.db && rm -f /data/merryroll.db-wal /data/merryroll.db-shm && chown 1654:1654 /data/merryroll.db'
 docker compose start
 ```
+
+`alpine` muss dafür einmal vorab (mit Internet) geladen sein: `docker pull alpine`.
 
 Ein neues Spiel archiviert das alte nur (es bleibt in der Datenbank). Gelöscht wird nichts automatisch.

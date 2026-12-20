@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using MerryRoll.Domain;
 using MerryRoll.Server.Content;
 using MerryRoll.Server.Hubs;
+using MerryRoll.Server.Operations;
 using MerryRoll.Server.Persistence;
 using MerryRoll.Server.Sessions;
 using Microsoft.EntityFrameworkCore;
@@ -25,6 +26,10 @@ builder.Services.AddSingleton<GameSessionService>();
 builder.Services.ConfigureHttpJsonOptions(o => ConfigureJson(o.SerializerOptions));
 builder.Services.AddSignalR().AddJsonProtocol(o => ConfigureJson(o.PayloadSerializerOptions));
 builder.Services.AddHealthChecks();
+var backupDir = Path.Combine(dataDir, "backups");
+builder.Services.AddSingleton(sp => new BackupService(
+    sp.GetRequiredService<IDbContextFactory<MerryRollDb>>(), backupDir, sp.GetRequiredService<ILogger<BackupService>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BackupService>());
 
 var app = builder.Build();
 
