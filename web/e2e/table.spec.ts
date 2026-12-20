@@ -387,8 +387,14 @@ test.describe('iPad table', () => {
     // Correction: back to input keeps the game in the same minigame.
     await act(page, 'Zurück zur Eingabe')
     await expect(board(page)).toHaveAttribute('data-phase', 'GroupInput')
-    await page.getByRole('button', { name: /gewinnt$/ }).nth(0).click()
+    // The iPad still knows the paper totals and the chosen winners.
+    const winnerBtn = (i: number) => page.getByRole('button', { name: /gewinnt$/ }).nth(i)
+    await expect(winnerBtn(0)).toHaveAttribute('aria-pressed', 'true')
+    await expect(winnerBtn(1)).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.votes').nth(2)).toContainText('2')
+    await winnerBtn(0).click()
     await act(page, 'Auflösen')
+    await expect(page.getByText(/je \+2 Sterne/)).toHaveCount(0)
     await act(page, 'Sterne vergeben')
     await expect(board(page)).toHaveAttribute('data-phase', 'GiftOpening')
     await expect(page.getByText(/öffnet ein Geschenk$/)).toBeVisible()

@@ -73,7 +73,8 @@
         </template>
         <template v-else>
           <span class="t-spacer"></span>
-          <span class="count" aria-live="polite">{{ submittedCount }} von {{ view.players.length }} abgegeben</span>
+          <!-- Paper votes replace the per-person submissions, so their count would only confuse. -->
+          <span v-if="!paperMode" class="count" aria-live="polite">{{ submittedCount }} von {{ view.players.length }} abgegeben</span>
           <button type="button" class="t-btn primary" :disabled="disabled" @click="closeInput">Auflösen</button>
         </template>
       </div>
@@ -159,6 +160,7 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import FigureToken from './FigureToken.vue'
 import PantomimeInput from './PantomimeInput.vue'
 import { FORMAT_INFO, groupDigits, keypad, nameOf } from './logic'
+import { loadPaperDraft, paperKey, savePaperDraft } from './paperVotes'
 
 const props = defineProps<{
   view: BoardView
@@ -199,13 +201,18 @@ async function submitEntry() {
 }
 
 // --- paper votes (would rather) ---
-const paperLocal = ref(false)
+// Kept outside the component: the panel unmounts during the reveal, „Zurück zur Eingabe“ must not lose them.
+const draftKey = computed(() => paperKey(props.view.sessionId, mg.value?.taskId ?? ''))
+const stored = loadPaperDraft(draftKey.value)
+const paperLocal = ref(stored.open)
 const paperMode = computed(() => mg.value?.format === 'WouldRather' && (paperLocal.value || mg.value.paperVotes))
-const totals = ref<Record<number, number>>({})
-const winners = ref<number[]>([])
+const totals = ref<Record<number, number>>(stored.totals)
+const winners = ref<number[]>(stored.winners)
+watch([paperLocal, totals, winners], () =>
+  savePaperDraft(draftKey.value, { open: paperLocal.value, totals: totals.value, winners: winners.value }),
+)
 function startPaper() {
   paperLocal.value = true
-  totals.value = {}
 }
 function bump(seat: number, d: number) {
   totals.value = { ...totals.value, [seat]: Math.max(0, (totals.value[seat] ?? 0) + d) }
@@ -224,9 +231,10 @@ async function saveTotals() {
 watch(
   () => mg.value?.taskId,
   () => {
-    paperLocal.value = false
-    totals.value = {}
-    winners.value = []
+    const d = loadPaperDraft(draftKey.value)
+    paperLocal.value = d.open
+    totals.value = d.totals
+    winners.value = d.winners
     entrySeat.value = null
   },
 )
