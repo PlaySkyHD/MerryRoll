@@ -145,6 +145,8 @@ const player = (seat: number): PlayerSummary => props.view.players[seat]!
 .order li.now {
   background: rgba(224, 165, 38, 0.3);
   outline: 2px solid var(--gold);
+  /* Inside the chip: the scrolling panel body would clip an outer outline at its bottom edge. */
+  outline-offset: -2px;
   font-weight: 700;
 }
 .mark {

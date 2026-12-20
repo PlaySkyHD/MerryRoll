@@ -42,7 +42,7 @@ Verteilung 8 Stern, 6 Frage, 4 Aktion, 4 Wichtel, 2 Schnee. Feste Reihenfolge, k
 | Feld | Aktion | Sterne |
 |---|---|---|
 | Stern | sofort | +1 aktiver Platz |
-| Frage | kurze Frage, der Tisch beurteilt: „Richtig“ / „Daneben“ / „Überspringen“ | +1 bei Richtig |
+| Frage | Wissensfrage: der Tisch beurteilt „Richtig“ / „Daneben“ / „Überspringen“. „Erzähl mal“-Karte (ohne Lösung): die Person erzählt, nichts zu raten → „Erzählt“ / „Überspringen“ | +1 bei Richtig bzw. Erzählt |
 | Aktion | freiwillige Tischaufgabe: „Geschafft“ / „Überspringen“ | +1 bei Geschafft |
 | Wichtel | aktiver Platz wählt eine **andere** Person | +1 gewählte Person |
 | Schnee | Überraschung aus Deck (z. B. „Stern für alle“, „Schneesturm“) | je Karte |

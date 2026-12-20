@@ -21,6 +21,7 @@
 - Auf dem Feld:
   - ⭐ **Stern**: ein Stern. **Weiter**.
   - ❓ **Frage**: vorlesen, antworten lassen, ggf. **Lösung zeigen**, dann **Richtig** / **Daneben** / **Überspringen**.
+  - 💬 **Erzähl mal** (Frage ohne Lösung, z. B. Reiseziel): Die Person erzählt einfach, niemand muss raten. Danach **Erzählt** (+1 Stern) oder **Überspringen**.
   - 🔔 **Aktion**: kleine Aufgabe am Tisch. **Geschafft** oder **Überspringen** (ohne Nachteil).
   - 🧝 **Wichtel**: Wer dran ist, verschenkt einen Stern – Person antippen.
   - ❄️ **Schnee**: Überraschung, wird automatisch verteilt. **Weiter**.

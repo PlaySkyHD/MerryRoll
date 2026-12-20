@@ -81,7 +81,12 @@ describe('primaryAction', () => {
       })
     expect(primaryAction(card('Star'))?.label).toBe('Weiter')
     expect(primaryAction(card('Snow'))?.label).toBe('Weiter')
-    expect(primaryAction(card('Question'))?.label).toBe('Richtig')
+    // No solution = „Erzähl mal“ card: nothing to guess, the table only confirms it was told.
+    expect(primaryAction(card('Question'))?.label).toBe('Erzählt')
+    const trivia = view('ResolveField', {
+      fieldCard: { turnId: 's1-r1-p0', kind: 'Question', cardId: 'q-1', text: 'Frage?', answer: 'Antwort', alternative: null, snowEffect: null, awards: [] },
+    })
+    expect(primaryAction(trivia)?.label).toBe('Richtig')
     expect(primaryAction(card('Action'))).toEqual({
       label: 'Geschafft',
       command: { type: 'ResolveField', turnId: 's1-r1-p0', outcome: 'Done' },

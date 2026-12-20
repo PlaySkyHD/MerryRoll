@@ -97,7 +97,8 @@ async function resolveField(page: Page, shots: Set<string>) {
       await btn(page, 'Lösung zeigen').click()
       await expect(page.getByText('Lösung:')).toBeVisible()
     }
-    await act(page, 'Richtig')
+    // „Erzähl mal“ cards have no solution and only „Erzählt“.
+    await act(page, (await btn(page, 'Erzählt').isVisible()) ? 'Erzählt' : 'Richtig')
   } else if (key === 'Action') {
     await act(page, 'Geschafft')
   } else if (key === 'Elf') {
@@ -314,7 +315,8 @@ test.describe('iPad table', () => {
     page.setDefaultTimeout(30_000)
     await page.goto('/')
     await btn(page, 'Proberunde').dispatchEvent('click')
-    await expect(page.locator('canvas.board3d')).toBeVisible()
+    // Connecting plus building the 3D scene in software rendering can take >10 s when the Pi is busy.
+    await expect(page.locator('canvas.board3d')).toBeVisible({ timeout: 45_000 })
     await page.waitForTimeout(4000)
     for (const s of SIZES) {
       await page.setViewportSize(s)

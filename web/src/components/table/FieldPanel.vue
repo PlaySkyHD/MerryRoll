@@ -21,8 +21,9 @@
 
       <!-- Frage -->
       <template v-else-if="card.kind === 'Question'">
-        <h2 id="field-title" class="t-title">Frage an {{ active }}</h2>
+        <h2 id="field-title" class="t-title">{{ card.answer ? `Frage an ${active}` : `${active} erzählt` }}</h2>
         <p class="t-text">{{ card.text }}</p>
+        <p v-if="!card.answer" class="t-muted">Nichts zu raten: {{ active }} erzählt einfach. Wer erzählt hat, bekommt +1 Stern.</p>
         <p v-if="showAnswer && card.answer" class="answer" role="status">
           <span class="label">Lösung:</span> {{ card.answer }}
         </p>
@@ -69,16 +70,13 @@
         <button v-if="!showAnswer && card.answer" type="button" class="t-btn primary" @click="showAnswer = true">
           Lösung zeigen
         </button>
-        <button type="button" class="t-btn" :disabled="disabled" @click="resolve('Wrong')">Daneben</button>
-        <button
-          type="button"
-          class="t-btn"
-          :class="showAnswer || !card.answer ? 'primary' : 'good'"
-          :disabled="disabled"
-          @click="resolve('Correct')"
-        >
-          Richtig
-        </button>
+        <template v-if="card.answer">
+          <button type="button" class="t-btn" :disabled="disabled" @click="resolve('Wrong')">Daneben</button>
+          <button type="button" class="t-btn" :class="showAnswer ? 'primary' : 'good'" :disabled="disabled" @click="resolve('Correct')">
+            Richtig
+          </button>
+        </template>
+        <button v-else type="button" class="t-btn primary" :disabled="disabled" @click="resolve('Correct')">Erzählt</button>
       </template>
       <template v-else-if="card.kind === 'Action'">
         <button type="button" class="t-btn ghost" :disabled="disabled" @click="resolve('Skip')">Überspringen</button>

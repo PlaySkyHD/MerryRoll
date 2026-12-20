@@ -35,7 +35,10 @@ export function primaryAction(view: BoardView): PrimaryAction | null {
         case 'Snow':
           return { label: 'Weiter', command: { type: 'ResolveField', turnId: view.turnId, outcome: 'Done' } }
         case 'Question':
-          return { label: 'Richtig', command: { type: 'ResolveField', turnId: view.turnId, outcome: 'Correct' } }
+          return {
+            label: card.answer ? 'Richtig' : 'Erzählt',
+            command: { type: 'ResolveField', turnId: view.turnId, outcome: 'Correct' },
+          }
         case 'Action':
           return { label: 'Geschafft', command: { type: 'ResolveField', turnId: view.turnId, outcome: 'Done' } }
         case 'Elf':

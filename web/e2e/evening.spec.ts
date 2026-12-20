@@ -295,7 +295,10 @@ test.describe('Heiligabend', () => {
           if (kind === 'Question') {
             const k = outcomes.Question ?? 0
             count('Question')
-            if (k % 3 === 0) {
+            if (await btn(page, 'Erzählt').isVisible()) {
+              // „Erzähl mal“ card: nothing to judge, only „Erzählt“ or „Überspringen“.
+              await act(page, k % 3 === 2 ? 'Überspringen' : 'Erzählt')
+            } else if (k % 3 === 0) {
               if (await btn(page, 'Lösung zeigen').isVisible()) {
                 await btn(page, 'Lösung zeigen').click()
                 await expect(page.getByText('Lösung:')).toBeVisible()
