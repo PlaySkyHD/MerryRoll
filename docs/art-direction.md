@@ -22,12 +22,12 @@ Umsetzung: `web/src/board3d/` (Three.js + GSAP), 2D-Fallback `web/src/board2d/`,
 | Warmgold (Sterne, Lichter, Akzente) | `#e0a526`, Licht `#ffc874` |
 | Schneeweiß | `#f4f6fb` |
 | Tiefblau (Himmel, Schatten, HUD) | `#14213d`, Nacht `#0c1630`, Nebel `#16244a` |
-| Fensterlicht | `#ffbf5e` (ungetönt, leuchtet) |
+| Fensterlicht | warmes Gelb `#ffbe57` mit hellem Kern und bernsteinfarbenem Rand |
 
 ## Abendstimmung
 
 - Kühles Hemisphärenlicht und kühles Mondlicht (einziger Schattenwerfer), weiches warmes Frontlicht, damit Felder und Figuren lesbar bleiben.
-- Boden: Schnee um das Brett mondhell, zum Dorfrand hin in Nachtblau verlaufend (Vertex-Farben), Nebel schluckt Hügel und Rand.
+- Boden: Schnee um das Brett mondhell, zum Dorfrand hin in Nachtblau verlaufend (Vertex-Farben), Nebel schluckt Hügel und Rand. Der festgetretene Rundweg läuft weich im Schnee aus. Boden, Dachschnee und Hausputz teilen sich eine feine, statische Körnung.
 - Fenster, Laternen, Lichterketten: unbeleuchtete (`toneMapped: false`) Materialien plus additive Halos (ein Points-Objekt) und warme Lichtpfützen am Boden (eine InstancedMesh) statt echter Lichter.
 - Lesbarkeit zuerst: Schneekappen der Felder und Symbole leuchten leicht in Eigenfarbe; Symbole sind um ~17° zur Kamera geneigt.
 
@@ -35,7 +35,7 @@ Feldsymbole: Stern gold, Frage violett `#7b3fa8`, Aktion rot `#b0283a` (Glocke),
 
 ## Brett und Umgebung
 
-- 24 erhabene, verschneite Steinplatten auf einem Superellipsen-Rundweg mit gleichen Abständen; Symbole plastisch, aufrecht zur Kamera, ca. 60 % der Plattenbreite.
+- 24 erhabene, verschneite Steinplatten mit honigfarbener Zierlinie auf einem Superellipsen-Rundweg mit gleichen Abständen; Symbole plastisch, aufrecht zur Kamera, ca. 60 % der Plattenbreite.
 - Startfeld: bordeauxfarbener Stein und Wimpel.
 - Mitte: Tannenbaum aus sechs unregelmäßigen Ebenen mit verschneiten Zweigspitzen, bunten Kugeln (instanziert), Geschenken auf einem Schneehügel (nur Deko) und 5 Lichterketten (unten = Etappe 1). Unbeleuchtete Birnen bleiben gedämpft sichtbar; leuchtende Ketten strahlen warm mit Halo und funkeln leicht (nicht bei reduzierter Bewegung). Der Stern glimmt immer etwas und strahlt bei 5/5 hell.
 - Drumherum: Häuserreihe mit Fachwerk und Schneedächern direkt hinter dem Brett, Kirche mit Turm in der hinteren linken Ecke, Tannen, Laternen, zwei Marktstände mit Lichterketten, ferne Schneehügel, leichter Schneefall. Hohe Objekte nur hinter oder seitlich des Bretts.
@@ -76,10 +76,12 @@ Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette
 - Genau 1 schattenwerfendes Richtungslicht (Shadow Map 2048), 1 Punktlicht (Baum), 1 schattenloses Frontlicht, sonst Hemisphärenlicht.
 - Geteilte Geometrien und Materialien; Platten, Symbole, Häuser, Tannen, Laternen, Stände, Kugeln, Geschenke und Birnen als InstancedMesh; Figurenteile werden je Material zu einem Mesh verschmolzen.
 - Gemessen (SwiftShader, `?debug`): vorher 244 Draw Calls / 134 k Dreiecke, nachher 141 Draw Calls / 161 k Dreiecke (jeweils inkl. Schattenpass).
+- Materialvergleich in der Proberunde (Chromium/SwiftShader, 1366×1024, DPR 2, reduzierte Bewegung, `?debug`): 141 → 140 Draw Calls, 160 778 → 163 466 Dreiecke, 15 → 19 Texturen. Der Weg ist Teil des feineren Bodengitters. Keine FPS-Messung am iPad.
+- Farbtexturen mit sRGB und Mipmaps. Größte Kachel 256×256 für die Körnung. Markise und Körnung verwenden zweifache Anisotropie, die Würfelseiten vierfache.
 - Schneefall ≤ 600 Partikel (Standard 450).
 - Größenänderung über ResizeObserver; bei `webglcontextlost` Wechsel auf das 2D-Brett; `dispose()` gibt Renderer, GPU-Ressourcen, Listener und Tweens frei.
 - Three.js liegt in eigenem Chunk und wird nur auf `/board` geladen.
 
 ## Assets und Lizenzen
 
-Keine externen Assets: alle Formen, Texturen (Würfelaugen, Markisenstreifen, Schneeflocken, Glanz) entstehen zur Laufzeit per Code bzw. Canvas. Keine Schriftdateien (Systemschriften), keine Downloads zur Laufzeit. Bibliotheken: three (MIT), gsap („Standard 'no charge' license“, https://gsap.com/standard-license), vue/vue-router (MIT).
+Keine externen Assets: alle Formen, Texturen (Schneekörnung, Plattenränder, Fenster und Turmuhr, Holzmaserung, Würfelaugen, Markisenstreifen, Schneeflocken, Glanz) entstehen zur Laufzeit per Code bzw. Canvas. Keine Schriftdateien (Systemschriften), keine Downloads zur Laufzeit. Bibliotheken: three (MIT), gsap („Standard 'no charge' license“, https://gsap.com/standard-license), vue/vue-router (MIT).

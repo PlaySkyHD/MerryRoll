@@ -18,10 +18,17 @@ function faceTexture(value: number): THREE.CanvasTexture {
   const g = c.getContext('2d')!
   g.fillStyle = '#fbf6ea'
   g.fillRect(0, 0, size, size)
-  g.fillStyle = value === 1 ? '#b3202e' : '#5a1620'
+  const radius = value === 1 ? 17 : 12
   for (const [col, row] of PIPS[value]!) {
+    const x = 28 + col * 36
+    const y = 28 + row * 36
+    const inset = g.createLinearGradient(x, y - radius, x, y + radius)
+    inset.addColorStop(0, '#36151d')
+    inset.addColorStop(0.65, value === 1 ? '#c62432' : '#601523')
+    inset.addColorStop(1, '#a44a38')
+    g.fillStyle = inset
     g.beginPath()
-    g.arc(28 + col * 36, 28 + row * 36, value === 1 ? 17 : 12, 0, Math.PI * 2)
+    g.arc(x, y, radius, 0, Math.PI * 2)
     g.fill()
   }
   const tex = new THREE.CanvasTexture(c)

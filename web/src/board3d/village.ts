@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { loopPoints, type LoopShape } from '../board/layout'
+import type { LoopShape } from '../board/layout'
+import { paintTexture } from './textures'
 import type { Materials } from './materials'
 import { createHalos, createLightPools, type HaloSpec, type PoolSpec } from './glow'
 
@@ -51,6 +52,19 @@ function instanced(geo: THREE.BufferGeometry, mat: THREE.Material, places: Place
 /** Face an object at (x, z) towards the board center (its +z towards the center). */
 function facingCenter(x: number, z: number): number {
   return Math.atan2(-x, -z)
+}
+
+/** Map panes and tower clock to their halves of the shared light texture. */
+function windowGeometry(panes: THREE.BufferGeometry[], clock?: THREE.BufferGeometry) {
+  for (const pane of panes) {
+    const uv = pane.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5)
+  }
+  if (clock) {
+    const uv = clock.getAttribute('uv')
+    for (let i = 0; i < uv.count; i++) uv.setX(i, 0.5 + uv.getX(i) * 0.5)
+  }
+  return merge(clock ? [...panes, clock] : panes)
 }
 
 function houseGeometries() {
@@ -109,7 +123,7 @@ function houseGeometries() {
   windows.push(box(0.26, 0.24, 0.04, 0, H + 0.3, zf - 0.02))
   for (const x of [-W / 3, W / 3]) windows.push(box(0.26, 0.28, 0.04, x, H * 0.76, -zf - 0.01))
 
-  return { walls: merge(walls), timber: merge(timber), roof: merge(roof), snow: merge(snow), windows: merge(windows) }
+  return { walls: merge(walls), timber: merge(timber), roof: merge(roof), snow: merge(snow), windows: windowGeometry(windows) }
 }
 
 function firGeometries() {
@@ -147,17 +161,17 @@ function lanternGeometries() {
 }
 
 function stripeTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas')
-  c.width = 64
-  c.height = 8
-  const g = c.getContext('2d')!
-  for (let i = 0; i < 8; i++) {
-    g.fillStyle = i % 2 === 0 ? '#7a1f2b' : '#f3e6cf'
-    g.fillRect(i * 8, 0, 8, 8)
-  }
-  const tex = new THREE.CanvasTexture(c)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.magFilter = THREE.NearestFilter
+  const tex = paintTexture(128, 64, (g) => {
+    for (let i = 0; i < 8; i++) {
+      g.fillStyle = i % 2 === 0 ? '#a32836' : '#fff1d3'
+      g.fillRect(i * 16, 0, 16, 64)
+      g.fillStyle = '#d79a4c'
+      g.fillRect(i * 16 + 1, 0, 1, 64)
+    }
+    g.fillStyle = '#e6ae58'
+    g.fillRect(0, 59, 128, 2)
+  })
+  tex.anisotropy = 2
   return tex
 }
 
@@ -228,12 +242,12 @@ function churchGeometries() {
   const clock = new THREE.CylinderGeometry(0.24, 0.24, 0.04, 20)
   clock.rotateX(Math.PI / 2)
   clock.translate(0, 2.75, zf + 0.01)
-  const windows: THREE.BufferGeometry[] = [clock, box(0.3, 0.55, 0.04, 0, 1.65, zf)]
+  const windows: THREE.BufferGeometry[] = [box(0.3, 0.55, 0.04, 0, 1.65, zf)]
   for (const x of [W / 2 + 0.01, -W / 2 - 0.01]) {
     for (const z of [-0.1, -1.0, -1.9]) windows.push(box(0.04, 0.72, 0.3, x, 0.95, z))
   }
   const door = box(0.42, 0.72, 0.04, 0, 0.36, zf)
-  return { walls: merge(wallParts), roof: merge(roof), snow: merge(snow), gold, windows: merge(windows), door }
+  return { walls: merge(wallParts), roof: merge(roof), snow: merge(snow), gold, windows: windowGeometry(windows, clock), door }
 }
 
 /** Maps a local point of an object placed at `p` (rotation about y, uniform scale) to world space. */
@@ -251,22 +265,34 @@ export interface VillageOptions {
 }
 
 /** Night ground: snow lit around the board, fading to deep blue towards the village edge. */
-function groundGeometry(): THREE.BufferGeometry {
-  const g = new THREE.RingGeometry(0, 40, 72, 28)
+function groundGeometry(loop: LoopShape): THREE.BufferGeometry {
+  // Keep the radial samples close together near the path. Only the last ring reaches the horizon.
+  const radiusNear = 15
+  const segments = 72
+  const g = new THREE.RingGeometry(0, radiusNear, segments, 48)
+  const uv = g.getAttribute('uv')
   const pos = g.getAttribute('position')
   const colors = new Float32Array(pos.count * 3)
-  const lit = new THREE.Color(0xb6c4e4)
-  const mid = new THREE.Color(0x7484b0)
+  const lit = new THREE.Color(0xd3def7)
+  const mid = new THREE.Color(0x8597c4)
   const dark = new THREE.Color(0x1a274d)
   const c = new THREE.Color()
   for (let i = 0; i < pos.count; i++) {
     // The ring lies in XY; after laying it flat, -y becomes +z.
-    const x = pos.getX(i)
-    const z = -pos.getY(i)
+    const scale = i >= pos.count - (segments + 1) ? 40 / radiusNear : 1
+    const x = pos.getX(i) * scale
+    const z = -pos.getY(i) * scale
+    pos.setXYZ(i, x, -z, 0)
+    uv.setXY(i, x / 4, -z / 4)
     const e = Math.hypot(x / 9.6, (z - 0.3) / 6.4)
     if (e < 1) c.copy(lit)
     else if (e < 1.5) c.copy(lit).lerp(mid, (e - 1) / 0.5)
     else c.copy(mid).lerp(dark, Math.min(1, (e - 1.5) / 0.9))
+    // Compress the snow under the superellipse without a separate hard-edged path mesh.
+    const n = loop.exponent
+    const radius = (Math.abs(x / loop.radiusX) ** n + Math.abs(z / loop.radiusZ) ** n) ** (1 / n)
+    const distance = radius === 0 ? Infinity : Math.abs(radius - 1) * Math.hypot(x, z) / radius
+    c.multiplyScalar(0.72 + 0.28 * THREE.MathUtils.smoothstep(distance, 0.35, 1.15))
     c.toArray(colors, i * 3)
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
@@ -277,37 +303,10 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   const group = new THREE.Group()
   group.name = 'village'
 
-  const ground = new THREE.Mesh(groundGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }))
+  const ground = new THREE.Mesh(groundGeometry(loop), mats.ground)
   ground.rotation.x = -Math.PI / 2
   ground.receiveShadow = true
   group.add(ground)
-
-  // Trodden path under the tiles.
-  const pts = loopPoints(96, loop)
-  const outer = new THREE.Shape()
-  const hole = new THREE.Path()
-  pts.forEach((p, i) => {
-    const nx = -Math.cos(p.heading)
-    const nz = Math.sin(p.heading)
-    const o = new THREE.Vector2(p.x + nx * 0.95, -(p.z + nz * 0.95))
-    const h = new THREE.Vector2(p.x - nx * 0.95, -(p.z - nz * 0.95))
-    if (i === 0) {
-      outer.moveTo(o.x, o.y)
-      hole.moveTo(h.x, h.y)
-    } else {
-      outer.lineTo(o.x, o.y)
-      hole.lineTo(h.x, h.y)
-    }
-  })
-  outer.holes.push(hole)
-  const path = new THREE.Mesh(
-    new THREE.ShapeGeometry(outer),
-    new THREE.MeshStandardMaterial({ color: 0xa9b5d0, roughness: 1 }),
-  )
-  path.rotation.x = -Math.PI / 2
-  path.position.y = 0.01
-  path.receiveShadow = true
-  group.add(path)
 
   const halos: HaloSpec[] = []
   const pools: PoolSpec[] = []

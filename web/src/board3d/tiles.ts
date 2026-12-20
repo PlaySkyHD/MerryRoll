@@ -38,6 +38,12 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
   const n = fields.length
 
   const stoneGeo = flatExtrude(roundedRectShape(TILE_WIDTH - 2 * STONE_BEVEL, TILE_DEPTH - 2 * STONE_BEVEL, 0.2), STONE_HEIGHT, STONE_BEVEL)
+  // Project the same glaze band around the entire bevel, including rounded corners.
+  const positions = stoneGeo.getAttribute('position')
+  const uv = stoneGeo.getAttribute('uv')
+  for (let i = 0; i < positions.count; i++) {
+    uv.setXY(i, 0.5, positions.getY(i) / (STONE_HEIGHT + 2 * STONE_BEVEL))
+  }
   const capGeo = flatExtrude(roundedRectShape(TILE_WIDTH - 0.2, TILE_DEPTH - 0.2, 0.16), CAP_HEIGHT, CAP_BEVEL)
   capGeo.translate(0, STONE_HEIGHT + 2 * STONE_BEVEL - 0.03, 0)
 
