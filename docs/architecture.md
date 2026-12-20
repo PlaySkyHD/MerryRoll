@@ -37,7 +37,7 @@ content/
 | `GroupReveal` | Auflösung + Wertung sichtbar | `ConfirmMinigame` (Host) |
 | `GiftOpening` | Bescherung | `ConfirmGift`, `UndoGift`, `FinishGifting` (Host) |
 | `MissionReveal` | Missionen aufdecken (freiwillig) | `Continue` (Host) |
-| `FinalQuiz` | 3 Fragen, je Input → Reveal | `SubmitAnswer`, `CloseInput`, `ConfirmMinigame` |
+| `FinalQuiz` | Ansage des Finales | `Continue` (Host); die 3 Fragen laufen danach über `GroupInput`/`GroupReveal` mit `taskId` `quiz1..3` |
 | `Finished` | Siegerehrung, bleibt stehen | – |
 | `Paused` | speichert `PreviousPhase` | `Resume` (Host) |
 
@@ -60,7 +60,7 @@ GiftOpening --FinishGifting (alle geöffnet)-->
      Etappe < 5                → AwaitRoll (nächste Etappe)
      Etappe 5                  → MissionReveal (wenn Missionen aktiv) sonst FinalQuiz
 MissionReveal --Continue--> FinalQuiz
-FinalQuiz (3× Input/Reveal) --ConfirmMinigame (letzte)--> Finished
+FinalQuiz --Continue--> GroupInput(quiz1) … GroupReveal(quiz3) --ConfirmMinigame--> Finished
 ```
 
 Sterne werden ausschließlich über `ScoreEntry(seat, amount, reason, sourceId)` gebucht. `sourceId` (Zug-ID, Aufgaben-ID) ist je Grund eindeutig → Doppelbuchung strukturell ausgeschlossen. Punkte sind nie negativ.
@@ -73,10 +73,10 @@ Sterne werden ausschließlich über `ScoreEntry(seat, amount, reason, sourceId)`
 
 ## Befehle
 
-Umschlag (vom Client):
+Umschlag (vom Client, SignalR `Send`; die Sitzung ergibt sich aus der angemeldeten Verbindung):
 
 ```json
-{ "commandId": "uuid", "sessionId": "…", "expectedVersion": 17, "type": "Roll", "payload": { "turnId": "s1-r1-p2" } }
+{ "commandId": "uuid", "expectedVersion": 17, "command": { "type": "Roll", "turnId": "s1-r1-p2" } }
 ```
 
 | Typ | Payload | Prüfung |
@@ -90,11 +90,12 @@ Umschlag (vom Client):
 | `SetVoteTotals` | `taskId, totals: {seat: count}` | „Wer würde eher?“ im Papiermodus |
 | `PantomimeTimer` | `taskId, action: Start\|Pause\|Reset` | Pantomime |
 | `CloseInput` | `taskId, pantomimeGuesser?: seat\|null, manualWinners?: seat[]` | GroupInput; berechnet Ergebnis |
+| `ReopenInput` | `taskId` | GroupReveal → GroupInput (Korrektur), Abgaben bleiben |
 | `ConfirmMinigame` | `taskId` | GroupReveal; bucht Sterne genau einmal |
 | `ConfirmGift` | `giftId` | GiftOpening, giftId = nächstes in Reihenfolge |
 | `UndoGift` | `giftId` | GiftOpening, nur zuletzt bestätigtes dieser Bescherung |
 | `FinishGifting` | – | GiftOpening, alle dieser Bescherung geöffnet |
-| `Continue` | – | MissionReveal |
+| `Continue` | – | MissionReveal → FinalQuiz; FinalQuiz → erste Quizfrage (GroupInput) |
 | `Pause` / `Resume` | – | s. o. |
 
 Server-Verarbeitung je Sitzung serialisiert (ein `SemaphoreSlim` pro Sitzung):
@@ -126,7 +127,7 @@ Nie öffentlich: Schätzwerte vor `CloseInput`, Zuordnung von Stimmen (auch nach
 
 ## Transport
 
-- REST: `GET /health`, `GET /api/sessions/main` (existiert? Phase), `POST /api/sessions` (neu, liefert Host-Token), `POST /api/sessions/trial`, `GET /api/join-info` (LAN-URL, Code, QR als SVG; Host), `POST /api/join`, `POST /api/seats/{seat}/release` (Host).
+- REST: `GET /health`, `GET /api/sessions/main` (existiert? Phase, Version), `POST /api/sessions {replaceExisting}` (neu, liefert Host-Token; 409 `ActiveGameExists`), `POST /api/sessions/trial` (gestartete Proberunde), `GET /api/sessions/{id}/join-info` (Header `X-Host-Token`; LAN-URL, Code, QR als SVG, belegte Plätze), `GET /api/join/{code}` (Plätze mit Name/Figur/belegt), `POST /api/join {code, seat}` (Geräte-Token; 409 `SeatTaken`), `POST /api/sessions/{id}/seats/{seat}/release` (Host).
 - SignalR `/hub`: `AttachBoard(sessionId, hostToken)`, `AttachController(sessionId, deviceToken)`, `Send(envelope) → CommandResult`, `RequestSecret(seat)` (Host). Server → Client: `Board(BoardView)`, `Player(PlayerView)`.
 - Wiederverbindung: SignalR `withAutomaticReconnect` + nach jedem Reconnect erneut `Attach*`, das sofort die aktuelle Ansicht liefert. Ohne Verbindung deaktiviert der Client schreibende Knöpfe.
 
