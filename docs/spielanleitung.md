@@ -1,0 +1,75 @@
+# Markforts Weihnachtswelt – Anleitung für den Familientisch
+
+## Vorbereitung (Nic, vor dem Abend)
+
+1. Raspberry Pi ans Heim-WLAN, Strom an. Nach ca. 1 Minute läuft das Spiel.
+2. Am iPad in Safari `http://<Pi-Adresse>:8080` öffnen (Lesezeichen bzw. Home-Bildschirm-Symbol „Weihnachtswelt“).
+3. iPad quer hinlegen, Bildschirmsperre in den Einstellungen auf „Nie“, Ton an.
+4. Geschenke beschriftet bereitlegen: jede Person 5 oder 6.
+
+## Spielstart
+
+1. **Neues Spiel** tippen. Läuft schon ein Spiel, fragt das iPad nach – nur **Ja, neues Spiel** ersetzt es (das alte bleibt gespeichert).
+2. In der Lobby Namen, Figur und Geschenkzahl prüfen. Jede Figur gibt es nur einmal.
+3. Optional **Handys verbinden**: QR-Code mit der iPhone-Kamera scannen, eigenen Namen tippen. Ohne Handy geht alles auch am iPad.
+4. **Los geht's!**
+
+## Ein Zug
+
+- Unten steht, wer dran ist („Nic ist dran“). **Würfeln** tippen.
+- Die Figur läuft. Bei einer **Sechs** gibt es einen Bonusstern (kein Extrazug).
+- Auf dem Feld:
+  - ⭐ **Stern**: ein Stern. **Weiter**.
+  - ❓ **Frage**: vorlesen, antworten lassen, ggf. **Lösung zeigen**, dann **Richtig** / **Daneben** / **Überspringen**.
+  - 🔔 **Aktion**: kleine Aufgabe am Tisch. **Geschafft** oder **Überspringen** (ohne Nachteil).
+  - 🧝 **Wichtel**: Wer dran ist, verschenkt einen Stern – Person antippen.
+  - ❄️ **Schnee**: Überraschung, wird automatisch verteilt. **Weiter**.
+
+## Minispiele (nach jeder Runde)
+
+Das iPad erklärt das Spiel, dann **Eingabe starten**.
+
+- **Schätzfrage**: Alle tippen geheim eine Zahl (Handy oder am iPad bei **Für … eintragen**). Am iPad sieht man nur, wer schon abgegeben hat. **Auflösen** zeigt alle Tipps; wer am nächsten dran ist, bekommt 2 Sterne (bei Gleichstand alle).
+- **Wer würde eher …?**: Alle stimmen geheim ab. Gezeigt wird nur, wie viele Stimmen jemand bekommen hat – nie, wer wen gewählt hat. Wer mit der Mehrheit gestimmt hat, bekommt 2 Sterne (die gewählte Person nicht).
+  *Papierabstimmung*: **Stimmen auf Papier** → Anzahl je Person eintragen → Gewinner antippen.
+- **Pantomime**: Nur die darstellende Person sieht den Begriff – auf dem eigenen Handy oder am iPad über **Begriff geheim zeigen** („Nur … schaut hin“). Dann **Timer starten** (45 s, pausierbar). Wer zuerst richtig rät: antippen. Darsteller und Ratende bekommen je 2 Sterne.
+
+Nach der Auflösung **Sterne vergeben**. Vertippt? **Zurück zur Eingabe**.
+
+Ein **Schneesturm** (Schneefeld) verdoppelt die Sterne des nächsten Minispiels einmal.
+
+## Bescherung (nach jeder Etappe)
+
+Eine Lichterkette am Baum leuchtet auf. Das iPad zeigt die Reihenfolge. Die genannte Person öffnet ein eigenes Geschenk, dann **Geschenk geöffnet** tippen. Kein Zeitdruck. Vertippt: **Rückgängig**. Wenn alle durch sind: **Weiter zur nächsten Etappe**.
+
+In der letzten Etappe öffnen alle mit sechs Geschenken ihr sechstes nach der ersten Runde.
+
+## Finale
+
+1. Falls Missionen aktiv waren: **Missionen aufdecken** – wer mag, liest die eigene vor.
+2. **Abschlussquiz**: drei Fragen, jede richtige Antwort 1 Stern.
+3. **Siegerehrung**: Wer die meisten Sterne hat, gewinnt – bei Gleichstand gemeinsam. Die Ansicht bleibt stehen, bis jemand **Zur Startseite** tippt.
+
+## Pause und Fortsetzen
+
+- **⏸** oben rechts pausiert. **Weiterspielen** setzt genau dort fort.
+- iPad aus Versehen neu geladen oder Safari geschlossen? Seite öffnen → **Fortsetzen**. Nichts geht verloren, nichts wird doppelt gezählt.
+
+## Wenn etwas hakt
+
+| Problem | Lösung |
+|---|---|
+| Ein Handy hängt / ist im Standby | Handy entsperren, es verbindet sich selbst neu. Sonst die Eingabe am iPad für diese Person eintragen. |
+| Handy zeigt „Platz schon verbunden“ | Am iPad unter **Handys verbinden** den Platz **freigeben**, dann neu beitreten. |
+| WLAN fällt aus | Am iPad weiterspielen ist nur möglich, wenn das iPad den Pi noch erreicht. Sonst: Router neu starten, Seite neu laden → **Fortsetzen**. Bis dahin klassisch mit Würfel weiter, Sterne auf Papier notieren und danach in Ruhe weiterspielen. |
+| 3D-Brett ruckelt oder bleibt schwarz | Seite neu laden; das Spiel schaltet bei Problemen selbst auf das einfache 2D-Brett. |
+| Pi reagiert nicht | Stecker kurz ziehen, 1 Minute warten, Seite neu laden → **Fortsetzen**. |
+
+## Generalprobe (23.12.)
+
+1. Pi im Heim-WLAN starten, `http://<Pi-Adresse>:8080/health` zeigt `ok`.
+2. Am iPad **Proberunde** spielen (eine Etappe, ca. 15 Minuten) – sie ändert den echten Spielstand nicht.
+3. Zwei bis drei iPhones per QR-Code verbinden, je eine Schätzfrage abgeben; ein Handy in Standby schicken und zurückholen.
+4. iPad während eines Zuges neu laden → **Fortsetzen** prüfen.
+5. Pi-Strom kurz trennen und wieder an → **Fortsetzen** prüfen.
+6. Dauer der Etappe stoppen und in `docs/status.md` eintragen (Ziel 16–21 Minuten), ebenso Lesbarkeit und ob es flüssig läuft.
