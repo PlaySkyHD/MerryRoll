@@ -139,9 +139,13 @@ async function submit(value: string): Promise<boolean> {
 .stats {
   margin: 0.15rem 0 0;
   display: flex;
-  gap: 0.9rem;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
   font-size: 0.95rem;
   opacity: 0.9;
+}
+.stats > span {
+  white-space: nowrap;
 }
 .stars {
   color: var(--gold-light);
