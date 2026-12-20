@@ -46,7 +46,10 @@
         {{ reveal.correctSeats.length ? `Richtig: ${joinNames(reveal.correctSeats.map((s) => nameOf(view, s)))}` : 'Niemand lag richtig.' }}
       </p>
 
-      <p class="winners" role="status">
+      <!-- Duels: minimal line until the duel UI exists -->
+      <p v-if="mg.duel" class="winners" role="status">{{ duelResultText(view, mg.duel, reveal) }}</p>
+
+      <p v-else class="winners" role="status">
         <strong>{{ reveal.winners.length ? 'Sterne:' : '' }}</strong> {{ winnersText(view, reveal) }}
         <span v-if="mg.doubled && reveal.winners.length" class="t-badge gold">doppelt durch Schneesturm</span>
       </p>
@@ -68,7 +71,7 @@ import { computed } from 'vue'
 import type { GameCommand } from '../../net/commands'
 import type { BoardView, PlayerSummary } from '../../types/views'
 import FigureToken from './FigureToken.vue'
-import { FORMAT_INFO, groupDigits, joinNames, nameOf, sortEstimates, winnersText } from './logic'
+import { FORMAT_INFO, duelResultText, groupDigits, joinNames, nameOf, sortEstimates, winnersText } from './logic'
 
 const props = defineProps<{
   view: BoardView

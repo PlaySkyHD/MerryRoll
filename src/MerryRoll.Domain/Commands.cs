@@ -14,6 +14,12 @@ namespace MerryRoll.Domain;
 [JsonDerivedType(typeof(CloseInput), "CloseInput")]
 [JsonDerivedType(typeof(ReopenInput), "ReopenInput")]
 [JsonDerivedType(typeof(ConfirmMinigame), "ConfirmMinigame")]
+[JsonDerivedType(typeof(SubmitDuelTip), "SubmitDuelTip")]
+[JsonDerivedType(typeof(StartDuelRound), "StartDuelRound")]
+[JsonDerivedType(typeof(SubmitReaction), "SubmitReaction")]
+[JsonDerivedType(typeof(SubmitSnowball), "SubmitSnowball")]
+[JsonDerivedType(typeof(ReplayDuelRound), "ReplayDuelRound")]
+[JsonDerivedType(typeof(DecideTableDuel), "DecideTableDuel")]
 [JsonDerivedType(typeof(ConfirmGift), "ConfirmGift")]
 [JsonDerivedType(typeof(UndoGift), "UndoGift")]
 [JsonDerivedType(typeof(FinishGifting), "FinishGifting")]
@@ -52,6 +58,38 @@ public sealed record PantomimeTimer(string TaskId, TimerAction Action) : GameCom
 public sealed record CloseInput(string TaskId, int? PantomimeGuesser = null, int[]? ManualWinners = null) : GameCommand;
 public sealed record ReopenInput(string TaskId) : GameCommand;
 public sealed record ConfirmMinigame(string TaskId) : GameCommand;
+
+// ---------- Duels (see openspec/changes/add-duel-minigames/design.md) ----------
+
+/// <summary>A spectator tips which duelist wins. TipSeat null clears the tip. Allowed until the first round starts.</summary>
+public sealed record SubmitDuelTip(string TaskId, int Seat, int? TipSeat) : GameCommand
+{
+    public override bool SkipsVersionCheck => true;
+}
+
+/// <summary>Host starts the next duel round (locks tips). Reaction duel: draws a new go delay.</summary>
+public sealed record StartDuelRound(string TaskId) : GameCommand;
+
+/// <summary>Reaction measured on the device from its own „JETZT!“. FalseStart = tapped before „JETZT!“ (ReactionMs ignored).</summary>
+public sealed record SubmitReaction(string TaskId, int Round, int Seat, int? ReactionMs, bool FalseStart = false) : GameCommand
+{
+    public override bool SkipsVersionCheck => true;
+}
+
+public enum SnowballSpot { Left, Right, Top }
+
+/// <summary>Where the duelist pops out of cover and where they throw (opponent position from the thrower's view).</summary>
+public sealed record SubmitSnowball(string TaskId, int Round, int Seat, SnowballSpot Peek, SnowballSpot Throw) : GameCommand
+{
+    public override bool SkipsVersionCheck => true;
+}
+
+/// <summary>Host aborts the open round (no inputs revealed) and immediately starts a new one.</summary>
+public sealed record ReplayDuelRound(string TaskId) : GameCommand;
+
+/// <summary>Host decides a table duel; WinnerSeat null = draw („Unentschieden“).</summary>
+public sealed record DecideTableDuel(string TaskId, int? WinnerSeat) : GameCommand;
+
 public sealed record ConfirmGift(string GiftId) : GameCommand;
 public sealed record UndoGift(string GiftId) : GameCommand;
 public sealed record FinishGifting : GameCommand;
@@ -70,6 +108,7 @@ public enum ErrorCode
 {
     Forbidden, WrongPhase, WrongTurn, WrongTask, StaleVersion, InvalidPayload,
     DuplicateFigure, InvalidTarget, InvalidAnswer, GiftsPending, WrongGift, ActiveGameExists, NotFound,
+    WrongRound, AlreadySubmitted,
 }
 
 public sealed record ApplyResult(GameState? State, ErrorCode? Error, string? Message)

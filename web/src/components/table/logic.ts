@@ -4,7 +4,7 @@
 import type { GameCommand, PlayerSetup } from '../../net/commands'
 import type { SessionInfo } from '../../net/api'
 import type { HostCredentials } from '../../net/storage'
-import type { BoardView, Figure, MinigameFormat, MinigameReveal, PlayerSummary } from '../../types/views'
+import type { BoardView, DuelBlock, Figure, MinigameFormat, MinigameReveal, PlayerSummary } from '../../types/views'
 
 /** Gift count range offered in the lobby (GameRules.Default). */
 export const MIN_GIFTS = 4
@@ -116,6 +116,21 @@ export const FORMAT_INFO: Record<MinigameFormat, { title: string; explanation: s
     title: 'Abschlussquiz',
     explanation: 'Alle antworten geheim. Jede richtige Antwort bringt 1 Stern.',
   },
+  ReactionDuel: {
+    title: 'Reaktionsduell',
+    explanation:
+      'Zwei treten gegeneinander an: Wer nach „JETZT!“ schneller tippt, gewinnt die Runde – zu früh ist ein Fehlstart. Zwei Rundensiege entscheiden. Sieg 2 Sterne, richtiger Tipp 1 Stern.',
+  },
+  SnowballDuel: {
+    title: 'Schneeballduell hinter dem Fass',
+    explanation:
+      'Beide wählen geheim, wo sie hinter dem Fass auftauchen und wohin sie werfen. Wer als Einzige(r) trifft, gewinnt. Nach fünf Runden ohne Entscheidung: Unentschieden. Sieg 2 Sterne, richtiger Tipp 1 Stern.',
+  },
+  TableDuel: {
+    title: 'Tischduell',
+    explanation:
+      'Zwei treten am Tisch gegeneinander an, die Spielleitung wählt den Sieger. Sieg 2 Sterne, richtiger Tipp 1 Stern, Unentschieden je 1 Stern.',
+  },
 }
 
 /** "A", "A und B", "A, B und C". */
@@ -140,6 +155,22 @@ export function winnersText(view: Pick<BoardView, 'players'>, reveal: Pick<Minig
     return `${names}: ${each}+${n} ${n === 1 ? 'Stern' : 'Sterne'}`
   }
   return names
+}
+
+/** Minimal duel result line until the duel UI exists: outcome plus every booked point. */
+export function duelResultText(
+  view: Pick<BoardView, 'players'>,
+  duel: Pick<DuelBlock, 'outcome' | 'winnerSeat'>,
+  reveal: Pick<MinigameReveal, 'points'>,
+): string {
+  const head =
+    duel.outcome === 'Winner'
+      ? `${nameOf(view, duel.winnerSeat)} gewinnt das Duell.`
+      : duel.outcome === 'Draw'
+        ? 'Unentschieden.'
+        : 'Duell ohne Wertung beendet.'
+  if (reveal.points.length === 0) return head
+  return `${head} ${reveal.points.map((p) => `${nameOf(view, p.seat)} +${p.amount} ★`).join(', ')}`
 }
 
 /**

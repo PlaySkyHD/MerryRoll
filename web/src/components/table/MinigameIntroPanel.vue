@@ -8,6 +8,9 @@
       <p v-if="mg.format === 'Pantomime'" class="t-text">
         <strong>{{ nameOf(view, mg.performerSeat) }}</strong> stellt dar.
       </p>
+      <p v-else-if="mg.duel" class="t-text">
+        Duell: <strong>{{ nameOf(view, mg.duel.seats[0]) }}</strong> gegen <strong>{{ nameOf(view, mg.duel.seats[1]) }}</strong>
+      </p>
       <p v-else-if="mg.question" class="t-text question">{{ mg.question }}</p>
     </div>
     <div class="t-actions">

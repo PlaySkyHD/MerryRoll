@@ -10,6 +10,21 @@
       <PantomimeInput :view="view" :disabled="disabled" :act="act" @secret="emit('secret', $event)" />
     </template>
 
+    <!-- Duels: the real duel UI follows in a later change; until then only the escape hatch. -->
+    <template v-else-if="mg.duel">
+      <div class="t-panel-body">
+        <h2 id="input-title" class="t-title">{{ FORMAT_INFO[mg.format].title }}</h2>
+        <p class="t-text">
+          {{ nameOf(view, mg.duel.seats[0]) }} gegen {{ nameOf(view, mg.duel.seats[1]) }} – Duell – Anzeige folgt.
+        </p>
+      </div>
+      <div class="t-actions">
+        <button type="button" class="t-btn primary" :disabled="disabled" @click="act({ type: 'CloseInput', taskId: mg.taskId })">
+          Ohne Wertung beenden
+        </button>
+      </div>
+    </template>
+
     <template v-else>
       <div class="t-panel-body">
         <h2 id="input-title" class="t-title">{{ FORMAT_INFO[mg.format].title }}</h2>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardView, MinigameBlock, Phase } from '../../types/views'
 import {
+  duelResultText,
   formatClock,
   giftProgress,
   groupDigits,
@@ -67,6 +68,7 @@ const mg = (format: MinigameBlock['format']): MinigameBlock => ({
   doubled: false,
   paperVotes: false,
   reveal: null,
+  duel: null,
 })
 
 describe('primaryAction', () => {
@@ -220,5 +222,22 @@ describe('panelCover', () => {
   it('never exceeds the page height', () => {
     expect(panelCover(1024, [-20], 172)).toBe(1024)
     expect(panelCover(0, [10], 172)).toBe(0)
+  })
+})
+
+describe('duelResultText (Fallback bis zur Duell-UI)', () => {
+  const v = { players: view('GroupReveal').players }
+  it('nennt Sieger und alle Punkte', () => {
+    expect(
+      duelResultText(v, { outcome: 'Winner', winnerSeat: 0 }, { points: [{ seat: 0, amount: 2 }, { seat: 2, amount: 1 }] }),
+    ).toBe('Papa gewinnt das Duell. Papa +2 ★, Nic +1 ★')
+  })
+  it('zeigt Unentschieden mit Punkten statt „keine Sterne“', () => {
+    expect(duelResultText(v, { outcome: 'Draw', winnerSeat: null }, { points: [{ seat: 1, amount: 1 }] })).toBe(
+      'Unentschieden. Mama +1 ★',
+    )
+  })
+  it('meldet den Notausgang', () => {
+    expect(duelResultText(v, { outcome: 'Cancelled', winnerSeat: null }, { points: [] })).toBe('Duell ohne Wertung beendet.')
   })
 })

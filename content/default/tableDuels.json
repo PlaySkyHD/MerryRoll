@@ -1,0 +1,16 @@
+{
+  "deck": "tableDuels",
+  "version": 1,
+  "cards": [
+    { "id": "td-001", "title": "Walnuss-Becherwurf", "text": "Jede Person hat einen Becher in einem Meter Abstand und drei Würfe. Wer öfter trifft, gewinnt; bei Gleichstand ein Entscheidungswurf.", "material": "2 Becher, 6 Walnüsse" },
+    { "id": "td-002", "title": "Plätzchen-Turm", "text": "Stapelt in 30 Sekunden einen Turm aus Plätzchen. Der höhere Turm, der noch steht, gewinnt.", "material": "Plätzchen, Uhr" },
+    { "id": "td-003", "title": "Schnick-Schnack-Schnuck", "text": "Schere, Stein, Papier: Wer zuerst zwei Runden gewinnt, gewinnt das Duell." },
+    { "id": "td-004", "title": "Lied summen", "text": "Abwechselnd summt eine Person ein Weihnachtslied, die andere rät. Wer zuerst zwei Lieder errät, gewinnt.", "material": "Ein Zettel mit Liedtiteln für jede Seite" },
+    { "id": "td-005", "title": "Geschenkband aufwickeln", "text": "Beide wickeln gleich lange Geschenkbänder um einen Finger auf. Wer zuerst fertig ist, gewinnt.", "material": "2 gleich lange Geschenkbänder" },
+    { "id": "td-006", "title": "Wer zuerst lacht, verliert", "text": "Schaut euch ernst in die Augen. Alle anderen dürfen Grimassen schneiden, aber nichts berühren. Wer zuerst lacht, verliert." },
+    { "id": "td-007", "title": "Mandarine schälen", "text": "Wer die Mandarine zuerst schält, sodass die Schale in einem Stück bleibt, gewinnt.", "material": "2 Mandarinen" },
+    { "id": "td-008", "title": "Weihnachtswörter", "text": "Abwechselnd nennt ihr Wörter rund um Weihnachten. Wer zögert (5 Sekunden) oder ein Wort wiederholt, verliert." },
+    { "id": "td-009", "title": "Nuss-Löffel-Lauf", "text": "Balanciert einen Löffel mit einer Walnuss darauf einmal um den Tisch. Wer zuerst ankommt, ohne dass die Nuss fällt, gewinnt.", "material": "2 Löffel, 2 Walnüsse" },
+    { "id": "td-010", "title": "Papierschneeflocke", "text": "Faltet und reißt in 60 Sekunden eine Schneeflocke aus einem Blatt Papier. Die anderen stimmen ab, welche schöner ist.", "material": "2 Blatt Papier, Uhr" }
+  ]
+}

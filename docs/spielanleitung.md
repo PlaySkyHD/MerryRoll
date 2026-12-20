@@ -35,6 +35,11 @@ Das iPad erklärt das Spiel, dann **Eingabe starten**.
   *Papierabstimmung*: **Stimmen auf Papier** → Anzahl je Person eintragen → Gewinner antippen.
 - **Pantomime**: Nur die darstellende Person sieht den Begriff – auf dem eigenen Handy oder am iPad über **Begriff geheim zeigen** („Nur … schaut hin“). Dann **Timer starten** (45 s, pausierbar). Wer zuerst richtig rät: antippen. Darsteller und Ratende bekommen je 2 Sterne.
 
+- **Duelle** (Schneeballduell, Reaktionsduell, Tischduell): Zwei treten gegeneinander an, die anderen drei tippen vorher, wer gewinnt (Handy oder am iPad). Sieg 2 Sterne, richtiger Tipp 1 Stern, Unentschieden je 1 Stern für die beiden. Jede Person ist am Abend zweimal im Duell.
+  - *Reaktionsduell*: Nach „JETZT!“ so schnell wie möglich tippen – zu früh ist ein Fehlstart. Zwei Rundensiege gewinnen.
+  - *Schneeballduell*: Geheim wählen, wo du hinter dem Fass auftauchst und wohin du wirfst. Wer als Einzige(r) trifft, gewinnt.
+  - *Tischduell*: Das iPad zeigt eine Aufgabe für den Tisch; die Spielleitung tippt den Sieger an.
+
 Nach der Auflösung **Sterne vergeben**. Vertippt? **Zurück zur Eingabe**.
 
 Ein **Schneesturm** (Schneefeld) verdoppelt die Sterne des nächsten Minispiels einmal.

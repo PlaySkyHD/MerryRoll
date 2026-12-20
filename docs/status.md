@@ -1,6 +1,6 @@
 # Status
 
-Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft · 🟡 implementiert, nur teilweise geprüft · ⬜ offen · 🔒 nur am echten Gerät prüfbar.
+Stand: 21.12.2026 (Duell-Regeln ohne Duell-UI). Legende: ✅ implementiert und automatisch geprüft · 🟡 implementiert, nur teilweise geprüft · ⬜ offen · 🔒 nur am echten Gerät prüfbar.
 
 ## Spiellogik (src/MerryRoll.Domain)
 
@@ -12,7 +12,8 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 | Runden, Minispiele, Lichter, Bescherung (T03, T04) | ✅ | `RoundTests` |
 | Schätzen / Wer würde eher / Pantomime / Schneesturm (T07) | ✅ | `MinigameTests` |
 | Missionen, Quiz, Siegerehrung, Pause, Proberunde | ✅ | `FinaleTests` |
-| Simulation 8 kompletter Partien mit Seeds | ✅ | `SimulationTests` |
+| Duelle (Reaktion, Schneeball, Tisch): Paarung, Tipps, Wertung, Unentschieden, Schneesturm, Idempotenz, Notausgang, Geheimhaltung | ✅ | `DuelTests`, `ViewTests.T09_snowball_…`, `ViewTests.Pending_reaction_…` |
+| Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)
 
@@ -23,7 +24,8 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 | Gleichzeitige Abgaben, Geheimhaltung (T06) | ✅ | `ServerTests.T06_…` |
 | Rollen/Rechte, Missionen/Pantomime privat (T09) | ✅ | `ServerTests.T09_…`, `Pantomime_term_…` |
 | Neues Spiel nur mit Bestätigung, Proberunde getrennt | ✅ | `ServerTests.New_game_…` |
-| Content-Loader mit Repository-Inhalten | ✅ | `ServerTests.Health_…` |
+| Content-Loader mit Repository-Inhalten (inkl. `tableDuels`) | ✅ | `ServerTests.Health_…` |
+| Schneeballduell über den Hub: Tipps, verdeckte Wahl, Auflösung, Wertung | ✅ | `ServerTests.Snowball_duel_round_trip_…` |
 | QR-Code / LAN-Adresse | 🟡 | im Container geprüft, Scan mit echtem iPhone offen |
 
 ## Frontend (web/)
@@ -33,6 +35,7 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 | 3D-Brett, 2D-Fallback (Vorschau mit Testdaten) | ✅ 30 Vitest, Screenshots |
 | Verbindungsschicht (Reconnect, Retry gleiche commandId) | ✅ 4 Vitest |
 | Spielablauf am iPad (Lobby bis Siegerehrung) | ✅ Playwright: komplette Proberunde, Neues-Spiel-Bestätigung, Reload/Fortsetzen, 3D-Brett, Papierabstimmung |
+| Duelle am iPad und iPhone | ⬜ Vertrag steht (`types/views.ts`, `net/commands.ts`); UI folgt (Change `add-duel-minigames`, Aufgaben 4–5). Bis dahin nur Platzhalter „Duell – Anzeige folgt“ mit „Ohne Wertung beenden“ |
 | Controller am iPhone | ✅ Playwright: Beitritt, Abgabe/Ändern, offline/online, belegter Platz, Freigabe, Pantomime nur für Darsteller |
 | Kompletter Hauptabend (5 Etappen) über iPad-UI + 2 Handys (SE, 16 Pro Max), Geschenke 5/6/5/6/5, Missionen, Reload, Offline, Pause | ✅ `e2e/evening.spec.ts` (2D-Brett) |
 | Handy-Layout auf SE 375×667, 320×568, 15 Pro, 16 Pro Max | ✅ `e2e/phone-sizes.spec.ts` |
@@ -61,6 +64,12 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 - `npm run typecheck`: ok · `npm test`: 166/166 (inkl. Ton)
 - `npm run e2e` (iPad 1366×1024): 10/10 in 10,1 min (nach Ton, Erzähl-mal-Karten, Rahmen-Fixes). Davor einmal 9/10: „Wer würde eher …? mit Papierstimmen" rot (Text „je +2 Sterne" fehlte nach dem Auflösen); einzeln danach 10/10 grün (2 + 8 Wiederholungen). Der Test prüft jetzt jedes Gewinner-Antippen einzeln.
 - Docker-Image (ARM64, 508 MB) mit .NET 11.0.1-Runtime gebaut; Container auf Testport: healthy, `/` 200. Seit 20.12. läuft `docker compose up -d` auf dem Pi (Port 8080, `restart: unless-stopped`), erreichbar unter http://192.168.178.134:8080.
+
+## Lauf Duell-Regeln `add-duel-minigames` (21.12., Phase 1 ohne UI)
+
+- `dotnet test`: Domain 96/96, Server 10/10 · `python3 content/validate.py` ok (10 Tischduelle)
+- `npm run typecheck` ok · `npm test` 171/171 · `npm run build` ok · Playwright `e2e/smoke.spec.ts` 1/1 (E2E_PORT=5197) · `openspec validate --all --strict` ok
+- **Nicht gelaufen:** `e2e/evening.spec.ts` und weitere Abend-/Proberunden-Tests – sie scheitern erwartungsgemäß, bis die Duell-UI existiert (Proberunde beginnt jetzt mit einem Schneeballduell).
 
 ## Lauf Ton-Change `add-board-sounds` (20.12.)
 

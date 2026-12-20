@@ -33,6 +33,8 @@ export function waitingStatus(v: StatusSource): StatusText {
     case 'MinigameIntro':
       return { title: 'Minispiel!', detail: 'Die Aufgabe wird gerade am iPad erklärt.' }
     case 'GroupInput':
+      if (v.minigameFormat === 'ReactionDuel' || v.minigameFormat === 'SnowballDuel' || v.minigameFormat === 'TableDuel')
+        return { title: 'Duell!', detail: 'Duell – Anzeige folgt. Schau aufs iPad.' }
       if (v.minigameFormat === 'WouldRather')
         return { title: 'Abstimmung auf Papier', detail: 'Diesmal wird am Tisch auf Zetteln abgestimmt.' }
       if (v.minigameFormat === 'Estimate' || v.minigameFormat === 'FinalQuiz')

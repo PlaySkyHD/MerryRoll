@@ -43,6 +43,9 @@ public class SimulationTests
                 case Phase.MinigameIntro:
                     d.Host(new OpenMinigameInput(s.Task!.TaskId));
                     break;
+                case Phase.GroupInput when s.Task!.Duel is not null:
+                    PlayDuelStep(d, rnd);
+                    break;
                 case Phase.GroupInput:
                     var t = s.Task!;
                     if (t.Kind != TaskKind.Pantomime)
@@ -92,6 +95,47 @@ public class SimulationTests
         Assert.Equal(f.Ledger.Count, f.Ledger.Select(e => (e.Seat, e.Reason, e.SourceId)).Distinct().Count());
         Assert.Equal(f.Rolls.Count(r => r.Value == 6), f.Ledger.Count(e => e.Reason == ScoreReason.Six));
         Assert.True(f.Ledger.Count(e => e.Reason == ScoreReason.Quiz) <= 15);
+        Assert.All(f.Players, p => Assert.Equal(2, p.DuelsPlayed));
+        Assert.True(f.Ledger.Count(e => e.Reason == ScoreReason.DuelDraw) % 2 == 0);
         Assert.True(rejected >= 0);
+    }
+
+    /// <summary>One random step of a duel: tips, round starts, random inputs (incl. retries), replays and the escape hatch.</summary>
+    private static void PlayDuelStep(GameDriver d, Random rnd)
+    {
+        var t = d.State.Task!;
+        var duel = t.Duel!;
+        var id = t.TaskId;
+        if (rnd.Next(60) == 0) { d.Host(new CloseInput(id)); return; }
+        switch (duel.Stage)
+        {
+            case DuelStage.Tipping:
+                foreach (var seat in Enumerable.Range(0, 5).Except(duel.Seats))
+                    if (rnd.Next(4) > 0) d.Do(new SubmitDuelTip(id, seat, duel.Seats[rnd.Next(2)]), Actor.ForSeat(seat));
+                if (t.Kind == TaskKind.TableDuel && rnd.Next(2) == 0) d.Host(new DecideTableDuel(id, rnd.Next(4) == 0 ? null : duel.Seats[rnd.Next(2)]));
+                else d.Host(new StartDuelRound(id));
+                break;
+            case DuelStage.BetweenRounds:
+                d.Host(new StartDuelRound(id));
+                break;
+            case DuelStage.RoundOpen when t.Kind == TaskKind.TableDuel:
+                d.Host(new DecideTableDuel(id, rnd.Next(4) == 0 ? null : duel.Seats[rnd.Next(2)]));
+                break;
+            case DuelStage.RoundOpen:
+                if (rnd.Next(15) == 0) { d.Host(new ReplayDuelRound(id)); break; }
+                var round = duel.Round;
+                foreach (var seat in duel.Seats)
+                {
+                    GameCommand cmd = t.Kind == TaskKind.ReactionDuel
+                        ? rnd.Next(8) == 0 ? new SubmitReaction(id, round, seat, null, true) : new SubmitReaction(id, round, seat, 150 + rnd.Next(500))
+                        : new SubmitSnowball(id, round, seat, (SnowballSpot)rnd.Next(3), (SnowballSpot)rnd.Next(3));
+                    var actor = rnd.Next(4) == 0 ? Actor.Host : Actor.ForSeat(seat);
+                    d.Do(cmd, actor);
+                    if (rnd.Next(5) == 0) d.Do(cmd, actor); // retry with a new command id: accepted, no change
+                }
+                break;
+            default:
+                throw new Xunit.Sdk.XunitException($"Unexpected duel stage {duel.Stage}");
+        }
     }
 }

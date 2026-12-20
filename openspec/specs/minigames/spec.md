@@ -1,7 +1,7 @@
 # minigames Specification
 
 ## Purpose
-Die drei gemeinsamen Minispiele Schätzen, „Wer würde eher?“ und Pantomime mit verdeckter Eingabe, eindeutiger Wertung und Rückkehr in den Spielablauf.
+Die gemeinsamen Minispiele Schätzen, „Wer würde eher?“ und Pantomime sowie die Duelle (Reaktion, Schneeball, Tisch) mit verdeckter Eingabe, eindeutiger Wertung und Rückkehr in den Spielablauf.
 
 ## Requirements
 

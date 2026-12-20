@@ -32,9 +32,9 @@ content/
 | `Lobby` | Spieler, Figuren, Geschenkzahlen | `ConfigurePlayers`, `StartGame` (Host) |
 | `AwaitRoll` | aktiver Platz soll würfeln | `Roll` (Host) |
 | `ResolveField` | Wurf/Bewegung fertig, Feldaktion offen | `ResolveField` (Host) |
-| `MinigameIntro` | Minispiel wird erklärt | `OpenMinigameInput` (Host) |
-| `GroupInput` | verdeckte Eingaben laufen | `SubmitAnswer` (Host für jeden Platz, Controller nur eigener Platz), `SetVoteTotals`, `PantomimeTimer`, `CloseInput` (Host) |
-| `GroupReveal` | Auflösung + Wertung sichtbar | `ConfirmMinigame` (Host) |
+| `MinigameIntro` | Minispiel wird erklärt | `OpenMinigameInput` (Host); Duell: `SubmitDuelTip` |
+| `GroupInput` | verdeckte Eingaben laufen | `SubmitAnswer` (Host für jeden Platz, Controller nur eigener Platz), `SetVoteTotals`, `PantomimeTimer`, `CloseInput` (Host); Duell: `SubmitDuelTip`, `StartDuelRound`, `SubmitReaction`, `SubmitSnowball`, `ReplayDuelRound`, `DecideTableDuel` |
+| `GroupReveal` | Auflösung + Wertung sichtbar | `ConfirmMinigame`, `ReopenInput` (Host) |
 | `GiftOpening` | Bescherung | `ConfirmGift`, `UndoGift`, `FinishGifting` (Host) |
 | `MissionReveal` | Missionen aufdecken (freiwillig) | `Continue` (Host) |
 | `FinalQuiz` | Ansage des Finales | `Continue` (Host); die 3 Fragen laufen danach über `GroupInput`/`GroupReveal` mit `taskId` `quiz1..3` |
@@ -53,6 +53,7 @@ ResolveField --ResolveField-->
      Runde fertig              → MinigameIntro
 MinigameIntro --OpenMinigameInput--> GroupInput
 GroupInput --CloseInput--> GroupReveal (Wertung berechnet, noch nicht gebucht)
+GroupInput (Duell) --entscheidende Runde / DecideTableDuel / CloseInput--> GroupReveal
 GroupReveal --ConfirmMinigame-->
      Runde 1 der Etappe        → AwaitRoll (Runde 2)
      Runde 2                   → GiftOpening (LightsLit = Etappe)
@@ -63,7 +64,9 @@ MissionReveal --Continue--> FinalQuiz
 FinalQuiz --Continue--> GroupInput(quiz1) … GroupReveal(quiz3) --ConfirmMinigame--> Finished
 ```
 
-Sterne werden ausschließlich über `ScoreEntry(seat, amount, reason, sourceId)` gebucht. `sourceId` (Zug-ID, Aufgaben-ID) ist je Grund eindeutig → Doppelbuchung strukturell ausgeschlossen. Punkte sind nie negativ; einzige negative Buchung ist der Schneeball (−1 bei der führenden Person, +1 bei der aktiven, beide mit `fromSeat`).
+**Duelle** (`ReactionDuel`, `SnowballDuel`, `TableDuel`) nutzen dieselben Phasen; der Fortschritt steht in `DuelState.Stage`: `Tipping` (Tipps offen) → `RoundOpen` (Runde läuft) → `BetweenRounds` (Runde aufgelöst, Host startet die nächste) → … → `Decided` (in `GroupReveal`). `round` zählt jeden Rundenstart (auch abgebrochene) und ist zusammen mit `taskId` und Platz der Schlüssel jeder Duell-Eingabe. Paarung beim Start des Minispiels: wenigste Duelle, dann wenigste Sterne, dann `IRandom`. Details: `openspec/changes/add-duel-minigames/design.md`.
+
+Sterne werden ausschließlich über `ScoreEntry(seat, amount, reason, sourceId)` gebucht. `sourceId` (Zug-ID, Aufgaben-ID) ist je Grund eindeutig → Doppelbuchung strukturell ausgeschlossen. Punkte sind nie negativ; einzige negative Buchung ist der Schneeball (−1 bei der führenden Person, +1 bei der aktiven, beide mit `fromSeat`). Gründe: `Six`, `Field`, `Elf`, `Snow`, `Minigame` (Minispiel- oder Duellsieg, zählt als „Minispielsieg“), `Quiz`, `DuelTip` (richtiger Tipp), `DuelDraw` (Duell unentschieden).
 
 ### IDs
 
@@ -92,6 +95,14 @@ Umschlag (vom Client, SignalR `Send`; die Sitzung ergibt sich aus der angemeldet
 | `CloseInput` | `taskId, pantomimeGuesser?: seat\|null, manualWinners?: seat[]` | GroupInput; berechnet Ergebnis |
 | `ReopenInput` | `taskId` | GroupReveal → GroupInput (Korrektur), Abgaben bleiben |
 | `ConfirmMinigame` | `taskId` | GroupReveal; bucht Sterne genau einmal |
+| `SubmitDuelTip` | `taskId, seat, tipSeat\|null` | Duell, MinigameIntro oder `Tipping`; **keine Versionsprüfung**; Controller nur eigener Platz, Host jeder; `seat` zuschauend, `tipSeat` ein Duellant (`null` löscht); änderbar bis zur Sperre |
+| `StartDuelRound` | `taskId` | Host, GroupInput, `Tipping`/`BetweenRounds` (Tischduell nur `Tipping`); sperrt Tipps, `round + 1`, Reaktion: neue Wartezeit 2000–5000 ms |
+| `SubmitReaction` | `taskId, round, seat, reactionMs\|null, falseStart` | Reaktionsduell, `RoundOpen`, `round` = aktuelle Runde; **keine Versionsprüfung**; Duellant eigener Platz oder Host; `reactionMs` 0–60000 ohne Fehlstart |
+| `SubmitSnowball` | `taskId, round, seat, peek, throw` (`Left\|Right\|Top`) | Schneeballduell, sonst wie `SubmitReaction` |
+| `ReplayDuelRound` | `taskId` | Host, Reaktion/Schneeball in `RoundOpen`: Runde als `Aborted` (ohne Eingaben) vermerken und sofort neu starten |
+| `DecideTableDuel` | `taskId, winnerSeat\|null` | Host, Tischduell in `Tipping`/`RoundOpen`; `null` = Unentschieden |
+
+Duell-Eingaben sind je (Runde, Platz) endgültig: identische Wiederholung → angenommen ohne Änderung (auch nach der Auflösung der Runde); abweichend → `AlreadySubmitted`; andere Runde → `WrongRound`. Bei Duellen beendet `CloseInput` das Duell **ohne Wertung**; `ReopenInput` nimmt die entscheidende Runde bzw. Tischentscheidung zurück.
 | `ConfirmGift` | `giftId` | GiftOpening, giftId = nächstes in Reihenfolge |
 | `UndoGift` | `giftId` | GiftOpening, nur zuletzt bestätigtes dieser Bescherung |
 | `FinishGifting` | – | GiftOpening, alle dieser Bescherung geöffnet |
@@ -114,8 +125,9 @@ Getrennt erzeugt durch `ViewProjector`:
 - **`BoardView`** (iPad / öffentlich): Phase, Etappe/Runde, Zug, aktiver Platz, Spieler (Name, Figur, Position, Sterne, Geschenke geöffnet/gesamt, verbunden?), letzter Wurf (`value, from, to, isBonus`), Feldkarte (Text der Frage/Aufgabe – öffentlich, da laut vorgelesen; **ohne Lösung**), Minispiel: Format, Frage, Abgabestatus je Platz (`submitted: bool`), Timer; in `GroupReveal` die freigegebenen Tipps (Schätzen), Stimmen-**Summen** (Wer würde eher), Lösung, Gewinner, Punkte. Bescherung: Reihenfolge, Fortschritt. Lichter 0–5. Schneesturm aktiv?
 - **`PlayerView`** (Controller eines Sitzes): eigener Name/Figur/Sterne, Phase, ob eigene Eingabe erwartet wird, eigene Abgabe, Pantomime-Begriff **nur** für den Darsteller, eigene Mission.
 - **`HostSecretView`** (nur Host, nur auf ausdrückliche Anforderung mit Sitz, für die Übergabeansicht): Pantomime-Begriff bzw. Mission eines Sitzes.
+- **Duelle:** `BoardView.minigame.duel` (`DuelBlock`: Duellanten, Stufe, öffentliche Tipps, Runde, `submitted` je Duellant, `goDelayMs` der offenen Reaktionsrunde, Rundensiege, Historie aufgelöster Runden mit beiden Eingaben und Treffern, Tischduell-Karte, Ergebnis). `PlayerView.duel` (`PlayerDuelView`: Rolle, Gegenüber, `canTip`/`myTip`, `canSubmit`, `goDelayMs`, eigene Eingabe der offenen Runde, öffentliche Historie). Typen: `web/src/types/views.ts`.
 
-Nie öffentlich: Schätzwerte vor `CloseInput`, Zuordnung von Stimmen (auch nach Auflösung nicht), Lösungen vor Reveal, Missionen, Pantomime-Begriff.
+Nie öffentlich: Schätzwerte vor `CloseInput`, Zuordnung von Stimmen (auch nach Auflösung nicht), Lösungen vor Reveal, Missionen, Pantomime-Begriff, Schneeballwahlen und Reaktionszeiten vor der Auflösung der Runde (auch nicht in der `PlayerView` des Gegenübers; abgebrochene Runden zeigen nie Eingaben).
 
 ## Sitzungen, Geräte, Sicherheit
 

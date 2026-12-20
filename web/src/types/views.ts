@@ -15,7 +15,8 @@
  * - Field indices are 0-based, 0..boardSize-1 (boardSize = 24, field 0 = Start).
  *
  * Secrets (solutions before reveal, vote assignments, missions, pantomime
- * terms of other seats) must never appear in `BoardView`.
+ * terms of other seats, duel inputs of an open round) must never appear in
+ * `BoardView`.
  */
 
 /** Game phases, see docs/architecture.md "Phasen". */
@@ -56,8 +57,43 @@ export type FieldKind = 'Star' | 'Question' | 'Action' | 'Elf' | 'Snow'
 
 export type SessionKind = 'Main' | 'Trial'
 
-/** Minigame formats; `FinalQuiz` is used for the three final questions. */
-export type MinigameFormat = 'Estimate' | 'WouldRather' | 'Pantomime' | 'FinalQuiz'
+/** Minigame formats; `FinalQuiz` is used for the three final questions. The `*Duel` formats are duels of two seats. */
+export type MinigameFormat =
+  | 'Estimate'
+  | 'WouldRather'
+  | 'Pantomime'
+  | 'FinalQuiz'
+  | 'ReactionDuel'
+  | 'SnowballDuel'
+  | 'TableDuel'
+
+export type DuelFormat = 'ReactionDuel' | 'SnowballDuel' | 'TableDuel'
+
+export const DUEL_FORMATS: readonly DuelFormat[] = ['ReactionDuel', 'SnowballDuel', 'TableDuel']
+
+export function isDuelFormat(format: MinigameFormat | null | undefined): format is DuelFormat {
+  return format === 'ReactionDuel' || format === 'SnowballDuel' || format === 'TableDuel'
+}
+
+/**
+ * Progress inside a duel (the game phase stays MinigameIntro → GroupInput → GroupReveal):
+ * - `Tipping`: GroupInput after OpenMinigameInput; spectators tip (tips are also accepted in MinigameIntro).
+ * - `RoundOpen`: a round runs. Reaction/Snowball: duelists submit. TableDuel: played at the table, host decides.
+ * - `BetweenRounds`: last round resolved without deciding the duel; host starts the next round.
+ * - `Decided`: phase is GroupReveal (winner, draw or cancelled).
+ */
+export type DuelStage = 'Tipping' | 'RoundOpen' | 'BetweenRounds' | 'Decided'
+
+/** `Win`: round winner in `winnerSeat`. `NoWinner`: both/no hit, both false starts or equal ms. `Aborted`: host restarted or ended the round (no inputs shown). */
+export type DuelRoundOutcome = 'Win' | 'NoWinner' | 'Aborted'
+
+/** `Cancelled`: host ended the duel via CloseInput („Ohne Wertung beenden“), nobody gets stars. */
+export type DuelOutcome = 'Winner' | 'Draw' | 'Cancelled'
+
+/** Snowball positions „Links“ / „Rechts“ / „Oben“. A throw names the opponent's position from the thrower's view. */
+export type SnowballSpot = 'Left' | 'Right' | 'Top'
+
+export type DuelRole = 'Duelist' | 'Spectator'
 
 /** One field of the circular board. */
 export interface BoardField {
@@ -144,6 +180,76 @@ export interface MinigameReveal {
   points: { seat: number; amount: number }[]
 }
 
+/** One duelist's input of a resolved round. Only ever sent after the round resolved. */
+export interface DuelEntry {
+  seat: number
+  /** ReactionDuel: measured ms, null on a false start. Null for other formats. */
+  reactionMs: number | null
+  /** ReactionDuel: tapped before „JETZT!“. */
+  falseStart: boolean
+  /** SnowballDuel: where this duelist popped out of cover, else null. */
+  peek: SnowballSpot | null
+  /** SnowballDuel: where this duelist threw, else null. */
+  throw: SnowballSpot | null
+  /** SnowballDuel: this duelist's throw hit the opponent (throw === opponent.peek). */
+  hitOpponent: boolean
+}
+
+export interface DuelRound {
+  /** Round attempt number (1-based, every started round counts, also aborted ones). */
+  round: number
+  outcome: DuelRoundOutcome
+  /** Only for `Win`. */
+  winnerSeat: number | null
+  /** Two entries ordered like `DuelBlock.seats`; empty for `Aborted`. */
+  entries: DuelEntry[]
+}
+
+export interface DuelTip {
+  /** Spectator seat. */
+  seat: number
+  /** Tipped duelist, or null if this spectator has not tipped. */
+  tipSeat: number | null
+}
+
+export interface TableDuelCard {
+  cardId: string
+  title: string
+  text: string
+  /** What must be ready on the table, or null. */
+  material: string | null
+}
+
+/** Public duel state (iPad). Arrays of length 2 (`submitted`, `roundWins`) are indexed like `seats`. */
+export interface DuelBlock {
+  /** The two duelists, ascending. Index 0 = left half of the iPad. */
+  seats: number[]
+  stage: DuelStage
+  /** All three spectators ordered by seat; public, locked once `tipsLocked`. */
+  tips: DuelTip[]
+  tipsLocked: boolean
+  /** Current (or last) round attempt; 0 before the first `StartDuelRound`. */
+  round: number
+  /** Duelist has locked in the open round (value stays secret). */
+  submitted: boolean[]
+  /** ReactionDuel while `RoundOpen`: delay from receiving the round until „JETZT!“, 2000–5000 ms. Else null. */
+  goDelayMs: number | null
+  roundWins: number[]
+  /** ReactionDuel: round wins needed (2), else null. */
+  winsNeeded: number | null
+  /** SnowballDuel: undecided rounds until draw (5), else null. */
+  roundLimit: number | null
+  /** Number of `NoWinner` rounds so far. */
+  noWinnerRounds: number
+  /** Resolved and aborted rounds, oldest first – drives the round animation. */
+  rounds: DuelRound[]
+  /** TableDuel card, else null. */
+  card: TableDuelCard | null
+  /** Set in `Decided`, else null. */
+  outcome: DuelOutcome | null
+  winnerSeat: number | null
+}
+
 export interface MinigameBlock {
   /** `mg1`..`mg10` or `quiz1`..`quiz3`. */
   taskId: string
@@ -156,7 +262,7 @@ export interface MinigameBlock {
   options: string[] | null
   /** Seat performing the pantomime, else null. */
   performerSeat: number | null
-  /** Submission status per seat, ordered by seat. */
+  /** Submission status per seat, ordered by seat. Duels: true for a duelist who locked in the open round. */
   submitted: boolean[]
   /** Pantomime timer, else null. */
   timer: MinigameTimer | null
@@ -164,8 +270,10 @@ export interface MinigameBlock {
   doubled: boolean
   /** Would-rather: host entered paper vote totals (no per-person votes). */
   paperVotes: boolean
-  /** Only in GroupReveal (or FinalQuiz reveal), else null. */
+  /** Only in GroupReveal (or FinalQuiz reveal), else null. Duels: winners = [winner] (empty on draw/cancel), points incl. tips. */
   reveal: MinigameReveal | null
+  /** Only for duel formats, else null. */
+  duel: DuelBlock | null
 }
 
 export interface GiftOpeningBlock {
@@ -241,6 +349,46 @@ export interface HostSecretView {
   mission: string | null
 }
 
+/** Own input for the open round – only in the submitting seat's PlayerView. */
+export interface DuelSubmission {
+  round: number
+  reactionMs: number | null
+  falseStart: boolean
+  peek: SnowballSpot | null
+  throw: SnowballSpot | null
+}
+
+/** Duel controls for one seat (phone). */
+export interface PlayerDuelView {
+  taskId: string
+  format: DuelFormat
+  /** The two duelists, ascending. */
+  seats: number[]
+  role: DuelRole
+  /** For duelists: the other duelist; null for spectators. */
+  opponentSeat: number | null
+  stage: DuelStage
+  /** Current round attempt; a new number means a new round (reaction: restart the local wait). */
+  round: number
+  roundOpen: boolean
+  tipsLocked: boolean
+  /** Spectator may (re)tip now: send SubmitDuelTip. */
+  canTip: boolean
+  /** Own tip (also when entered by the host), else null. */
+  myTip: number | null
+  /** Duelist may submit for `round` now (Reaction/Snowball, round open, nothing submitted yet). */
+  canSubmit: boolean
+  /** ReactionDuel duelist while the round is open, else null. */
+  goDelayMs: number | null
+  /** Own locked-in input for the open round, else null. */
+  mySubmission: DuelSubmission | null
+  roundWins: number[]
+  /** Resolved rounds (public, same as BoardView). */
+  rounds: DuelRound[]
+  outcome: DuelOutcome | null
+  winnerSeat: number | null
+}
+
 /** What kind of answer a controller should collect. */
 export type InputKind = 'Number' | 'Seat' | 'Choice' | 'Text'
 
@@ -277,4 +425,6 @@ export interface PlayerView {
   seatNames: string[]
   /** Format of the current minigame/quiz question, or null outside of minigames. */
   minigameFormat: MinigameFormat | null
+  /** Duel controls while a duel is the current minigame (intro to reveal), else null. `input` stays null during duels. */
+  duel: PlayerDuelView | null
 }

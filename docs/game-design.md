@@ -55,19 +55,33 @@ Verteilung 8 Stern, 6 Frage, 4 Aktion, 4 Wichtel, 2 Schnee. Feste Reihenfolge, k
 
 ## Minispiele
 
-Nach Runde 1 und Runde 2 jeder Etappe genau ein Minispiel. Reihenfolge fest vorgegeben (Annahme A4), damit die Formate gleichmäßig verteilt sind:
+Nach Runde 1 und Runde 2 jeder Etappe genau ein Minispiel: je Etappe ein Gruppenspiel und ein Duell (entschieden 21.12., Annahme A4 ersetzt). Reihenfolge fest vorgegeben:
 
 | # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Format | Schätzen | Wer würde eher | Pantomime | Schätzen | Wer würde eher | Pantomime | Schätzen | Wer würde eher | Pantomime | Schätzen |
+| Format | Schätzen | Schneeballduell | Wer würde eher | Reaktionsduell | Pantomime | Tischduell | Schätzen | Schneeballduell | Pantomime | Reaktionsduell |
+
+Proberunde: Schneeballduell, Schätzen.
 
 Jedes Format: Einleitung → Eingabe → Auflösung → Wertung bestätigen → zurück ins Spiel.
 
 - **Schätzfrage:** Alle geben verdeckt eine Zahl ab (Handy oder Papier → Host trägt ein). Kleinste absolute Abweichung gewinnt; alle gleich guten Tipps punkten. **+2** je Gewinner.
 - **Wer würde eher?** Alle stimmen verdeckt für eine Person (auch sich selbst). Angezeigt wird nur die Gesamtzahl je Person, nie die Zuordnung. Wer für eine Person mit Höchstzahl gestimmt hat, erhält **+2** (Annahme A2, mit Nic abgestimmt). Die gewählte(n) Person(en) mit Höchstzahl erhalten keine Punkte, auch wenn sie selbst für die Mehrheit gestimmt haben. Papiermodus: Host trägt die Stimmenzahlen je Person ein; dann wird ohne Zuordnung niemandem gutgeschrieben, die Gruppe kann per „Gewinner wählen“ manuell vergeben.
-- **Pantomime:** Darsteller rotiert (Minispiel 3 → Platz 0, 6 → Platz 1, 9 → Platz 2; Annahme A5). Nur der Darsteller sieht den Begriff (Handy oder geschützte Übergabe am iPad). iPad zeigt „Jetzt raten!“ mit pausierbarem 45‑s‑Timer. Host wählt die erste richtig ratende Person oder „Nicht erraten“. Bei Erfolg **+2** Darsteller und **+2** Ratende/r.
+- **Pantomime:** Darsteller rotiert (`PantomimesPlayed mod 5`: Minispiel 5 → Platz 0, 9 → Platz 1; Annahme A5). Nur der Darsteller sieht den Begriff (Handy oder geschützte Übergabe am iPad). iPad zeigt „Jetzt raten!“ mit pausierbarem 45‑s‑Timer. Host wählt die erste richtig ratende Person oder „Nicht erraten“. Bei Erfolg **+2** Darsteller und **+2** Ratende/r.
 
-Schneesturm verdoppelt alle Minispielpunkte dieses einen Spiels.
+Schneesturm verdoppelt alle Minispielpunkte dieses einen Spiels (auch Duell und Tipps).
+
+### Duelle
+
+Zwei Personen treten gegeneinander an, die anderen drei schauen zu und tippen.
+
+- **Paarung** (Server): die zwei Plätze mit den wenigsten Duellen, bei Gleichstand weniger Sterne, dann Zufall. Bei 5 Duellen duelliert sich jede Person genau zweimal.
+- **Ablauf:** Einleitung (iPad zeigt die beiden und die Regeln) → Tipps der Zuschauenden (Handy oder am iPad für jeden Platz; öffentlich, gesperrt ab der ersten Runde) → Duell → Auflösung → Host bestätigt.
+- **Wertung:** Sieger **+2**, jeder richtige Tipp **+1**. Unentschieden: beide Duellanten **+1**, kein Tipp richtig. Nur Duellsiege zählen als „Minispielsiege“.
+- **Reaktionsduell:** Best of 3 (2 Rundensiege). Je Runde zieht der Server eine Wartezeit 2–5 s; das Gerät zeigt „Warte …“, dann „JETZT!“ und misst lokal. Ein Fehlstart → die andere Person gewinnt die Runde; zwei Fehlstarts oder gleiche Zeit → Runde ohne Sieger. Ohne Handy: zwei Hälften am iPad.
+- **Schneeballduell hinter dem Fass:** Je Runde wählen beide verdeckt, wo sie auftauchen (Links/Rechts/Oben) und wohin sie werfen (Links/Rechts/Oben aus eigener Sicht). A trifft B, wenn As Wurf = Bs Auftauchen. Genau ein Treffer entscheidet; sonst neue Runde; nach 5 Runden ohne Entscheidung Unentschieden. Ohne Handy: geschützte Übergabe am iPad.
+- **Tischduell:** Karte aus `content/default/tableDuels.json` (z. B. Walnuss-Becherwurf, Plätzchen-Turm), gespielt am Tisch; der Host wählt Sieger oder „Unentschieden“.
+- **Notausgang:** Der Host kann eine Runde neu starten oder das Duell ohne Wertung beenden.
 
 ## Bescherung
 
@@ -93,7 +107,7 @@ Prüfsumme: Geschenke 5, 6, 5, 6, 5 → 27 bestätigte Öffnungen.
 | Sechsen (10 Würfe × 1/6) | 1,7 |
 | Felder (10 Züge, ~70 % punkten) | 6–8 |
 | Wichtel (erhalten) | ~1,7 |
-| Minispiele (10 × 2 × Gewinnchance ~35 %) | ~7 |
+| Minispiele (5 Gruppenspiele × 2 × ~35 % ≈ 3,5; 2 eigene Duelle × 2 × 50 % = 2; 3 Tipps × 1 × 50 % ≈ 1,5) | ~7 |
 | Quiz | 0–3 |
 
 Minispiele und Brett sind etwa gleich gewichtet; das Brett bleibt Stimmung, Minispiele bringen Spannung.
@@ -118,7 +132,7 @@ Getrennte Sitzung (eigene ID, eigener Spielstand) mit festen Beispielnamen, **1 
 
 ## Konfiguration
 
-Alle Zahlen stehen in `GameRules` (`src/MerryRoll.Domain/GameRules.cs`): Stages 5, RoundsPerStage 2, BoardSize 24, Feldlayout, BonusStarsOnSix 1, MinigameStarsPerWinner 2, QuizStarsPerCorrect 1, PantomimeSeconds 45, Minigame-Reihenfolge. Änderungen werden hier dokumentiert und mit Tests/Spielzeit begründet.
+Alle Zahlen stehen in `GameRules` (`src/MerryRoll.Domain/GameRules.cs`): Stages 5, RoundsPerStage 2, BoardSize 24, Feldlayout, BonusStarsOnSix 1, MinigameStarsPerWinner 2, QuizStarsPerCorrect 1, PantomimeSeconds 45, Minigame-Reihenfolge, DuelTipStars 1, DuelDrawStars 1, ReactionWinsNeeded 2, ReactionMinDelayMs 2000, ReactionMaxDelayMs 5000, SnowballMaxRounds 5. Änderungen werden hier dokumentiert und mit Tests/Spielzeit begründet.
 
 ## Annahmen
 
@@ -127,8 +141,9 @@ Alle Zahlen stehen in `GameRules` (`src/MerryRoll.Domain/GameRules.cs`): Stages 
 | A1 | Runden beginnen immer mit Platz 0; nur Bescherungen rotieren | offen |
 | A2 | „Wer würde eher?“: +2 für alle, die für die Mehrheit gestimmt haben | bestätigt (20.12.) |
 | A3 | Schneesturm über Schneekarte, gilt für das nächste Minispiel | offen |
-| A4 | Feste Minispielreihenfolge Schätzen/Wer würde eher/Pantomime | offen |
-| A5 | Pantomime-Darsteller rotiert über Platz 0..2 | offen |
+| A4 | Feste Minispielreihenfolge, je Etappe ein Gruppenspiel und ein Duell (s. Tabelle) | bestätigt (21.12.) |
+| A5 | Pantomime-Darsteller rotiert (`PantomimesPlayed mod 5`, also Platz 0 und 1) | offen |
+| A9 | Duelle: Paarung nach wenigsten Duellen/Sternen, Sieger +2, richtiger Tipp +1, Unentschieden je +1 | bestätigt (21.12.) |
 | A6 | Geschenke 4–6 zulässig | offen |
 | A7 | Frage-/Aktionsfelder bewertet der Tisch am iPad | offen |
 | A8 | Sechs = genau ein Bonusstern; Geschenke nur bei der Bescherung (kein Sofort-Geschenk wie früher, damit niemand früh leerläuft und der Abend nicht verkürzt) | bestätigt (20.12.) |

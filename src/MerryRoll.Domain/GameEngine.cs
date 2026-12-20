@@ -27,6 +27,12 @@ public sealed class GameEngine(ContentLibrary content)
             CloseInput c => ctx.Close(c),
             ReopenInput c => ctx.Reopen(c),
             ConfirmMinigame c => ctx.ConfirmMinigame(c),
+            SubmitDuelTip c => ctx.DuelTip(c),
+            StartDuelRound c => ctx.StartDuelRound(c),
+            SubmitReaction c => ctx.SubmitReaction(c),
+            SubmitSnowball c => ctx.SubmitSnowball(c),
+            ReplayDuelRound c => ctx.ReplayDuelRound(c),
+            DecideTableDuel c => ctx.DecideTableDuel(c),
             ConfirmGift c => ctx.ConfirmGift(c),
             UndoGift c => ctx.UndoGift(c),
             FinishGifting => ctx.FinishGifting(),
@@ -95,6 +101,7 @@ public sealed class GameEngine(ContentLibrary content)
                 WouldRather = NewDeck(content.WouldRather),
                 Pantomime = NewDeck(content.Pantomime),
                 FinalQuiz = NewDeck(content.FinalQuiz),
+                TableDuels = NewDeck(content.TableDuels),
             };
             if (s.MissionsEnabled)
             {
@@ -278,6 +285,20 @@ public sealed class GameEngine(ContentLibrary content)
                     task.Performer = s.PantomimesPlayed % R.SeatCount;
                     task.Prompt = "Pantomime";
                     break;
+                case TaskKind.ReactionDuel:
+                    task.Prompt = "Reaktionsduell";
+                    task.Duel = NewDuel();
+                    break;
+                case TaskKind.SnowballDuel:
+                    task.Prompt = "Schneeballduell";
+                    task.Duel = NewDuel();
+                    break;
+                case TaskKind.TableDuel:
+                    var td = Draw(s.Decks.TableDuels, ContentLibrary.FallbackTableDuel);
+                    (task.CardId, task.Prompt) = (td.Id, td.Title);
+                    task.Duel = NewDuel();
+                    (task.Duel.CardText, task.Duel.CardMaterial) = (td.Text, td.Material);
+                    break;
             }
             if (s.BlizzardAnnounced)
             {
@@ -287,6 +308,16 @@ public sealed class GameEngine(ContentLibrary content)
             }
             s.Task = task;
             s.Phase = Phase.MinigameIntro;
+        }
+
+        /// <summary>Pairs the two seats with the fewest duels, then fewer stars, then random (shuffle before a stable sort).</summary>
+        private DuelState NewDuel()
+        {
+            var seats = Enumerable.Range(0, R.SeatCount).ToList();
+            Shuffle(seats);
+            var pair = seats.OrderBy(x => s.Players[x].DuelsPlayed).ThenBy(x => s.StarsOf(x)).Take(2).Order().ToArray();
+            foreach (var x in pair) s.Players[x].DuelsPlayed++;
+            return new DuelState { Seats = pair, Stage = DuelStage.Tipping };
         }
 
         private void StartQuizQuestion()
@@ -335,8 +366,10 @@ public sealed class GameEngine(ContentLibrary content)
                         return Fail(ErrorCode.InvalidAnswer, "Bitte eine Antwort wählen.");
                     normalized = opt.ToString(CultureInfo.InvariantCulture);
                     break;
-                default:
+                case TaskKind.Pantomime:
                     return Fail(ErrorCode.WrongPhase, "Bei der Pantomime wird nichts abgegeben.");
+                default:
+                    return Fail(ErrorCode.WrongTask, "Im Duell gibt es eigene Eingaben.");
             }
             t.Submissions[c.Seat] = normalized;
             return null;
@@ -391,6 +424,15 @@ public sealed class GameEngine(ContentLibrary content)
         {
             if ((RequireHost() ?? RequirePhase(Phase.GroupInput) ?? RequireTask(c.TaskId)) is { } e) return e;
             var t = s.Task!;
+            if (t.Duel is { } duel)
+            {
+                // Escape hatch: end the duel without stars.
+                var before = duel.Stage;
+                if (duel.Stage == DuelStage.RoundOpen && t.Kind != TaskKind.TableDuel) AbortOpenRound(duel);
+                Decide(t, DuelOutcome.Cancelled, null);
+                duel.StageBeforeCancel = before;
+                return null;
+            }
             var stars = R.MinigameStarsPerWinner * t.Multiplier;
             var result = new TaskResult();
             switch (t.Kind)
@@ -449,7 +491,29 @@ public sealed class GameEngine(ContentLibrary content)
         public ApplyResult? Reopen(ReopenInput c)
         {
             if ((RequireHost() ?? RequirePhase(Phase.GroupReveal) ?? RequireTask(c.TaskId)) is { } e) return e;
-            s.Task!.Result = null;
+            var t = s.Task!;
+            if (t.Duel is { } duel)
+            {
+                if (duel.Outcome == DuelOutcome.Cancelled)
+                {
+                    duel.Stage = duel.StageBeforeCancel ?? DuelStage.Tipping;
+                    // An aborted open round stays aborted; the host starts a new one.
+                    if (duel.Stage == DuelStage.RoundOpen && t.Kind != TaskKind.TableDuel) duel.Stage = DuelStage.BetweenRounds;
+                }
+                else if (t.Kind == TaskKind.TableDuel)
+                {
+                    duel.Stage = DuelStage.RoundOpen;
+                }
+                else
+                {
+                    duel.Rounds.RemoveAt(duel.Rounds.Count - 1); // take back the deciding round
+                    duel.Stage = DuelStage.BetweenRounds;
+                }
+                duel.Outcome = null;
+                duel.WinnerSeat = null;
+                duel.StageBeforeCancel = null;
+            }
+            t.Result = null;
             s.Phase = Phase.GroupInput;
             return null;
         }
@@ -458,8 +522,7 @@ public sealed class GameEngine(ContentLibrary content)
         {
             if ((RequireHost() ?? RequirePhase(Phase.GroupReveal) ?? RequireTask(c.TaskId)) is { } e) return e;
             var t = s.Task!;
-            var reason = t.Kind == TaskKind.Quiz ? ScoreReason.Quiz : ScoreReason.Minigame;
-            foreach (var a in t.Result!.Awards) Book(a.Seat, a.Amount, reason, t.TaskId);
+            foreach (var a in t.Result!.Awards) Book(a.Seat, a.Amount, ReasonFor(t, a.Seat), t.TaskId);
 
             if (t.Kind == TaskKind.Quiz)
             {
@@ -488,6 +551,213 @@ public sealed class GameEngine(ContentLibrary content)
                 StartGifting();
             }
             return null;
+        }
+
+        private static ScoreReason ReasonFor(TaskState t, int seat) => t switch
+        {
+            { Kind: TaskKind.Quiz } => ScoreReason.Quiz,
+            { Duel.Outcome: DuelOutcome.Draw } => ScoreReason.DuelDraw,
+            { Duel: { } d } when d.WinnerSeat != seat => ScoreReason.DuelTip,
+            _ => ScoreReason.Minigame,
+        };
+
+        // ---------- Duels ----------
+
+        private ApplyResult? RequireDuel(string taskId) =>
+            RequireTask(taskId) ?? (s.Task!.Duel is null ? Fail(ErrorCode.WrongTask, "Das ist kein Duell.") : null);
+
+        public ApplyResult? DuelTip(SubmitDuelTip c)
+        {
+            if ((RequirePhase(Phase.MinigameIntro, Phase.GroupInput) ?? RequireDuel(c.TaskId)) is { } e) return e;
+            var duel = s.Task!.Duel!;
+            if (!actor.IsHost && actor.Seat != c.Seat) return Fail(ErrorCode.Forbidden, "Nur für den eigenen Platz.");
+            if (duel.TipsLocked || duel.Stage != DuelStage.Tipping) return Fail(ErrorCode.WrongPhase, "Die Tipps sind gesperrt.");
+            if (c.Seat < 0 || c.Seat >= R.SeatCount || duel.Seats.Contains(c.Seat))
+                return Fail(ErrorCode.InvalidTarget, "Nur Zuschauende dürfen tippen.");
+            if (c.TipSeat is { } tip && !duel.Seats.Contains(tip))
+                return Fail(ErrorCode.InvalidTarget, "Bitte auf eine Person im Duell tippen.");
+            if (c.TipSeat is { } t) duel.Tips[c.Seat] = t;
+            else duel.Tips.Remove(c.Seat);
+            return null;
+        }
+
+        public ApplyResult? StartDuelRound(StartDuelRound c)
+        {
+            if ((RequireHost() ?? RequirePhase(Phase.GroupInput) ?? RequireDuel(c.TaskId)) is { } e) return e;
+            var t = s.Task!;
+            var duel = s.Task!.Duel!;
+            var allowed = t.Kind == TaskKind.TableDuel
+                ? duel.Stage == DuelStage.Tipping
+                : duel.Stage is DuelStage.Tipping or DuelStage.BetweenRounds;
+            if (!allowed) return Fail(ErrorCode.WrongPhase, "Gerade kann keine Runde starten.");
+            OpenRound(t, duel);
+            return null;
+        }
+
+        private void OpenRound(TaskState t, DuelState duel)
+        {
+            duel.TipsLocked = true;
+            duel.Round++;
+            duel.Pending.Clear();
+            duel.Stage = DuelStage.RoundOpen;
+            duel.GoDelayMs = t.Kind == TaskKind.ReactionDuel
+                ? R.ReactionMinDelayMs + rng.Next(R.ReactionMaxDelayMs - R.ReactionMinDelayMs + 1)
+                : null;
+        }
+
+        private static void AbortOpenRound(DuelState duel)
+        {
+            duel.Rounds.Add(new DuelRound { Round = duel.Round, Outcome = DuelRoundOutcome.Aborted });
+            duel.Pending.Clear();
+            duel.GoDelayMs = null;
+        }
+
+        public ApplyResult? ReplayDuelRound(ReplayDuelRound c)
+        {
+            if ((RequireHost() ?? RequirePhase(Phase.GroupInput) ?? RequireDuel(c.TaskId)) is { } e) return e;
+            var t = s.Task!;
+            var duel = s.Task!.Duel!;
+            if (t.Kind == TaskKind.TableDuel) return Fail(ErrorCode.WrongTask, "Beim Tischduell gibt es keine Runden.");
+            if (duel.Stage != DuelStage.RoundOpen) return Fail(ErrorCode.WrongPhase, "Es läuft keine Runde.");
+            AbortOpenRound(duel);
+            OpenRound(t, duel);
+            return null;
+        }
+
+        public ApplyResult? SubmitReaction(SubmitReaction c)
+        {
+            // GroupReveal only accepts identical late retries of the deciding round.
+            if ((RequirePhase(Phase.GroupInput, Phase.GroupReveal) ?? RequireDuel(c.TaskId)) is { } e) return e;
+            var t = s.Task!;
+            if (t.Kind != TaskKind.ReactionDuel) return Fail(ErrorCode.WrongTask, "Das ist kein Reaktionsduell.");
+            var entry = new DuelEntry { Seat = c.Seat, FalseStart = c.FalseStart };
+            if (!c.FalseStart)
+            {
+                if (c.ReactionMs is not { } ms || ms < 0 || ms > R.ReactionMaxMs)
+                    return Fail(ErrorCode.InvalidAnswer, "Ungültige Reaktionszeit.");
+                entry.ReactionMs = ms;
+            }
+            return SubmitDuelInput(t, c.Round, entry, static (x, y) => x.FalseStart == y.FalseStart && x.ReactionMs == y.ReactionMs);
+        }
+
+        public ApplyResult? SubmitSnowball(SubmitSnowball c)
+        {
+            if ((RequirePhase(Phase.GroupInput, Phase.GroupReveal) ?? RequireDuel(c.TaskId)) is { } e) return e;
+            var t = s.Task!;
+            if (t.Kind != TaskKind.SnowballDuel) return Fail(ErrorCode.WrongTask, "Das ist kein Schneeballduell.");
+            if (!Enum.IsDefined(c.Peek) || !Enum.IsDefined(c.Throw)) return Fail(ErrorCode.InvalidAnswer, "Bitte Links, Rechts oder Oben wählen.");
+            var entry = new DuelEntry { Seat = c.Seat, Peek = c.Peek, Throw = c.Throw };
+            return SubmitDuelInput(t, c.Round, entry, static (x, y) => x.Peek == y.Peek && x.Throw == y.Throw);
+        }
+
+        /// <summary>Shared rules for duel inputs: duelists (or host) only, current round only, one final input per round and seat.</summary>
+        private ApplyResult? SubmitDuelInput(TaskState t, int round, DuelEntry entry, Func<DuelEntry, DuelEntry, bool> same)
+        {
+            var duel = t.Duel!;
+            if (!actor.IsHost && actor.Seat != entry.Seat) return Fail(ErrorCode.Forbidden, "Nur für den eigenen Platz.");
+            if (!duel.Seats.Contains(entry.Seat))
+                return actor.IsHost
+                    ? Fail(ErrorCode.InvalidTarget, "Diese Person ist nicht im Duell.")
+                    : Fail(ErrorCode.Forbidden, "Du schaust bei diesem Duell zu.");
+            if (duel.Stage != DuelStage.RoundOpen || round != duel.Round)
+            {
+                // Late retry of an already resolved round with the identical input: accept without change.
+                var past = duel.Rounds.LastOrDefault(r => r.Round == round)?.Entries.FirstOrDefault(x => x.Seat == entry.Seat);
+                if (past is not null && same(past, entry)) return null;
+                return s.Phase == Phase.GroupReveal
+                    ? Fail(ErrorCode.WrongPhase, "Das Duell ist schon entschieden.")
+                    : Fail(ErrorCode.WrongRound, "Diese Runde ist nicht mehr offen.");
+            }
+            if (duel.Pending.TryGetValue(entry.Seat, out var existing))
+                return same(existing, entry) ? null : Fail(ErrorCode.AlreadySubmitted, "Deine Eingabe für diese Runde steht schon fest.");
+            duel.Pending[entry.Seat] = entry;
+            if (duel.Pending.Count == 2) ResolveRound(t, duel);
+            return null;
+        }
+
+        private void ResolveRound(TaskState t, DuelState duel)
+        {
+            var a = duel.Pending[duel.Seats[0]];
+            var b = duel.Pending[duel.Seats[1]];
+            int? winner;
+            if (t.Kind == TaskKind.ReactionDuel)
+            {
+                winner = (a.FalseStart, b.FalseStart) switch
+                {
+                    (true, true) => null,
+                    (true, false) => b.Seat,
+                    (false, true) => a.Seat,
+                    _ when a.ReactionMs < b.ReactionMs => a.Seat,
+                    _ when b.ReactionMs < a.ReactionMs => b.Seat,
+                    _ => null,
+                };
+            }
+            else
+            {
+                a.HitOpponent = a.Throw == b.Peek;
+                b.HitOpponent = b.Throw == a.Peek;
+                winner = a.HitOpponent == b.HitOpponent ? null : a.HitOpponent ? a.Seat : b.Seat;
+            }
+            duel.Rounds.Add(new DuelRound
+            {
+                Round = duel.Round,
+                Outcome = winner is null ? DuelRoundOutcome.NoWinner : DuelRoundOutcome.Win,
+                WinnerSeat = winner,
+                Entries = [a, b],
+            });
+            duel.Pending.Clear();
+            duel.GoDelayMs = null;
+            duel.Stage = DuelStage.BetweenRounds;
+
+            if (t.Kind == TaskKind.ReactionDuel)
+            {
+                if (winner is { } w && duel.WinsOf(w) >= R.ReactionWinsNeeded) Decide(t, DuelOutcome.Winner, w);
+            }
+            else if (winner is { } w)
+            {
+                Decide(t, DuelOutcome.Winner, w);
+            }
+            else if (duel.NoWinnerRounds >= R.SnowballMaxRounds)
+            {
+                Decide(t, DuelOutcome.Draw, null);
+            }
+        }
+
+        public ApplyResult? DecideTableDuel(DecideTableDuel c)
+        {
+            if ((RequireHost() ?? RequirePhase(Phase.GroupInput) ?? RequireDuel(c.TaskId)) is { } e) return e;
+            var t = s.Task!;
+            var duel = s.Task!.Duel!;
+            if (t.Kind != TaskKind.TableDuel) return Fail(ErrorCode.WrongTask, "Das ist kein Tischduell.");
+            if (c.WinnerSeat is { } w && !duel.Seats.Contains(w)) return Fail(ErrorCode.InvalidTarget, "Bitte eine Person aus dem Duell wählen.");
+            duel.TipsLocked = true;
+            Decide(t, c.WinnerSeat is null ? DuelOutcome.Draw : DuelOutcome.Winner, c.WinnerSeat);
+            return null;
+        }
+
+        /// <summary>Computes the awards (booked on ConfirmMinigame) and moves to the reveal.</summary>
+        private void Decide(TaskState t, DuelOutcome outcome, int? winner)
+        {
+            var duel = t.Duel!;
+            duel.Outcome = outcome;
+            duel.WinnerSeat = winner;
+            duel.Stage = DuelStage.Decided;
+            duel.GoDelayMs = null;
+            var result = new TaskResult();
+            switch (outcome)
+            {
+                case DuelOutcome.Winner:
+                    result.Winners = [winner!.Value];
+                    result.Awards.Add(new Award(winner.Value, R.MinigameStarsPerWinner * t.Multiplier));
+                    foreach (var (seat, tip) in duel.Tips.OrderBy(kv => kv.Key))
+                        if (tip == winner) result.Awards.Add(new Award(seat, R.DuelTipStars * t.Multiplier));
+                    break;
+                case DuelOutcome.Draw:
+                    foreach (var seat in duel.Seats) result.Awards.Add(new Award(seat, R.DuelDrawStars * t.Multiplier));
+                    break;
+            }
+            t.Result = result;
+            s.Phase = Phase.GroupReveal;
         }
 
         // ---------- Gifts ----------

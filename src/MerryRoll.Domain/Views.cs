@@ -32,10 +32,40 @@ public sealed record MinigameReveal(
     IReadOnlyList<int> Winners,
     IReadOnlyList<Award> Points);
 
+/// <param name="Submitted">Group games: answer status per seat. Duels: true for a duelist who has locked in the open round.</param>
+/// <param name="Duel">Only for ReactionDuel, SnowballDuel, TableDuel.</param>
 public sealed record MinigameBlock(
     string TaskId, int Number, string Format, string? Question, IReadOnlyList<string>? Options,
     int? PerformerSeat, IReadOnlyList<bool> Submitted, MinigameTimerView? Timer, bool Doubled,
-    bool PaperVotes, MinigameReveal? Reveal);
+    bool PaperVotes, MinigameReveal? Reveal, DuelBlock? Duel);
+
+// ---------- Duels ----------
+
+public enum DuelRole { Duelist, Spectator }
+
+/// <summary>One duelist's input of a resolved round. Never sent for an open or aborted round.</summary>
+public sealed record DuelEntryView(int Seat, int? ReactionMs, bool FalseStart, SnowballSpot? Peek, SnowballSpot? Throw, bool HitOpponent);
+
+public sealed record DuelRoundView(int Round, DuelRoundOutcome Outcome, int? WinnerSeat, IReadOnlyList<DuelEntryView> Entries);
+
+public sealed record DuelTipView(int Seat, int? TipSeat);
+
+public sealed record TableDuelCardView(string CardId, string Title, string Text, string? Material);
+
+/// <summary>Public duel state for the iPad. Arrays of length 2 are indexed like <see cref="Seats"/>.</summary>
+public sealed record DuelBlock(
+    IReadOnlyList<int> Seats, DuelStage Stage, IReadOnlyList<DuelTipView> Tips, bool TipsLocked, int Round,
+    IReadOnlyList<bool> Submitted, int? GoDelayMs, IReadOnlyList<int> RoundWins, int? WinsNeeded, int? RoundLimit,
+    int NoWinnerRounds, IReadOnlyList<DuelRoundView> Rounds, TableDuelCardView? Card, DuelOutcome? Outcome, int? WinnerSeat);
+
+/// <summary>Own input for the open round (only in the submitting seat's PlayerView).</summary>
+public sealed record DuelSubmissionView(int Round, int? ReactionMs, bool FalseStart, SnowballSpot? Peek, SnowballSpot? Throw);
+
+public sealed record PlayerDuelView(
+    string TaskId, string Format, IReadOnlyList<int> Seats, DuelRole Role, int? OpponentSeat, DuelStage Stage,
+    int Round, bool RoundOpen, bool TipsLocked, bool CanTip, int? MyTip, bool CanSubmit, int? GoDelayMs,
+    DuelSubmissionView? MySubmission, IReadOnlyList<int> RoundWins, IReadOnlyList<DuelRoundView> Rounds,
+    DuelOutcome? Outcome, int? WinnerSeat);
 
 public sealed record GiftOrderItem(string GiftId, int Seat, int Number);
 
@@ -59,7 +89,7 @@ public sealed record MySubmission(string TaskId, string Value);
 public sealed record PlayerView(
     string SessionId, int Version, int Seat, string Name, string Figure, int Stars, int GiftsOpened, int GiftsTotal,
     Phase Phase, Phase? PreviousPhase, int? ActiveSeat, PlayerInputRequest? Input, MySubmission? MySubmission,
-    string? PantomimeTerm, string? Mission, IReadOnlyList<string> SeatNames, string? MinigameFormat);
+    string? PantomimeTerm, string? Mission, IReadOnlyList<string> SeatNames, string? MinigameFormat, PlayerDuelView? Duel);
 
 /// <summary>Only for the host's protected hand-over screen, requested explicitly per seat.</summary>
 public sealed record HostSecretView(int Seat, string? PantomimeTerm, string? Mission);
@@ -134,8 +164,55 @@ public static class ViewProjector
             t.Kind == TaskKind.Pantomime ? null : t.Prompt,
             t.Options,
             t.Performer,
-            Enumerable.Range(0, s.Rules.SeatCount).Select(seat => t.Submissions.ContainsKey(seat)).ToList(),
-            timer, t.Multiplier > 1, t.ManualVoteTotals is not null, reveal);
+            Enumerable.Range(0, s.Rules.SeatCount).Select(seat => t.Duel is { } d ? d.Pending.ContainsKey(seat) : t.Submissions.ContainsKey(seat)).ToList(),
+            timer, t.Multiplier > 1, t.ManualVoteTotals is not null, reveal,
+            t.Duel is { } duel ? DuelView(s, t, duel) : null);
+    }
+
+    private static IReadOnlyList<DuelRoundView> Rounds(DuelState d) =>
+        d.Rounds.Select(r => new DuelRoundView(r.Round, r.Outcome, r.WinnerSeat,
+            r.Entries.Select(e => new DuelEntryView(e.Seat, e.ReactionMs, e.FalseStart, e.Peek, e.Throw, e.HitOpponent)).ToList())).ToList();
+
+    private static DuelBlock DuelView(GameState s, TaskState t, DuelState d) => new(
+        d.Seats,
+        d.Stage,
+        Enumerable.Range(0, s.Rules.SeatCount).Where(x => !d.Seats.Contains(x))
+            .Select(x => new DuelTipView(x, d.Tips.TryGetValue(x, out var tip) ? tip : null)).ToList(),
+        d.TipsLocked,
+        d.Round,
+        d.Seats.Select(x => d.Pending.ContainsKey(x)).ToList(),
+        d.Stage == DuelStage.RoundOpen ? d.GoDelayMs : null,
+        d.Seats.Select(d.WinsOf).ToList(),
+        t.Kind == TaskKind.ReactionDuel ? s.Rules.ReactionWinsNeeded : null,
+        t.Kind == TaskKind.SnowballDuel ? s.Rules.SnowballMaxRounds : null,
+        d.NoWinnerRounds,
+        Rounds(d),
+        t.Kind == TaskKind.TableDuel ? new TableDuelCardView(t.CardId, t.Prompt, d.CardText ?? "", d.CardMaterial) : null,
+        d.Outcome,
+        d.WinnerSeat);
+
+    private static PlayerDuelView PlayerDuel(GameState s, TaskState t, DuelState d, int seat)
+    {
+        var isDuelist = d.Seats.Contains(seat);
+        var roundOpen = d.Stage == DuelStage.RoundOpen;
+        var inputPhase = s.Phase == Phase.GroupInput;
+        var mine = roundOpen && d.Pending.TryGetValue(seat, out var e)
+            ? new DuelSubmissionView(d.Round, e.ReactionMs, e.FalseStart, e.Peek, e.Throw)
+            : null;
+        return new PlayerDuelView(
+            t.TaskId, FormatOf(t.Kind), d.Seats,
+            isDuelist ? DuelRole.Duelist : DuelRole.Spectator,
+            isDuelist ? d.Seats.First(x => x != seat) : null,
+            d.Stage, d.Round, roundOpen, d.TipsLocked,
+            !isDuelist && !d.TipsLocked && d.Stage == DuelStage.Tipping && s.Phase is Phase.MinigameIntro or Phase.GroupInput,
+            d.Tips.TryGetValue(seat, out var tip) ? tip : null,
+            isDuelist && inputPhase && roundOpen && t.Kind != TaskKind.TableDuel && mine is null,
+            isDuelist && roundOpen ? d.GoDelayMs : null,
+            mine,
+            d.Seats.Select(d.WinsOf).ToList(),
+            Rounds(d),
+            d.Outcome,
+            d.WinnerSeat);
     }
 
     public static ResultsBlock Results(GameState s)
@@ -159,7 +236,7 @@ public static class ViewProjector
         var t = s.Task;
         PlayerInputRequest? input = null;
         MySubmission? mine = null;
-        if (s.Phase == Phase.GroupInput && t is not null && t.Kind != TaskKind.Pantomime && t.ManualVoteTotals is null)
+        if (s.Phase == Phase.GroupInput && t is { Duel: null } && t.Kind != TaskKind.Pantomime && t.ManualVoteTotals is null)
         {
             var inputKind = t.Kind switch { TaskKind.Estimate => "Number", TaskKind.WouldRather => "Seat", _ => "Choice" };
             input = new PlayerInputRequest(t.TaskId, FormatOf(t.Kind), inputKind, t.Prompt, t.Options);
@@ -173,7 +250,8 @@ public static class ViewProjector
             s.Phase, s.Phase == Phase.Paused ? s.PausedFrom : null, InTurns(effective) ? s.ActiveSeat : null,
             input, mine, term, s.MissionsEnabled ? p.MissionText : null,
             s.Players.Select(x => x.Name).ToList(),
-            t is null ? null : FormatOf(t.Kind));
+            t is null ? null : FormatOf(t.Kind),
+            t?.Duel is { } duel ? PlayerDuel(s, t, duel, seat) : null);
     }
 
     public static HostSecretView Secret(GameState s, int seat)
