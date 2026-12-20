@@ -1,0 +1,74 @@
+# Markforts Weihnachtswelt (MerryRoll)
+
+Familienpartyspiel für Heiligabend: das iPad ist das 3D-Spielbrett, iPhones können per QR-Code als geheime Eingabegeräte beitreten. Der Server läuft auf einem Raspberry Pi 5 im Heim-WLAN, ohne Internet.
+
+- Spielregeln: [docs/game-design.md](docs/game-design.md)
+- Anleitung für den Familientisch: [docs/spielanleitung.md](docs/spielanleitung.md)
+- Eigene Fragen ergänzen: [docs/content-guide.md](docs/content-guide.md)
+- Architektur: [docs/architecture.md](docs/architecture.md) · Gestaltung: [docs/art-direction.md](docs/art-direction.md)
+- Stand und offene Gerätetests: [docs/status.md](docs/status.md)
+- Specs: `openspec/` (OpenSpec, Artefakte auf Deutsch)
+
+## Aufbau
+
+```
+src/MerryRoll.Domain   reine Spiellogik (C#, keine Abhängigkeiten)
+src/MerryRoll.Server   ASP.NET Core 11: REST, SignalR /hub, SQLite, liefert web/dist aus
+web/                   Vue 3 + Vite: /board (iPad, Three.js), /play (iPhone)
+content/default        Beispielinhalte (JSON) · content/local: eigene Inhalte (nicht in Git)
+tests/                 xUnit (Domäne, Server mit echter SQLite) · web/e2e: Playwright
+```
+
+## Entwicklung
+
+Voraussetzungen: .NET SDK 11, Node 24.
+
+```bash
+# Server (http://localhost:5080), Daten in src/MerryRoll.Server/data/
+dotnet run --project src/MerryRoll.Server --urls http://0.0.0.0:5080
+
+# Frontend mit Hot Reload (http://localhost:5173, Proxy auf den Server)
+cd web && npm install && npm run dev
+```
+
+## Tests
+
+```bash
+dotnet test                         # Domäne + Server (echte SQLite in $TMPDIR)
+cd web && npm test                  # Vitest
+cd web && npm run typecheck         # vue-tsc
+cd web && npm run e2e               # Playwright (startet Server und Vite selbst)
+python3 content/validate.py         # Inhalte prüfen
+```
+
+## Betrieb auf dem Raspberry Pi (Docker Compose)
+
+```bash
+cp .env.example .env               # Port/Adresse bei Bedarf anpassen
+docker compose up -d --build       # baut nativ für ARM64 auf dem Pi
+docker compose ps                  # Status inkl. Healthcheck
+curl http://localhost:8080/health  # {"status":"ok"}
+```
+
+- **Netzwerk:** Der Container nutzt `network_mode: host`, damit der Server die echte LAN-Adresse für den QR-Code kennt. Telefone öffnen `http://<Pi-IP>:8080/play`. Falls die erkannte Adresse falsch ist, `MERRYROLL_PUBLIC_URL=http://192.168.x.y:8080` in `.env` setzen.
+- **iPad:** `http://<Pi-IP>:8080/` in Safari öffnen, über „Teilen → Zum Home-Bildschirm“ als Vollbild-App ablegen.
+- **ARM64:** `docker compose build` auf dem Pi baut automatisch für `linux/arm64`. Von einem x86-Rechner aus: `docker buildx build --platform linux/arm64 -t merryroll:latest --load .`
+- **Spielstand:** liegt im benannten Volume `merryroll-data` (`/data/merryroll.db`). `docker compose stop`/`restart` behalten ihn. **Nie `docker compose down -v` ausführen** – `-v` löscht das Volume.
+- **Eigene Inhalte:** `content/local/` und `content/photos/` werden schreibgeschützt eingebunden; Änderungen gelten ab dem nächsten neuen Spiel.
+
+### Backup und Wiederherstellung
+
+```bash
+# Backup (während das Spiel läuft möglich, konsistent dank SQLite .backup)
+mkdir -p backups
+docker run --rm -v merryroll-data:/data -v "$PWD/backups":/backup alpine \
+  sh -c 'apk add --no-cache sqlite >/dev/null && sqlite3 /data/merryroll.db ".backup /backup/merryroll-$(date +%Y%m%d-%H%M).db"'
+
+# Wiederherstellen (Container vorher stoppen)
+docker compose stop
+docker run --rm -v merryroll-data:/data -v "$PWD/backups":/backup alpine \
+  sh -c 'cp /backup/<DATEI>.db /data/merryroll.db && rm -f /data/merryroll.db-wal /data/merryroll.db-shm && chown 1654:1654 /data/merryroll.db'
+docker compose start
+```
+
+Ein neues Spiel archiviert das alte nur (es bleibt in der Datenbank). Gelöscht wird nichts automatisch.
