@@ -54,16 +54,16 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 - T11 Etappe am echten iPad mit fünf Personen: Zeit, Lesbarkeit, FPS
 - QR-Beitritt im Heim-WLAN
 
-## Letzter Gesamtlauf (20.12., abends, ohne Parallel-Last)
+## Letzter Gesamtlauf (20.12., nach größeren Figuren und Fokus-Anhebung, ohne Parallel-Last)
 
-- `dotnet test`: Domain 54/54, Server 9/9
-- `npm run typecheck`: ok · `npm test`: 82/82
+- `dotnet test`: Domain 56/56, Server 9/9
+- `npm run typecheck`: ok · `npm test`: 87/87
 - `npm run e2e` (iPad 1366×1024): 10/10 in 9,1 min, inkl. kompletter Hauptabend und 3D-Brett
 
 ## Bekannte Einschränkungen
 
 - Gesamter Abend automatisch nur auf dem 2D-Brett geprüft (Software-Rendering auf dem Pi zu langsam für 3D über 50 Züge).
-- Figuren auf dem großen iPad eher klein; `setFocusInset` der 3D-Szene noch nicht an die Panels angebunden.
+- Bei fünf Figuren auf einem Seitenfeld stehen die äußeren leicht neben dem Feld im Schnee; bei zwei Figuren verdeckt eine große vordere Figur Teile des Feldsymbols.
 - .NET SDK ist 11 RC2; Pakete 11.0.1. Vor dem 24.12. SDK auf GA aktualisieren empfohlen.
 
 ## Nächster konkreter Test

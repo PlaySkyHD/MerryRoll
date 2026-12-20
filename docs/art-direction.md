@@ -52,7 +52,7 @@ Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette
 | Schneemann | drei Kugeln, Zylinder, Karottennase |
 | Lebkuchen | flach, ausgestreckte Arme, Zuckerguss |
 
-- Mehrere Figuren auf einem Feld (3D): die aktive Figur (sonst der kleinste Sitz) steht vorn Mitte und etwas größer, die übrigen auf einem flachen Bogen dahinter; Skalierung 84/76/68/62 % für 2–5 Figuren (`board3d/crowd.ts`). Das 2D-Brett nutzt weiter das Zickzack aus `board/layout.ts`.
+- Mehrere Figuren auf einem Feld (3D): die aktive Figur (sonst der kleinste Sitz) steht vorn Mitte und etwas größer, die übrigen auf einem Bogen dahinter; Rentier, Lebkuchen und Schneemann bekommen die freien Außenplätze, Weihnachtsmann und Elf stehen hinten. Skalierung 76/64/56/50 % für 2–5 Figuren (`board3d/crowd.ts`). Eine einzelne Figur steht leicht hinter der Feldmitte, damit das Feldsymbol sichtbar bleibt. Hohe Panels heben das Brett per `setFocusInset` an, damit die aktive Figur sichtbar bleibt. Das 2D-Brett nutzt weiter das Zickzack aus `board/layout.ts`.
 - Aktive Figur: pulsierender goldener Ring auf dem Feld.
 - Keine kopierten Figuren oder Marken.
 
