@@ -1,0 +1,194 @@
+/**
+ * Pure mapping "view transition -> sound cues" for the iPad board and the
+ * phone controller (no DOM, no Web Audio) – unit tested in cues.test.ts.
+ *
+ * Secrecy (TU-09 / CO-04): only public, already visible data is read here –
+ * phase, last roll, field kind, star totals, number of submissions, opened
+ * gifts, lit garlands, turn id. Solutions, reveal contents, pantomime terms
+ * and missions are never inspected, so no sound can depend on them.
+ */
+import type { BoardView, FieldKind, Phase, PlayerView } from '../types/views'
+import { stepsBetween } from '../board/layout'
+import { TIMING } from '../board3d/config'
+
+export type BoardSound =
+  | 'dieShake'
+  | 'dieLand'
+  | 'sixBonus'
+  | 'hop'
+  | 'fieldStar'
+  | 'fieldQuestion'
+  | 'fieldAction'
+  | 'fieldElf'
+  | 'fieldSnow'
+  | 'stars'
+  | 'turn'
+  | 'minigameIntro'
+  | 'inputOpen'
+  | 'submitted'
+  | 'tick'
+  | 'timeUp'
+  | 'reveal'
+  | 'lights'
+  | 'giftsStart'
+  | 'giftOpened'
+  | 'finale'
+  | 'pause'
+  | 'resume'
+
+export type PhoneSound = 'turn' | 'inputOpen' | 'sent'
+
+export type SoundId = BoardSound | `phone.${PhoneSound}`
+
+/** One sound, `at` seconds after the view arrived. */
+export interface Cue {
+  sound: BoardSound
+  at: number
+}
+
+/** When the board's roll animation reaches its beats (seconds from its start). */
+export interface RollTiming {
+  /** First impact of the die. */
+  landAt: number
+  /** Start of the first hop. */
+  hopStart: number
+  /** Duration of one hop; 0 = the figure does not hop (no hop sounds). */
+  hop: number
+  /** Pause between the last hop (or the start of the move) and the field sound. */
+  settle: number
+}
+
+/** 3D board with normal motion; mirrors `board3d/config` TIMING (`bounce.out` first hits at ~36 %). */
+export const ROLL_TIMING_3D: RollTiming = {
+  landAt: TIMING.dieToss * 0.36,
+  hopStart: TIMING.dieToss + TIMING.dieHold,
+  hop: TIMING.hop,
+  settle: 0.12,
+}
+
+/** Reduced motion or 2D board: the die shows at once, the figure glides or jumps. */
+export const ROLL_TIMING_SHORT: RollTiming = {
+  landAt: 0.15,
+  hopStart: 0.3,
+  hop: 0,
+  settle: TIMING.reducedMove,
+}
+
+const FIELD_SOUND: Record<FieldKind, BoardSound> = {
+  Star: 'fieldStar',
+  Question: 'fieldQuestion',
+  Action: 'fieldAction',
+  Elf: 'fieldElf',
+  Snow: 'fieldSnow',
+}
+
+const PHASE_SOUND: Partial<Record<Phase, BoardSound>> = {
+  MinigameIntro: 'minigameIntro',
+  GroupInput: 'inputOpen',
+  GroupReveal: 'reveal',
+  MissionReveal: 'reveal',
+  FinalQuiz: 'minigameIntro',
+  Finished: 'finale',
+}
+
+/** Gap between two event cues of the same view, so they do not mask each other. */
+const GAP = 0.6
+/** Length of the garland animation (~1.4 s) before the sleigh bells start. */
+const LIGHTS_GAP = 1.4
+
+function starTotal(v: BoardView): number {
+  return v.players.reduce((sum, p) => sum + p.stars, 0)
+}
+
+function rollCues(next: BoardView, timing: RollTiming): Cue[] {
+  const roll = next.lastRoll!
+  const cues: Cue[] = [
+    { sound: 'dieShake', at: 0 },
+    { sound: 'dieLand', at: timing.landAt },
+  ]
+  if (roll.isBonus) cues.push({ sound: 'sixBonus', at: timing.landAt + 0.25 })
+  const steps = stepsBetween(roll.from, roll.to, next.fields.length || 24)
+  let end = timing.hopStart
+  if (timing.hop > 0) {
+    for (let i = 1; i <= steps; i++) cues.push({ sound: 'hop', at: timing.hopStart + i * timing.hop })
+    end = timing.hopStart + steps * timing.hop
+  }
+  const card = next.fieldCard
+  if (card && card.turnId === roll.turnId) cues.push({ sound: FIELD_SOUND[card.kind], at: end + timing.settle })
+  return cues
+}
+
+/**
+ * Sounds for the board when `next` replaces `prev`. The first view after a
+ * load/reconnect (`prev === null`) and repeated pushes of the same version are
+ * silent. A new roll yields the whole roll sequence timed to the animation.
+ */
+export function boardCues(prev: BoardView | null, next: BoardView, timing: RollTiming): Cue[] {
+  if (!prev || next.version <= prev.version) return []
+
+  if (next.phase === 'Paused' && prev.phase !== 'Paused') return [{ sound: 'pause', at: 0 }]
+  if (prev.phase === 'Paused' && next.phase !== 'Paused') return [{ sound: 'resume', at: 0 }]
+
+  // A roll animates once per turn id (same rule as board/rolls.ts); stars booked on landing are part of it.
+  if (next.lastRoll && next.lastRoll.turnId !== prev.lastRoll?.turnId) return rollCues(next, timing)
+
+  const cues: Cue[] = []
+  let at = 0
+  const push = (sound: BoardSound, gap = GAP) => {
+    cues.push({ sound, at })
+    at += gap
+  }
+
+  if (starTotal(next) > starTotal(prev)) push('stars')
+  if (next.lightsLit > prev.lightsLit) push('lights', LIGHTS_GAP)
+
+  if (next.phase !== prev.phase) {
+    const sound = PHASE_SOUND[next.phase]
+    if (sound) push(sound)
+    if (next.phase === 'GiftOpening') push('giftsStart')
+  }
+
+  if (next.phase === 'AwaitRoll' && next.turnId && (prev.phase !== 'AwaitRoll' || prev.turnId !== next.turnId)) push('turn')
+
+  const pm = prev.minigame
+  const nm = next.minigame
+  if (prev.phase === 'GroupInput' && next.phase === 'GroupInput' && pm && nm && pm.taskId === nm.taskId) {
+    const count = (s: boolean[]) => s.filter(Boolean).length
+    if (count(nm.submitted) > count(pm.submitted)) push('submitted')
+  }
+
+  const pg = prev.gifts
+  const ng = next.gifts
+  if (pg && ng && pg.stage === ng.stage && ng.openedCount > pg.openedCount) push('giftOpened')
+
+  return cues
+}
+
+/** Countdown cues: a soft tick for each of the last ten seconds, a bell when the time is up. */
+export function countdownCue(prevSeconds: number | null, seconds: number, running: boolean): BoardSound | null {
+  if (prevSeconds === null || seconds >= prevSeconds) return null
+  if (seconds === 0) return 'timeUp'
+  if (running && seconds <= 10) return 'tick'
+  return null
+}
+
+/**
+ * Quiet phone cues (CO-04): own turn, a new input, own submission arrived.
+ * Pantomime terms and missions never sound – nothing secret leaks.
+ */
+export function phoneCues(prev: PlayerView | null, next: PlayerView): PhoneSound[] {
+  if (!prev || next.version <= prev.version) return []
+  const out: PhoneSound[] = []
+  const myTurn = (v: PlayerView) => v.phase === 'AwaitRoll' && v.activeSeat === v.seat
+  if (myTurn(next) && !myTurn(prev)) out.push('turn')
+  if (next.input && next.input.taskId !== prev.input?.taskId) out.push('inputOpen')
+  const sub = next.mySubmission
+  if (
+    sub &&
+    next.input?.taskId === sub.taskId &&
+    (prev.mySubmission?.taskId !== sub.taskId || prev.mySubmission.value !== sub.value)
+  ) {
+    out.push('sent')
+  }
+  return out
+}

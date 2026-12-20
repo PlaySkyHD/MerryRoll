@@ -1,0 +1,57 @@
+/**
+ * Glue between incoming views and a SoundOutput: remembers the previous view,
+ * plays the cues from `cues.ts` and handles "Überspringen" during a roll.
+ * No Vue, no Web Audio – unit tested with a mock output (director.test.ts).
+ */
+import type { BoardView, PlayerView } from '../types/views'
+import { boardCues, phoneCues, type BoardSound, type RollTiming } from './cues'
+import type { SoundOutput } from './output'
+
+const FIELD_SOUNDS: ReadonlySet<BoardSound> = new Set(['fieldStar', 'fieldQuestion', 'fieldAction', 'fieldElf', 'fieldSnow'])
+
+export class BoardSoundDirector {
+  private prev: BoardView | null = null
+  /** Field sound of the running roll and when (clock ms) it will sound. */
+  private pendingField: { sound: BoardSound; dueMs: number } | null = null
+
+  constructor(
+    private readonly output: SoundOutput,
+    private readonly timing: () => RollTiming,
+    private readonly clock: () => number = () => performance.now(),
+  ) {}
+
+  onView(view: BoardView): void {
+    const cues = boardCues(this.prev, view, this.timing())
+    this.prev = view
+    for (const c of cues) {
+      this.output.play(c.sound, c.at)
+      if (FIELD_SOUNDS.has(c.sound) && c.at > 0) this.pendingField = { sound: c.sound, dueMs: this.clock() + c.at * 1000 }
+    }
+  }
+
+  /** The roll animation was skipped: drop the remaining hops, land at once. */
+  skip(): void {
+    this.output.cancelScheduled()
+    const p = this.pendingField
+    this.pendingField = null
+    if (p && this.clock() < p.dueMs) this.output.play(p.sound, 0)
+  }
+
+  /** Forget the previous view (e.g. after a reconnect the next view is silent). */
+  reset(): void {
+    this.prev = null
+    this.pendingField = null
+  }
+}
+
+export class PhoneSoundDirector {
+  private prev: PlayerView | null = null
+
+  constructor(private readonly output: SoundOutput) {}
+
+  onView(view: PlayerView): void {
+    const sounds = phoneCues(this.prev, view)
+    this.prev = view
+    for (const s of sounds) this.output.play(`phone.${s}`, 0)
+  }
+}

@@ -290,17 +290,47 @@ test.describe('iPad table', () => {
   })
 
   test('reload in the middle of a turn shows the same state (Fortsetzen)', async ({ page }) => {
+    // Count AudioContexts: under automation the game must never create one (TU-10).
+    await page.addInitScript(() => {
+      const w = window as unknown as { __audioContexts: number; AudioContext: typeof AudioContext }
+      w.__audioContexts = 0
+      const Original = w.AudioContext
+      w.AudioContext = class extends Original {
+        constructor(o?: AudioContextOptions) {
+          super(o)
+          w.__audioContexts++
+        }
+      }
+    })
+    const soundLog = () => page.evaluate(() => ((window as unknown as { __soundLog?: { sound: string }[] }).__soundLog ?? []).map((c) => c.sound))
     await newMainGame(page)
     await act(page, "Los geht's!")
     await act(page, 'Würfeln')
     await expect(board(page)).toHaveAttribute('data-phase', 'ResolveField')
     const version = await board(page).getAttribute('data-version')
     const panelText = await page.locator('.field .t-title').textContent()
+    // TU-06: the roll is recorded with die and a field sound; 2D board = no hops.
+    const cues = await soundLog()
+    expect(cues).toEqual(expect.arrayContaining(['turn', 'dieShake', 'dieLand']))
+    expect(cues.some((s) => s.startsWith('field'))).toBe(true)
+    expect(cues).not.toContain('hop')
+    expect(await page.evaluate(() => (window as unknown as { __audioContexts: number }).__audioContexts)).toBe(0)
+
+    // TU-07: „Ton aus“ in the HUD survives a reload.
+    const soundBtn = page.locator('.sound-btn')
+    await expect(soundBtn).toHaveText('Ton an')
+    await soundBtn.click()
+    await page.getByRole('dialog', { name: 'Ton' }).getByRole('button', { name: 'Ton aus', exact: true }).click()
+    await expect(soundBtn).toHaveText('Ton aus')
+    await btn(page, 'Fertig').click()
 
     await page.reload()
     await expect(board(page)).toHaveAttribute('data-version', version!)
     await expect(board(page)).toHaveAttribute('data-phase', 'ResolveField')
     await expect(page.locator('.field .t-title')).toHaveText(panelText!)
+    await expect(page.locator('.sound-btn')).toHaveText('Ton aus')
+    // The first view after a reload is silent.
+    expect(await soundLog()).toEqual([])
 
     await page.goto('/?fallback=1')
     await btn(page, 'Fortsetzen').click()

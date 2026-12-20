@@ -205,6 +205,20 @@ test.describe('phone controller', () => {
       for (const [s, m] of missions.entries()) if (s !== i && m) expect(text).not.toContain(m)
     }
 
+    // Quiet cues (CO-04): only recorded under automation, never played.
+    const log = await p0.page.evaluate(() => ((window as unknown as { __soundLog?: { sound: string }[] }).__soundLog ?? []).map((c) => c.sound))
+    expect(log).toEqual(expect.arrayContaining(['phone.turn', 'phone.inputOpen', 'phone.sent']))
+    expect(log.every((s) => s.startsWith('phone.'))).toBe(true)
+    // Mute in the menu survives a reload.
+    await p1.page.getByTestId('menu').click()
+    await expect(p1.page.getByTestId('phone-sound')).toHaveText('Töne aus')
+    await p1.page.getByTestId('phone-sound').click()
+    await expect(p1.page.getByTestId('phone-sound')).toHaveText('Töne an')
+    await p1.page.reload()
+    await p1.page.getByTestId('menu').click()
+    await expect(p1.page.getByTestId('phone-sound')).toHaveText('Töne an')
+    await p1.page.getByTestId('menu').click()
+
     // Bundle: /play never loads the 3D board chunk.
     for (const p of phones) {
       const js = p.requests.filter((u) => u.endsWith('.js'))

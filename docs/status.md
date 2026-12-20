@@ -38,6 +38,7 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 | Handy-Layout auf SE 375×667, 320×568, 15 Pro, 16 Pro Max | ✅ `e2e/phone-sizes.spec.ts` |
 | iPad-Layout 1366×1024 (iPad Pro 12,9″) | ✅ Standard-Viewport aller iPad-Tests |
 | Optik Abendstimmung, Baum mit 5 Lichterketten | ✅ Screenshots 1366×1024; renderer.info 141 Draw Calls |
+| Ton (Change `add-board-sounds`): synthetisierte Klänge am iPad, Ton-Knopf mit Lautstärke/Kaminknistern, leise Handy-Hinweise | 🟡 79 Vitest (Zuordnung, Geheimhaltung, Synthese, Einstellungen, Director); Playwright nur mit Protokoll statt Ton (kein AudioContext, Ton aus bleibt nach Reload); Web-Audio-Weg einmal in Chromium auf dem Pi per Skript geprüft (Wiedergabe ohne Fehler, Abbrechen, Stumm, Knistern, Fortsetzen nach suspend). **Nicht gehört**, nicht am iPad/iPhone geprüft |
 
 ## Betrieb
 
@@ -50,7 +51,7 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 ## Gerätetests (🔒, alle offen)
 
 - T08 Mischbetrieb mit echten iPhones, Standby
-- T10 WebGL/Ton/Foto auf dem iPad
+- T10 WebGL/Ton/Foto auf dem iPad – Ton: Freigabe mit erstem Tippen, Lautstärke, Klangcharakter, Sperren/Entsperren, Stummschalter; Handy-Hinweise leise und erst nach Tippen
 - T11 Etappe am echten iPad mit fünf Personen: Zeit, Lesbarkeit, FPS
 - QR-Beitritt im Heim-WLAN
 
@@ -61,12 +62,18 @@ Stand: 20.12.2026, abends. Legende: ✅ implementiert und automatisch geprüft �
 - `npm run e2e` (iPad 1366×1024): 10/10 in 9,8 min. Davor einmal 9/10: „Wer würde eher …? mit Papierstimmen" rot (Text „je +2 Sterne" fehlte nach dem Auflösen); einzeln danach 10/10 grün (2 + 8 Wiederholungen). Der Test prüft jetzt jedes Gewinner-Antippen einzeln.
 - Docker-Image (ARM64, 508 MB) mit .NET 11.0.1-Runtime gebaut; Container auf Testport: healthy, `/` 200. Seit 20.12. läuft `docker compose up -d` auf dem Pi (Port 8080, `restart: unless-stopped`), erreichbar unter http://192.168.178.134:8080.
 
+## Lauf Ton-Change `add-board-sounds` (20.12.)
+
+- `npm run typecheck` ok · `npm test` 166/166 (davon 79 neu für Ton) · `npm run build` ok · `openspec validate --all --strict` ok
+- Playwright `table.spec.ts` + `phone.spec.ts` (E2E_PORT=5196): Lauf 1 7/7 (5,8 min, Build vor dem Nachhall-Fix, der nur echtes Web Audio betrifft); Lauf 2 nach dem Fix 6/7 – rot nur der bekannte Papier-Abstimmungstest, einzeln danach 3/3 grün
+- Ton selbst nicht gehört; kein Test auf iPad/iPhone
+
 ## Bekannte Einschränkungen
 
 - Gesamter Abend automatisch nur auf dem 2D-Brett geprüft (Software-Rendering auf dem Pi zu langsam für 3D über 50 Züge).
 - Bei fünf Figuren auf einem Seitenfeld stehen die äußeren leicht neben dem Feld im Schnee; bei zwei Figuren verdeckt eine große vordere Figur Teile des Feldsymbols.
 
-- Papier-Abstimmungstest war einmal rot (1 von 13 Läufen, nur im Gesamtlauf); Ursache nicht gefunden, vermutlich ein verlorenes Gewinner-Antippen unter Last. Bei der Generalprobe Gewinner antippen (Knopf zeigt „Gewinnt ★") und dann „Auflösen" bewusst prüfen.
+- Papier-Abstimmungstest war einmal rot (1 von 13 Läufen, nur im Gesamtlauf); beim Ton-Change (20.12.) erneut einmal rot im zweiten Lauf von table+phone (gleiche Stelle „je +2 Sterne“), danach einzeln 3/3 grün; Ursache nicht gefunden, vermutlich ein verlorenes Gewinner-Antippen unter Last. Bei der Generalprobe Gewinner antippen (Knopf zeigt „Gewinnt ★") und dann „Auflösen" bewusst prüfen.
 
 ## Nächster konkreter Test
 

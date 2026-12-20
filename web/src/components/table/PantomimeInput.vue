@@ -48,6 +48,7 @@ import type { GameCommand, TimerAction } from '../../net/commands'
 import type { BoardView } from '../../types/views'
 import FigureToken from './FigureToken.vue'
 import { formatClock, nameOf, timerSeconds } from './logic'
+import { countdownCue, getSoundOutput } from '../../audio'
 
 const props = defineProps<{
   view: BoardView
@@ -76,6 +77,12 @@ onBeforeUnmount(() => clearInterval(tick))
 const seconds = computed(() =>
   timerSeconds(mg.value?.timer?.remainingSeconds ?? 45, running.value, receivedAt.value, now.value),
 )
+
+// Soft tick in the last ten seconds, a bell when the time is up (TU-06).
+watch(seconds, (s, old) => {
+  const cue = countdownCue(old, s, running.value)
+  if (cue) getSoundOutput().play(cue)
+})
 
 const choice = ref<number | 'none' | null>(null)
 watch(

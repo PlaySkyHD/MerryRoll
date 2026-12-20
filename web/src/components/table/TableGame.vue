@@ -17,6 +17,7 @@
       <header class="hud top">
         <HudTitle :subtitle="subtitle" :badge="view.sessionKind === 'Trial' ? 'Proberunde' : null" />
         <div class="top-right">
+          <SoundControl />
           <button
             v-if="view.phase !== 'Lobby'"
             type="button"
@@ -144,6 +145,8 @@ import PauseButton from '../hud/PauseButton.vue'
 import PauseOverlay from '../hud/PauseOverlay.vue'
 import PlayerStrip from '../hud/PlayerStrip.vue'
 import TurnBar from '../hud/TurnBar.vue'
+import SoundControl from '../hud/SoundControl.vue'
+import { BoardSoundDirector, getSoundOutput, ROLL_TIMING_3D, ROLL_TIMING_SHORT, useSoundSettings } from '../../audio'
 import DebugPanel from '../../dev/DebugPanel.vue'
 import { chooseRenderer, detectWebGL, isFallbackForced } from '../../board/fallback'
 import { mockAddLight, mockGather, mockShuffle } from '../../dev/mockBoard'
@@ -242,7 +245,24 @@ const rolling = computed(() => animating.value && renderer.value === '3d')
 function skipAnimation() {
   host.value?.skipAnimations()
   animating.value = false
+  sounds.skip()
 }
+
+// --- sound (TU-06): cues follow the server views, timed to the roll animation ---
+useSoundSettings('board')
+const sounds = new BoardSoundDirector(getSoundOutput(), () =>
+  renderer.value === '3d' && !reducedMotion.value ? ROLL_TIMING_3D : ROLL_TIMING_SHORT,
+)
+watch(view, (v) => {
+  if (v) sounds.onView(v)
+})
+watch(
+  () => state.status,
+  (s) => {
+    // After a reconnect the first view only restores the state, it does not replay events.
+    if (s !== 'online') sounds.reset()
+  },
+)
 // --- focus inset: a panel taller than the regular HUD lifts the 3D view so the active figure stays visible ---
 const dock = ref<HTMLElement | null>(null)
 const focusInset = ref(0)
