@@ -116,11 +116,12 @@ public sealed class ContentLoader(string contentRoot, ILogger<ContentLoader> log
             "starsSelf" => SnowEffectType.StarsSelf,
             "starsLowest" => SnowEffectType.StarsLowest,
             "blizzard" => SnowEffectType.Blizzard,
+            "stealFromLeader" => SnowEffectType.StealFromLeader,
             "none" => SnowEffectType.None,
             _ => throw new FormatException("effect"),
         };
         var amount = effect.TryGetProperty("amount", out var a) ? a.GetInt32() : 0;
-        if (type is SnowEffectType.StarsAll or SnowEffectType.StarsSelf or SnowEffectType.StarsLowest && amount is < 1 or > 3)
+        if (type is SnowEffectType.StarsAll or SnowEffectType.StarsSelf or SnowEffectType.StarsLowest or SnowEffectType.StealFromLeader && amount is < 1 or > 3)
             throw new FormatException("amount");
         var title = Text(e, "title");
         var text = Text(e, "text") ?? throw new FormatException("text");

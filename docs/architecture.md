@@ -63,7 +63,7 @@ MissionReveal --Continue--> FinalQuiz
 FinalQuiz --Continue--> GroupInput(quiz1) … GroupReveal(quiz3) --ConfirmMinigame--> Finished
 ```
 
-Sterne werden ausschließlich über `ScoreEntry(seat, amount, reason, sourceId)` gebucht. `sourceId` (Zug-ID, Aufgaben-ID) ist je Grund eindeutig → Doppelbuchung strukturell ausgeschlossen. Punkte sind nie negativ.
+Sterne werden ausschließlich über `ScoreEntry(seat, amount, reason, sourceId)` gebucht. `sourceId` (Zug-ID, Aufgaben-ID) ist je Grund eindeutig → Doppelbuchung strukturell ausgeschlossen. Punkte sind nie negativ; einzige negative Buchung ist der Schneeball (−1 bei der führenden Person, +1 bei der aktiven, beide mit `fromSeat`).
 
 ### IDs
 

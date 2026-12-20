@@ -45,9 +45,11 @@ Verteilung 8 Stern, 6 Frage, 4 Aktion, 4 Wichtel, 2 Schnee. Feste Reihenfolge, k
 | Frage | Wissensfrage: der Tisch beurteilt „Richtig“ / „Daneben“ / „Überspringen“. „Erzähl mal“-Karte (ohne Lösung): die Person erzählt, nichts zu raten → „Erzählt“ / „Überspringen“ | +1 bei Richtig bzw. Erzählt |
 | Aktion | freiwillige Tischaufgabe: „Geschafft“ / „Überspringen“ | +1 bei Geschafft |
 | Wichtel | aktiver Platz wählt eine **andere** Person | +1 gewählte Person |
-| Schnee | Überraschung aus Deck (z. B. „Stern für alle“, „Schneesturm“) | je Karte |
+| Schnee | Überraschung aus Deck (z. B. „Stern für alle“, „Schneesturm“, „Schneeball“) | je Karte |
 
 Überspringen ist immer punktneutral. Leeres Deck → Fallback-Karte („Freies Feld – ein Stern“), keine Blockade. Karten werden ohne unmittelbare Wiederholung gezogen (Deck gemischt, erst nach Durchlauf neu gemischt).
+
+**Schneeball** (entschieden 21.12.): Zwei der zwölf Schneekarten. Die aktive Person nimmt der führenden Person unter den anderen 1 Stern ab – nur wenn diese mehr Sterne hat; bei Gleichstand trifft es die nächste in Zugreihenfolge. Sonst fliegt der Schneeball ins Leere. Einzige Stelle, an der jemand einen Stern verliert; nie unter 0.
 
 **Schneesturm** (Annahme A3): Die erste Schneekarte „Schneesturm“ kündigt ihn an. Er verdoppelt die Sterne des **nächsten** Minispiels genau einmal. Einmal pro Partie; danach wird die Karte durch „Stern für alle“ ersetzt. Liegt kein Minispiel mehr vor, verfällt er.
 

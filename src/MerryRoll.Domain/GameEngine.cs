@@ -191,6 +191,27 @@ public sealed class GameEngine(ContentLibrary content)
                     foreach (var p in s.Players.Where(p => s.StarsOf(p.Seat) == min).ToList())
                         field.AutoAwards.Add(Book(p.Seat, amount, ScoreReason.Snow, source));
                     break;
+                case SnowEffectType.StealFromLeader:
+                    // Hits whoever leads among the others, only if they are ahead of the active seat;
+                    // on a tie the next seat in turn order. Never more than the leader has.
+                    var mine = s.StarsOf(seat);
+                    var victim = Enumerable.Range(1, s.Players.Count - 1)
+                        .Select(i => s.Players[(seat + i) % s.Players.Count].Seat)
+                        .Where(o => s.StarsOf(o) > mine)
+                        .OrderByDescending(o => s.StarsOf(o))
+                        .Cast<int?>()
+                        .FirstOrDefault();
+                    if (victim is int v)
+                    {
+                        var taken = Math.Min(amount, s.StarsOf(v));
+                        field.AutoAwards.Add(Book(v, -taken, ScoreReason.Snow, source, seat));
+                        field.AutoAwards.Add(Book(seat, taken, ScoreReason.Snow, source, v));
+                    }
+                    else
+                    {
+                        text += " Aber niemand hat mehr Sterne als du – der Schneeball fliegt ins Leere.";
+                    }
+                    break;
             }
             (field.CardId, field.Text, field.SnowEffect) = (card.Id, text, effect);
         }
@@ -586,7 +607,7 @@ public sealed class GameEngine(ContentLibrary content)
         private ScoreEntry Book(int seat, int amount, ScoreReason reason, string sourceId, int? fromSeat = null)
         {
             var entry = new ScoreEntry(seat, amount, reason, sourceId, fromSeat);
-            if (amount <= 0) return entry;
+            if (amount == 0) return entry; // negative amounts: a snowball took a star
             if (s.Ledger.Any(x => x.Seat == seat && x.Reason == reason && x.SourceId == sourceId))
                 throw new InvalidOperationException($"Double booking {reason} {sourceId} seat {seat}");
             s.Ledger.Add(entry);

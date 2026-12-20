@@ -42,7 +42,7 @@ PHOTO_DECKS = {"questions", "actions", "estimate", "wouldRather", "finalQuiz"}
 PHOTO_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 READ_ALOUD_FIELDS = {"text", "question", "term", "title"}
 READ_ALOUD_MAX = 160
-STAR_EFFECTS = {"starsAll", "starsSelf", "starsLowest"}
+STAR_EFFECTS = {"starsAll", "starsSelf", "starsLowest", "stealFromLeader"}
 NO_AMOUNT_EFFECTS = {"blizzard", "none"}
 
 # Feld -> (Pflicht?, Prüfart). Bedingte Pflichten werden im Code geprüft.

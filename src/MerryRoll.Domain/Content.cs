@@ -3,7 +3,7 @@ namespace MerryRoll.Domain;
 public sealed record QuestionCard(string Id, string Text, string? Answer);
 public sealed record ActionCard(string Id, string Text, string? Alternative);
 
-public enum SnowEffectType { None, StarsAll, StarsSelf, StarsLowest, Blizzard }
+public enum SnowEffectType { None, StarsAll, StarsSelf, StarsLowest, Blizzard, StealFromLeader }
 public sealed record SnowCard(string Id, string Text, SnowEffectType Effect, int Amount);
 
 public sealed record EstimateCard(string Id, string Question, long Answer, string? Unit, string? Explanation);

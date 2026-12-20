@@ -17,6 +17,7 @@
         <h2 id="field-title" class="t-title">Schneeüberraschung</h2>
         <p v-if="card.text" class="t-text">{{ card.text }}</p>
         <p v-if="card.snowEffect === 'Blizzard'" class="t-badge gold">Schneesturm: Das nächste Minispiel zählt doppelt!</p>
+        <p v-if="snowball" class="t-badge gold" role="status">❄️ {{ snowball }}</p>
       </template>
 
       <!-- Frage -->
@@ -56,7 +57,7 @@
       </template>
 
       <ul v-if="awards.length" class="awards" aria-label="Sterne">
-        <li v-for="a in awards" :key="a.seat" class="t-badge gold">{{ a.name }} +{{ a.amount }} ★</li>
+        <li v-for="a in awards" :key="a.seat" class="t-badge" :class="a.amount > 0 ? 'gold' : 'lost'">{{ a.name }} {{ a.amount > 0 ? '+' : '−' }}{{ Math.abs(a.amount) }} ★</li>
       </ul>
     </div>
 
@@ -116,6 +117,15 @@ const awards = computed(() =>
   (card.value?.awards ?? []).map((a) => ({ seat: a.seat, amount: a.amount, name: nameOf(props.view, a.seat) })),
 )
 
+/** „Papa nimmt Mama 1 Stern ab.“ for a snowball card that hit someone. */
+const snowball = computed(() => {
+  if (card.value?.snowEffect !== 'StealFromLeader') return null
+  const lost = awards.value.find((a) => a.amount < 0)
+  if (!lost) return null
+  const n = Math.abs(lost.amount)
+  return `${active.value} nimmt ${lost.name} ${n} ${n === 1 ? 'Stern' : 'Sterne'} ab.`
+})
+
 const showAnswer = ref(false)
 const target = ref<number | null>(null)
 watch(
@@ -172,6 +182,10 @@ function resolve(outcome: FieldOutcome, targetSeat: number | null = null) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
+}
+.awards .t-badge.lost {
+  background: rgba(120, 170, 230, 0.2);
+  border-color: rgba(160, 200, 240, 0.6);
 }
 .awards .t-badge {
   font-size: 1.05rem;

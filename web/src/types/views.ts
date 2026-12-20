@@ -114,7 +114,7 @@ export interface FieldCard {
   answer: string | null
   /** Easier variant for action cards. */
   alternative: string | null
-  /** Snow effect applied (None, StarsAll, StarsSelf, StarsLowest, Blizzard), else null. */
+  /** Snow effect applied (None, StarsAll, StarsSelf, StarsLowest, Blizzard, StealFromLeader), else null. Awards may be negative for a snowball. */
   snowEffect: string | null
   /** Stars booked automatically on landing (star field, snow card). */
   awards: { seat: number; amount: number }[]

@@ -91,6 +91,7 @@ Unbekannte Felder auf Kartenebene: Warnung, Feld wird ignoriert, Karte bleibt g�
 | `starsAll` | Integer 1–3, Pflicht | alle Personen erhalten `amount` Sterne |
 | `starsSelf` | Integer 1–3, Pflicht | aktive Person erhält `amount` Sterne |
 | `starsLowest` | Integer 1–3, Pflicht | alle Personen mit der aktuell niedrigsten Sternzahl erhalten `amount` Sterne |
+| `stealFromLeader` | Integer 1–3, Pflicht | Schneeball: die aktive Person nimmt der führenden Person (unter den anderen, nur wenn sie mehr Sterne hat; bei Gleichstand die nächste in Zugreihenfolge) `amount` Sterne ab; sonst fliegt der Schneeball ins Leere |
 | `blizzard` | verboten | Schneesturm: verdoppelt die Sterne des nächsten Minispiels (einmal pro Partie, Regeln s. docs/game-design.md) |
 | `none` | verboten | nur Text, keine Wirkung |
 

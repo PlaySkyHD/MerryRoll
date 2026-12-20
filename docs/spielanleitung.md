@@ -24,7 +24,7 @@
   - 💬 **Erzähl mal** (Frage ohne Lösung, z. B. Reiseziel): Die Person erzählt einfach, niemand muss raten. Danach **Erzählt** (+1 Stern) oder **Überspringen**.
   - 🔔 **Aktion**: kleine Aufgabe am Tisch. **Geschafft** oder **Überspringen** (ohne Nachteil).
   - 🧝 **Wichtel**: Wer dran ist, verschenkt einen Stern – Person antippen.
-  - ❄️ **Schnee**: Überraschung, wird automatisch verteilt. **Weiter**.
+  - ❄️ **Schnee**: Überraschung, wird automatisch verteilt. **Weiter**. Bei einem **Schneeball** nimmt die Person der führenden Person einen Stern ab (steht direkt auf der Karte).
 
 ## Minispiele (nach jeder Runde)
 
