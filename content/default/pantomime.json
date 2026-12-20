@@ -1,0 +1,18 @@
+{
+  "deck": "pantomime",
+  "version": 1,
+  "cards": [
+    { "id": "pan-001", "term": "Einen viel zu großen Tannenbaum durch die Haustür tragen." },
+    { "id": "pan-002", "term": "Ein Geschenk auspacken, in dem nur Socken sind – und sich trotzdem freuen." },
+    { "id": "pan-003", "term": "Einen Schneemann bauen." },
+    { "id": "pan-004", "term": "Mit dem Schlitten einen Hügel hinunterfahren." },
+    { "id": "pan-005", "term": "Plätzchen ausstechen und heimlich eines naschen." },
+    { "id": "pan-006", "term": "Eine verknotete Lichterkette entwirren." },
+    { "id": "pan-007", "term": "Auf dem Weihnachtsmarkt einen viel zu heißen Punsch trinken." },
+    { "id": "pan-008", "term": "Ein Geschenk einpacken, während das Klebeband überall kleben bleibt." },
+    { "id": "pan-009", "term": "Als Rentier einen schweren Schlitten ziehen." },
+    { "id": "pan-010", "term": "Auf Glatteis ausrutschen und sich gerade noch fangen." },
+    { "id": "pan-011", "term": "Den Weihnachtsbaum schmücken und nicht an die Spitze kommen." },
+    { "id": "pan-012", "term": "Eine Schneeballschlacht verlieren." }
+  ]
+}

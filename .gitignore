@@ -19,7 +19,8 @@ data/
 .env
 
 # Private family content and photos
-content/local/
+content/local/*
+!content/local/README.md
 content/photos/
 
 # Tooling
