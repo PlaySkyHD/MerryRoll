@@ -17,12 +17,24 @@ export function resolvePixelRatio(devicePixelRatio: number, requested?: number):
 
 /** Durations in seconds for the roll animation. */
 export const TIMING = {
-  dieToss: 1.0,
+  dieToss: 1.7,
   dieHold: 0.35,
   hop: 0.3,
   rearrange: 0.25,
   reducedMove: 0.3,
 } as const
+
+/**
+ * The die's ground contacts during the toss (seconds from the start) and the
+ * height it bounces back up to after each of them (0 = stays down). The last
+ * contact lands on the rolled face; the sound's clacks follow these times.
+ */
+export const DIE_BOUNCES = [
+  { at: 0.5, rebound: 0.95 },
+  { at: 1.02, rebound: 0.38 },
+  { at: 1.38, rebound: 0.12 },
+  { at: 1.58, rebound: 0 },
+] as const
 
 /** Total roll animation length in seconds for `steps` hops (normal motion). */
 export function rollDuration(steps: number, reducedMotion: boolean): number {

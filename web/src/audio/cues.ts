@@ -9,7 +9,7 @@
  */
 import type { BoardView, FieldKind, Phase, PlayerView } from '../types/views'
 import { stepsBetween } from '../board/layout'
-import { TIMING } from '../board3d/config'
+import { DIE_BOUNCES, TIMING } from '../board3d/config'
 
 export type BoardSound =
   | 'dieShake'
@@ -58,9 +58,9 @@ export interface RollTiming {
   settle: number
 }
 
-/** 3D board with normal motion; mirrors `board3d/config` TIMING (`bounce.out` first hits at ~36 %). */
+/** 3D board with normal motion; mirrors `board3d/config` TIMING and DIE_BOUNCES. */
 export const ROLL_TIMING_3D: RollTiming = {
-  landAt: TIMING.dieToss * 0.36,
+  landAt: DIE_BOUNCES[0].at,
   hopStart: TIMING.dieToss + TIMING.dieHold,
   hop: TIMING.hop,
   settle: 0.12,

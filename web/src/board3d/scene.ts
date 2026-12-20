@@ -5,7 +5,7 @@ import { defaultFields } from '../board/fields'
 import { DEFAULT_LOOP, hopPath, loopPoints, stepsBetween } from '../board/layout'
 import { dieRestRotation, dieRollRotation } from '../board/dice'
 import { AnimationTracker } from './anim'
-import { resolvePixelRatio, TIMING } from './config'
+import { DIE_BOUNCES, resolvePixelRatio, TIMING } from './config'
 import { buildDie } from './die'
 import { buildFigure, createFigureGeometries } from './figures'
 import { arrangeCrowd, FIGURE_CROWD_RANK } from './crowd'
@@ -418,10 +418,20 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
         // Die toss: start high and spun, land deterministically on `value`.
         die.rotation.set(rest.x + 0.9, rest.y + 0.6, rest.z + 1.3)
         dieYaw.position.set(DIE_HOME.x - 1.6, 3.4, DIE_HOME.z - 1.2)
-        tl.to(die.rotation, { x: target.x, y: target.y, z: target.z, duration: TIMING.dieToss, ease: 'power3.out' }, 0)
-        tl.to(dieYaw.position, { x: DIE_HOME.x, z: DIE_HOME.z, duration: TIMING.dieToss * 0.8, ease: 'power2.out' }, 0)
-        tl.to(dieYaw.position, { y: DIE_SIZE / 2, duration: TIMING.dieToss, ease: 'bounce.out' }, 0)
-        tl.to(dieYaw.scale, { x: 1.25, y: 1.25, z: 1.25, duration: 0.15, yoyo: true, repeat: 1 }, TIMING.dieToss)
+        // Tumbles through every bounce and settles on the rolled face at the last contact.
+        const lastHit = DIE_BOUNCES[DIE_BOUNCES.length - 1]!.at
+        tl.to(die.rotation, { x: target.x, y: target.y, z: target.z, duration: lastHit, ease: 'power2.out' }, 0)
+        tl.to(dieYaw.position, { x: DIE_HOME.x, z: DIE_HOME.z, duration: DIE_BOUNCES[2].at, ease: 'power1.out' }, 0)
+        // Explicit bounces (fall, rebound, fall …) so every ground contact is visible and matches the clacks.
+        const ground = DIE_SIZE / 2
+        tl.to(dieYaw.position, { y: ground, duration: DIE_BOUNCES[0].at, ease: 'power2.in' }, 0)
+        for (let i = 0; i < DIE_BOUNCES.length - 1; i++) {
+          const { at, rebound } = DIE_BOUNCES[i]!
+          const half = (DIE_BOUNCES[i + 1]!.at - at) / 2
+          tl.to(dieYaw.position, { y: ground + rebound, duration: half, ease: 'power2.out' }, at)
+          tl.to(dieYaw.position, { y: ground, duration: half, ease: 'power2.in' }, at + half)
+        }
+        tl.to(dieYaw.scale, { x: 1.25, y: 1.25, z: 1.25, duration: 0.15, yoyo: true, repeat: 1 }, lastHit)
 
         if (entry) {
           const steps = stepsBetween(from, to, n)

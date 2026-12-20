@@ -7,6 +7,7 @@
  * filtered noise, the fanfare from additive brass tones. Noise uses a seeded
  * PRNG, so rendering is deterministic (unit tested in synth.test.ts).
  */
+import { DIE_BOUNCES } from '../board3d/config'
 import type { SoundId } from './cues'
 
 export const ALL_SOUNDS: readonly SoundId[] = [
@@ -246,10 +247,11 @@ export function renderSound(id: SoundId, rate: number): Float32Array {
       return t.finish(0.45)
     }
     case 'dieLand': {
-      const t = new Track(rate, 0.8)
-      t.clack(0, 1, r)
-      t.clack(0.37, 0.45, r)
-      t.clack(0.55, 0.2, r)
+      // One clack per ground contact of the 3D toss (DIE_BOUNCES), each softer than the last.
+      const first = DIE_BOUNCES[0].at
+      const last = DIE_BOUNCES[DIE_BOUNCES.length - 1]!.at - first
+      const t = new Track(rate, last + 0.35)
+      DIE_BOUNCES.forEach((b, i) => t.clack(b.at - first, [1, 0.55, 0.28, 0.13][i] ?? 0.1, r))
       return t.finish(0.7)
     }
     case 'sixBonus': {
