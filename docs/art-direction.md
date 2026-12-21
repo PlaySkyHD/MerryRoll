@@ -44,15 +44,17 @@ Die Fachwerkhäuser haben seitliche Giebel. Auf der vorderen Dachschräge sitzt 
 
 ## Figuren
 
-Fünf Spielzeugfiguren aus Grundkörpern, unterscheidbar schon an der Silhouette:
+Die fünf Figuren wirken wie bemalte Holzminiaturen. Ihre Umrisse sollen schon aus 1–2 m Entfernung unterscheidbar sein. Alle lächeln, haben rosige Wangen und dunkle Knopfaugen mit weißen Glanzpunkten. Die runden Köpfe sind leicht zur erhöhten Kamera geneigt. Der flache Lebkuchen trägt sein Gesicht auf der Vorderseite. Auch beim Hüpfen bleibt die Blickrichtung gleich.
 
-| Figur | Silhouette |
+| Figur | Silhouette und Details |
 |---|---|
-| Weihnachtsmann | rund, rote Zipfelmütze, weißer Bart |
-| Elf | schlank, lange grüne Mütze, spitze Ohren |
-| Rentier | vierbeinig, Geweih, rote Nase (3/4‑Ansicht) |
-| Schneemann | drei Kugeln, Zylinder, Karottennase |
-| Lebkuchen | flach, ausgestreckte Arme, Zuckerguss |
+| Weihnachtsmann | Roter Mantel mit goldener Gürtelschnalle, grüne Fäustlinge, schwarze Stiefel. Unter der rot-weißen Bommelmütze sitzen eine runde Nase, ein Schnurrbart und ein voller weißer Bart. |
+| Elf | Schlanke Gestalt mit langer grüner Zipfelmütze, spitzen Ohren, Zackenkragen und Ringelstrümpfen. Goldene Glöckchen an Mütze, Kragen und hochgebogenen Schuhspitzen. |
+| Rentier | Vier Hufe, heller Stummelschwanz, große Ohren und verzweigtes Geweih. Der Körper steht in Dreiviertelansicht, die rote Nase zeigt zur Kamera. Am roten Halsband hängt eine Glocke. |
+| Schneemann | Drei Schneekugeln, schwarzer Zylinder mit rotem Band, Karottennase, Lächeln aus Kohlestückchen und Kohleknöpfe. Ein Schalende hängt zwischen den verzweigten Stockarmen herab. |
+| Lebkuchen | Flach ausgestochene Keksform mit ausgestreckten Armen, roter Fliege und bunten Bonbonknöpfen. Weißer Zuckerguss umrandet die Augen und zeichnet das Lächeln und die Wellen auf Armen und Beinen. |
+
+Die Lackfarben stecken als Vertexfarben in der Geometrie. Die fünf Modelle zusammen ergeben nach dem Verschmelzen 20 Meshes und 14 332 Dreiecke (vorher 24 und 16 564, jeweils ohne Schattenpass).
 
 - Mehrere Figuren auf einem Feld (3D): die aktive Figur (sonst der kleinste Sitz) steht vorn Mitte und etwas größer, die übrigen auf einem Bogen dahinter; Rentier, Lebkuchen und Schneemann bekommen die freien Außenplätze, Weihnachtsmann und Elf stehen hinten. Skalierung 76/64/56/50 % für 2–5 Figuren (`board3d/crowd.ts`). Eine einzelne Figur steht leicht hinter der Feldmitte, damit das Feldsymbol sichtbar bleibt. Hohe Panels heben das Brett per `setFocusInset` an, damit die aktive Figur sichtbar bleibt. Das 2D-Brett nutzt weiter das Zickzack aus `board/layout.ts`.
 - Aktive Figur: pulsierender goldener Ring auf dem Feld.

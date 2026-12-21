@@ -62,6 +62,8 @@ export function createMaterials() {
     bordeaux: std(COLORS.bordeaux, { roughness: 0.7 }),
     white: std(0xfafafa, { roughness: 0.9 }),
     skin: std(COLORS.skin, { roughness: 0.7 }),
+    figurePaint: std(0xffffff, { vertexColors: true, roughness: 0.62 }),
+    blush: std(0xff7872, { roughness: 0.65, emissive: 0x401010 }),
     black: std(COLORS.black, { roughness: 0.5 }),
     orange: std(COLORS.orange, { roughness: 0.6 }),
     brown: std(COLORS.brown, { roughness: 0.85 }),
