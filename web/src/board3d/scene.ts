@@ -151,7 +151,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   const loop = DEFAULT_LOOP
 
   const haloMaterial = createHaloMaterial()
-  scene.add(buildVillage(mats, loop, { haloMaterial }))
+  const village = buildVillage(mats, loop, { haloMaterial })
+  scene.add(village.group)
   const tree = buildTree(mats, haloMaterial)
   tree.group.position.z = TREE_Z
   scene.add(tree.group)
@@ -596,6 +597,10 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
   // `?debug`: expose renderer statistics (draw calls, triangles) for the iPad budget.
   const debugInfo = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug')
+  if (debugInfo) {
+    // Close-up cameras for scripts/boardshots.mjs.
+    Object.assign(window, { __boardDebug: { scene, camera, renderer, figure: (seat: number) => figures.get(seat)?.root } })
+  }
   let lastInfo = 0
   function reportInfo() {
     const info = {
@@ -619,6 +624,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     time += dt
     if (snow && !reduced) snow.update(dt)
     tree.update(time, reduced)
+    village.update(time, reduced)
     updateFocus(dt)
     const active = activeSeat !== null ? figures.get(activeSeat) : undefined
     if (active) {

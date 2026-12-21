@@ -366,7 +366,13 @@ function groundGeometry(loop: LoopShape): THREE.BufferGeometry {
   return g
 }
 
-export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOptions): THREE.Group {
+export interface Village {
+  group: THREE.Group
+  /** Per-frame ambient motion; `reduced` keeps everything still. */
+  update(time: number, reduced: boolean): void
+}
+
+export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOptions): Village {
   const group = new THREE.Group()
   group.name = 'village'
 
@@ -487,7 +493,7 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   }
 
   group.add(createLightPools(pools), createHalos(halos, opts.haloMaterial).points)
-  return group
+  return { group, update() {} }
 }
 
 const HOUSE_FRONT_WINDOWS = [
