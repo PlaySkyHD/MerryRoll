@@ -124,7 +124,7 @@ public class SkillDuelTests
         Assert.Equal(0, standings.Single(x => x.Seat == a).MinigameWins);
         var entry = d.State.Timeline.Single(e => e.Kind == TimelineKind.Minigame);
         Assert.Equal((TaskKind.TargetThrow, DuelOutcome.Winner), (entry.Format!.Value, entry.DuelOutcome!.Value));
-        Assert.Equal([1, 0], entry.RoundWins!);
+        Assert.Null(entry.RoundWins); // a single game has no round score
     }
 
     [Fact]

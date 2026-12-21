@@ -15,10 +15,11 @@
  * - Field indices are 0-based, 0..boardSize-1 (boardSize = 24, field 0 = Start).
  *
  * Secrets (solutions before reveal, vote assignments, missions, pantomime
- * terms of other seats, duel inputs of an open round) must never appear in
+ * terms of other seats, reaction/snowball inputs of an open round) must never appear in
  * `BoardView`.
  */
 import type { FieldOutcome } from '../net/commands'
+import type { SkillGameId } from '../components/skill/contract'
 
 /** Game phases, see docs/architecture.md "Phasen". */
 export type Phase =
@@ -67,13 +68,26 @@ export type MinigameFormat =
   | 'ReactionDuel'
   | 'SnowballDuel'
   | 'TableDuel'
+  | 'TargetThrow'
+  | 'CookieFlick'
+  | 'BaublePong'
+  | 'SledGolf'
 
-export type DuelFormat = 'ReactionDuel' | 'SnowballDuel' | 'TableDuel'
+/** Skill duels: both duelists play the same seeded phone game (web/src/components/skill), more points win. */
+export type SkillDuelFormat = 'TargetThrow' | 'CookieFlick' | 'BaublePong' | 'SledGolf'
 
-export const DUEL_FORMATS: readonly DuelFormat[] = ['ReactionDuel', 'SnowballDuel', 'TableDuel']
+export type DuelFormat = 'ReactionDuel' | 'SnowballDuel' | 'TableDuel' | SkillDuelFormat
+
+export const SKILL_DUEL_FORMATS: readonly SkillDuelFormat[] = ['TargetThrow', 'CookieFlick', 'BaublePong', 'SledGolf']
+
+export const DUEL_FORMATS: readonly DuelFormat[] = ['ReactionDuel', 'SnowballDuel', 'TableDuel', ...SKILL_DUEL_FORMATS]
+
+export function isSkillDuelFormat(format: MinigameFormat | null | undefined): format is SkillDuelFormat {
+  return format === 'TargetThrow' || format === 'CookieFlick' || format === 'BaublePong' || format === 'SledGolf'
+}
 
 export function isDuelFormat(format: MinigameFormat | null | undefined): format is DuelFormat {
-  return format === 'ReactionDuel' || format === 'SnowballDuel' || format === 'TableDuel'
+  return format === 'ReactionDuel' || format === 'SnowballDuel' || format === 'TableDuel' || isSkillDuelFormat(format)
 }
 
 /**
@@ -194,6 +208,10 @@ export interface DuelEntry {
   throw: SnowballSpot | null
   /** SnowballDuel: this duelist's throw hit the opponent (throw === opponent.peek). */
   hitOpponent: boolean
+  /** Skill duel: final points, else null (optional only for older fixtures; the server always sends it). */
+  score?: number | null
+  /** Skill duel: points per attempt (empty when the host entered a total), else null. */
+  attemptPoints?: number[] | null
 }
 
 export interface DuelRound {
@@ -219,6 +237,27 @@ export interface TableDuelCard {
   text: string
   /** What must be ready on the table, or null. */
   material: string | null
+}
+
+/** Public live score of one duelist in a skill duel. */
+export interface SkillLane {
+  seat: number
+  score: number
+  /** Points per finished attempt so far (empty when the host entered a total). */
+  attemptPoints: number[]
+  /** Final result is in. */
+  finished: boolean
+}
+
+/** Skill duel game (public in BoardView and PlayerView). */
+export interface SkillDuel {
+  /** Game component id, see web/src/components/skill/contract.ts. */
+  game: SkillGameId
+  /** Seed of the open round's game (same for both duelists); null when no round is open. */
+  seed: number | null
+  attempts: number
+  /** Ordered like the duel seats. During the open round: final or live score; afterwards: the last resolved round. */
+  lanes: SkillLane[]
 }
 
 /** Public duel state (iPad). Arrays of length 2 (`submitted`, `roundWins`) are indexed like `seats`. */
@@ -249,6 +288,8 @@ export interface DuelBlock {
   /** Set in `Decided`, else null. */
   outcome: DuelOutcome | null
   winnerSeat: number | null
+  /** Skill duels only, else null (always sent by the server). */
+  skill?: SkillDuel | null
 }
 
 export interface MinigameBlock {
@@ -422,6 +463,9 @@ export interface DuelSubmission {
   falseStart: boolean
   peek: SnowballSpot | null
   throw: SnowballSpot | null
+  /** Skill duel: own final points, else null. */
+  score?: number | null
+  attemptPoints?: number[] | null
 }
 
 /** Duel controls for one seat (phone). */
@@ -442,7 +486,7 @@ export interface PlayerDuelView {
   canTip: boolean
   /** Own tip (also when entered by the host), else null. */
   myTip: number | null
-  /** Duelist may submit for `round` now (Reaction/Snowball, round open, nothing submitted yet). */
+  /** Duelist may submit for `round` now (Reaction/Snowball/skill game, round open, nothing submitted yet). */
   canSubmit: boolean
   /** ReactionDuel duelist while the round is open, else null. */
   goDelayMs: number | null
@@ -463,6 +507,8 @@ export interface PlayerDuelView {
   doubled: boolean
   /** Stars this seat gets on ConfirmMinigame (winner/draw/tip, incl. snowstorm); null until decided. */
   myAward: number | null
+  /** Skill duels only (same as DuelBlock.skill), else null (always sent by the server). */
+  skill?: SkillDuel | null
 }
 
 /** What kind of answer a controller should collect. */

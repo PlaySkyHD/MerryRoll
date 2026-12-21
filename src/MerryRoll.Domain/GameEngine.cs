@@ -647,7 +647,7 @@ public sealed class GameEngine(ContentLibrary content)
                 e.Duelists = d.Seats.ToArray();
                 e.DuelOutcome = d.Outcome;
                 if (t.Kind == TaskKind.TableDuel) e.Text = t.Prompt;
-                else e.RoundWins = d.Seats.Select(d.WinsOf).ToArray();
+                else if (!GameRules.IsSkillDuel(t.Kind)) e.RoundWins = d.Seats.Select(d.WinsOf).ToArray(); // one game, no round score
             }
             s.Timeline.Add(e);
         }

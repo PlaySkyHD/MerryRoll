@@ -2,7 +2,7 @@
  * Commands the clients send to the server (mirrors MerryRoll.Domain/Commands.cs).
  * The server decides everything; these are intents only.
  */
-import type { Figure, SnowballSpot } from '../types/views'
+import type { DuelFormat, Figure, SnowballSpot } from '../types/views'
 
 export type FieldOutcome = 'Done' | 'Correct' | 'Wrong' | 'Skip'
 export type TimerAction = 'Start' | 'Pause' | 'Reset'
@@ -38,6 +38,13 @@ export type GameCommand =
   | { type: 'ReplayDuelRound'; taskId: string }
   /** Host: TableDuel winner, null = „Unentschieden“. */
   | { type: 'DecideTableDuel'; taskId: string; winnerSeat: number | null }
+  // Skill duels (skip the version check). attemptPoints: one value 0..100 per finished attempt, score = sum.
+  /** Duelist (own seat) or host: live score after an attempt (public, display only). Errors can be ignored. */
+  | { type: 'SubmitSkillProgress'; taskId: string; round: number; seat: number; score: number; attemptPoints: number[] }
+  /** Duelist (own seat, once per round) or host (may replace; empty attemptPoints = manual total). */
+  | { type: 'SubmitSkillResult'; taskId: string; round: number; seat: number; score: number; attemptPoints: number[] }
+  /** Host: replace the undecided duel by another duel format („Anderes Duell“). Pairing and tips stay. */
+  | { type: 'SwapDuel'; taskId: string; kind: DuelFormat }
   | { type: 'ConfirmGift'; giftId: string }
   | { type: 'UndoGift'; giftId: string }
   | { type: 'FinishGifting' }
