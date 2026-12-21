@@ -45,7 +45,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Siegerehrung mit Statistik-Spalten und einblendbarem Abendverlauf (Filter je Person) | 🟡 Vitest `timeline.test.ts` (15); Playwright: kompletter Abend prüft Duellsiege/Tipps, 73 Verlaufseinträge, Gruppen Etappe 1–5 + Finale, Filter, Ausblenden; Screenshots 1366×1024 angesehen. 🔒 Lesbarkeit und Scrollen am echten iPad offen |
 | Handy-Layout auf SE 375×667, 320×568, 15 Pro, 16 Pro Max | ✅ `e2e/phone-sizes.spec.ts` |
 | iPad-Layout 1366×1024 (iPad Pro 12,9″) | ✅ Standard-Viewport aller iPad-Tests |
-| Optik Abendstimmung, Baum mit 5 Lichterketten | ✅ Screenshots 1366×1024; renderer.info 141 Draw Calls |
+| 3D-Brett 2. Generation (Change `lively-board-visuals`): neue Figuren, Baum, Dorf, Licht, Ruhebewegung, Auflösungsautomatik | 🟡 Vitest (Bewegung, Figuren, Auflösung); Nahaufnahmen und Übersicht 1366×1024 angesehen (Software-Grafik); 98 Draw Calls, 457 k Dreiecke. 🔒 Bildrate am echten iPad offen: `/board?kind=Trial&debug` zeigt sie |
 | Ton (Change `add-board-sounds`): synthetisierte Klänge am iPad, Ton-Knopf mit Lautstärke/Kaminknistern, leise Handy-Hinweise | 🟡 79 Vitest (Zuordnung, Geheimhaltung, Synthese, Einstellungen, Director); Playwright nur mit Protokoll statt Ton (kein AudioContext, Ton aus bleibt nach Reload); Web-Audio-Weg einmal in Chromium auf dem Pi per Skript geprüft (Wiedergabe ohne Fehler, Abbrechen, Stumm, Knistern, Fortsetzen nach suspend). **Nicht gehört**, nicht am iPad/iPhone geprüft |
 
 ## Betrieb

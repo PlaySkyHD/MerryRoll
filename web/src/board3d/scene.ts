@@ -5,16 +5,21 @@ import { defaultFields } from '../board/fields'
 import { DEFAULT_LOOP, hopPath, loopPoints, stepsBetween } from '../board/layout'
 import { dieRestRotation } from '../board/dice'
 import { AnimationTracker } from './anim'
-import { resolvePixelRatio, TIMING } from './config'
+import { DIE_CONTACTS, resolvePixelRatio, TIMING } from './config'
+import { createQualityGuard } from './quality'
 import { buildDieTossPath } from './dieToss'
 import { buildDie } from './die'
+import { createNightEnvironment } from './environment'
 import { buildFigure, createFigureGeometries } from './figures'
 import { arrangeCrowd, FIGURE_CROWD_RANK } from './crowd'
-import { createHaloMaterial, haloScale } from './glow'
+import { createContactShadows, createHaloMaterial, createTreeAura, haloScale } from './glow'
+import { createActiveMarker } from './marker'
 import { createMaterials } from './materials'
-import { createSnowfall } from './snow'
+import { FigureMotion, hopHeight, hopTravel } from './motion'
+import { createParticles } from './particles'
+import { createSnowfall, MAX_SNOWFLAKES } from './snow'
 import { buildTiles, TILE_TOP, type BoardTiles } from './tiles'
-import { buildTree } from './tree'
+import { buildTree, GARLAND_COUNT } from './tree'
 import { buildVillage } from './village'
 
 export interface ViewInsets {
@@ -32,7 +37,7 @@ export interface BoardSceneOptions {
   viewInsets?: ViewInsets
   /** Called once when the WebGL context is lost (switch to the 2D fallback). */
   onContextLost?: () => void
-  /** Number of snow particles (max 600, 0 disables). */
+  /** Number of snow particles (default and max 600, 0 disables). */
   snowflakes?: number
 }
 
@@ -71,6 +76,11 @@ const TREE_Z = 0.4
 const DIE_HOME = new THREE.Vector3(0, 0, 2.45)
 const DIE_SIZE = 0.62
 const HOP_HEIGHT = 0.75
+const MAX_SEATS = 5
+/** Just above the snow rim, so the ring is never cut off by it. */
+const MARKER_Y = TILE_TOP + 0.075
+/** Snow kicked up at each of DIE_CONTACTS. */
+const DIE_PUFFS = [1, 0.6, 0.3, 0.15, 0.3]
 const NIGHT_FOG = 0x16244a
 
 interface Slot {
@@ -81,7 +91,11 @@ interface Slot {
 interface FigureEntry {
   seat: number
   figure: Figure
+  /** Moved and scaled by slots and hops. */
   root: THREE.Group
+  /** Decorative motion relative to the slot; identity at rest. */
+  pose: THREE.Group
+  motion: FigureMotion
 }
 
 function backgroundTexture(): THREE.CanvasTexture {
@@ -112,7 +126,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.setPixelRatio(resolvePixelRatio(window.devicePixelRatio, opts.pixelRatio))
   renderer.outputColorSpace = THREE.SRGBColorSpace
-  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  // Neutral keeps the toy colours saturated (ACES greys and darkens them).
+  renderer.toneMapping = THREE.NeutralToneMapping
   renderer.toneMappingExposure = 1.0
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -126,11 +141,15 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   const cameraTarget = new THREE.Vector3(0, 0.4, 0.2)
 
   // Evening lighting: cool sky/snow fill, a cool moon key light (the only shadow caster),
-  // a soft warm front fill so tiles and figures read, plus the tree's point light.
-  // Windows, lanterns and fairy lights are emissive/unlit materials with additive halos.
-  scene.add(new THREE.HemisphereLight(0x7088c8, 0x1c1e36, 0.9))
-  const key = new THREE.DirectionalLight(0xa8bcff, 1.05)
-  key.position.set(-6, 14, 7)
+  // a low warm front fill that models figures and symbols but hardly touches the snow,
+  // plus the tree's point light and a small reflection environment. Windows, lanterns
+  // and fairy lights are emissive/unlit materials with additive halos.
+  const environment = createNightEnvironment(renderer)
+  scene.environment = environment.texture
+  scene.environmentIntensity = 0.55
+  scene.add(new THREE.HemisphereLight(0x8fb0ff, 0x4a4470, 0.55))
+  const key = new THREE.DirectionalLight(0xccdcff, 1.75)
+  key.position.set(-8, 13, 6)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
   key.shadow.camera.left = -14
@@ -141,9 +160,10 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   key.shadow.camera.far = 40
   key.shadow.bias = -0.0006
   key.shadow.normalBias = 0.02
+  key.shadow.radius = 2.2
   scene.add(key, key.target)
-  const fill = new THREE.DirectionalLight(0xffcf98, 0.6)
-  fill.position.set(3, 6, 14)
+  const fill = new THREE.DirectionalLight(0xffcb96, 1.1)
+  fill.position.set(4, 3.2, 14)
   scene.add(fill, fill.target)
 
   const mats = createMaterials()
@@ -166,13 +186,22 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   die.rotation.set(dieRest.x, dieRest.y, dieRest.z)
   scene.add(dieYaw)
 
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.38, 0.5, 40), mats.ring)
-  ring.rotation.x = -Math.PI / 2
-  ring.visible = false
-  ring.renderOrder = 1
-  scene.add(ring)
+  const marker = createActiveMarker()
+  scene.add(marker.mesh)
+  const particles = createParticles()
+  scene.add(particles.points)
+  // One blob per seat plus the die.
+  const contacts = createContactShadows(MAX_SEATS + 1)
+  scene.add(contacts.mesh)
+  const aura = createTreeAura()
+  aura.sprite.position.set(0, tree.height * 0.42, TREE_Z)
+  scene.add(aura.sprite)
+  const groundUniforms = mats.ground.userData.uniforms as { treeGlow: { value: number }; time: { value: number } }
+  /** Warmth around the tree 0..1, eased towards the lit garlands. */
+  let glowLevel = 0
+  let glowTarget = 0
 
-  const snowCount = opts.snowflakes ?? 450
+  const snowCount = opts.snowflakes ?? MAX_SNOWFLAKES
   const snow = snowCount > 0 ? createSnowfall(snowCount) : null
   if (snow) scene.add(snow.points)
 
@@ -241,18 +270,80 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     }
   }
 
-  /** Adds hops along the loop for `entry` from field `from` over `path`; the last hop lands at `end`. */
-  function addHops(tl: gsap.core.Timeline, entry: FigureEntry, path: number[], end: THREE.Vector3, at: number | string) {
-    tl.addLabel('hops', at)
-    path.forEach((field, i) => {
-      const last = i === path.length - 1
-      const target = last ? end : tiles.fieldCenter(field)
-      const label = `hop${i}`
-      tl.addLabel(label, i === 0 ? 'hops' : '>')
-      tl.to(entry.root.position, { x: target.x, z: target.z, duration: TIMING.hop, ease: 'power1.inOut' }, label)
-      tl.to(entry.root.position, { y: TILE_TOP + HOP_HEIGHT, duration: TIMING.hop / 2, ease: 'power2.out' }, label)
-      tl.to(entry.root.position, { y: target.y, duration: TIMING.hop / 2, ease: 'power2.in' }, `${label}+=${TIMING.hop / 2}`)
-    })
+  /**
+   * Adds hops along the loop for `entry` over `path`; the last hop lands at
+   * `end`. One linear clock drives all hops; crossing a whole number is a landing.
+   */
+  function addHops(tl: gsap.core.Timeline, entry: FigureEntry, path: number[], end: THREE.Vector3, at: number) {
+    const stops = path.map((field, i) => (i === path.length - 1 ? end : tiles.fieldCenter(field)))
+    const start = new THREE.Vector3()
+    const clock = { hops: 0 }
+    let landed = 0
+    const land = () => {
+      const last = landed === path.length - 1
+      const field = path[landed]!
+      const stop = stops[landed]!
+      const power = last ? 1 : 0.55
+      entry.motion.land(power)
+      tiles.land(field, power)
+      particles.puff(stop.x, stop.y, stop.z, power)
+      if (last && fields[field]?.kind === 'Star') particles.stars(stop.x, stop.y, stop.z)
+      landed++
+    }
+    tl.to(
+      clock,
+      {
+        hops: path.length,
+        duration: path.length * TIMING.hop,
+        ease: 'none',
+        onStart: () => void start.copy(entry.root.position),
+        onUpdate: () => {
+          while (landed < path.length && clock.hops >= landed + 1) land()
+          if (landed >= path.length) {
+            entry.root.position.copy(end)
+            entry.motion.hop(1, 0, 0)
+            return
+          }
+          const a = landed === 0 ? start : stops[landed - 1]!
+          const b = stops[landed]!
+          const u = clock.hops - landed
+          const dx = b.x - a.x
+          const dz = b.z - a.z
+          const run = hopTravel(u)
+          const length = Math.hypot(dx, dz) || 1
+          entry.root.position.set(a.x + dx * run, a.y + (b.y - a.y) * run + HOP_HEIGHT * hopHeight(u), a.z + dz * run)
+          entry.motion.hop(u, dx / length, dz / length)
+        },
+      },
+      at,
+    )
+  }
+
+  /** Decoration to rest: undistorted figures, level tiles, no particles, final glow. */
+  function settleMotion() {
+    for (const f of figures.values()) {
+      f.motion.settle()
+      applyPose(f)
+    }
+    tiles.settle()
+    particles.clear()
+    glowLevel = glowTarget
+  }
+
+  /** Jumps to the end state; follow-up decoration of the finished animations is dropped too. */
+  function skipAll() {
+    tracker.skipAll()
+    settleMotion()
+  }
+
+  function applyPose(f: FigureEntry) {
+    const p = f.motion.pose
+    const field = positions.get(f.seat)
+    const dip = field === undefined || f.motion.hopping ? 0 : tiles.dip(field)
+    const width = 1 / Math.sqrt(p.stretch)
+    f.pose.position.y = p.y + dip
+    f.pose.rotation.set(p.pitch, p.yaw, p.roll)
+    f.pose.scale.set(width, p.stretch, width)
   }
 
   function ensureFigures(players: readonly PlayerSummary[]) {
@@ -265,9 +356,12 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
         scene.remove(existing.root)
         disposeObject(existing.root)
       }
-      const root = buildFigure(p.figure, figureGeo, mats)
+      const root = new THREE.Group()
+      const pose = new THREE.Group()
+      pose.add(buildFigure(p.figure, figureGeo, mats))
+      root.add(pose)
       scene.add(root)
-      figures.set(p.seat, { seat: p.seat, figure: p.figure, root })
+      figures.set(p.seat, { seat: p.seat, figure: p.figure, root, pose, motion: new FigureMotion(p.seat) })
       if (!positions.has(p.seat)) positions.set(p.seat, p.position)
       const slot = currentSlots().get(p.seat)
       if (slot) root.position.copy(slotPosition(slot))
@@ -346,6 +440,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       tracker.add({ anim: tl, finish: placeAllInstant })
     }
 
+    glowTarget = Math.min(1, Math.max(0, view.lightsLit / GARLAND_COUNT))
+    if (!animate || reduced) glowLevel = glowTarget
     tracker.add(tree.setLights(view.lightsLit, animate && !reduced))
   }
 
@@ -353,8 +449,9 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     if (disposed) return
     if (o.instant) {
       pendingView = null
-      tracker.skipAll()
+      skipAll()
       applyView(view, false)
+      settleMotion()
       return
     }
     if (rolling) {
@@ -372,7 +469,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     } catch (e) {
       return Promise.reject(e)
     }
-    if (rolling) tracker.skipAll()
+    if (rolling) skipAll()
 
     const entry = figures.get(seat)
     const n = fields.length
@@ -419,7 +516,14 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
         // Die toss: fly in, bounce, tip over its edges and land on `value`.
         const path = buildDieTossPath(DIE_HOME, dieYaw.rotation.y, DIE_SIZE, new THREE.Quaternion().setFromEuler(new THREE.Euler(rest.x, rest.y, rest.z)))
         const clock = { t: 0 }
-        const pose = () => path.pose(clock.t, dieYaw.position, die.quaternion)
+        let contact = 0
+        const pose = () => {
+          path.pose(clock.t, dieYaw.position, die.quaternion)
+          while (contact < DIE_CONTACTS.length && clock.t >= DIE_CONTACTS[contact]!) {
+            particles.puff(dieYaw.position.x, 0, dieYaw.position.z, DIE_PUFFS[contact] ?? 0)
+            contact++
+          }
+        }
         pose()
         tl.to(clock, { t: path.duration, duration: path.duration, ease: 'none', onUpdate: pose }, 0)
         tl.to(dieYaw.scale, { x: 1.15, y: 1.15, z: 1.15, duration: 0.12, yoyo: true, repeat: 1 }, path.duration)
@@ -436,6 +540,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
           const end = slotPosition(slots.get(seat)!)
           const endScale = slots.get(seat)!.scale
           if (steps > 0) {
+            const windUp = { v: 0 }
+            tl.to(windUp, { v: 1, duration: 0.2, ease: 'power2.out', onUpdate: () => entry.motion.windUp(windUp.v) }, hopStart - 0.2)
             tl.to(entry.root.scale, { x: 1, y: 1, z: 1, duration: 0.15 }, hopStart)
             addHops(tl, entry, hopPath(from, steps, n), end, hopStart)
           }
@@ -522,7 +628,10 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     const fog = scene.fog as THREE.Fog
     fog.near = dist + 9
     fog.far = dist + 34
-    haloMaterial.uniforms.scale!.value = haloScale(renderer.getDrawingBufferSize(drawSize).y, CAMERA_FOV)
+    const pixels = haloScale(renderer.getDrawingBufferSize(drawSize).y, CAMERA_FOV)
+    haloMaterial.uniforms.scale!.value = pixels
+    particles.setScale(pixels)
+    snow?.setScale(pixels)
   }
 
   // ---------- focus inset (optional, wired by the overlay owner) ----------
@@ -599,11 +708,15 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   const debugInfo = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug')
   if (debugInfo) {
     // Close-up cameras for scripts/boardshots.mjs.
-    Object.assign(window, { __boardDebug: { scene, camera, renderer, figure: (seat: number) => figures.get(seat)?.root } })
+    Object.assign(window, { __boardDebug: { scene, camera, renderer, gsap, figure: (seat: number) => figures.get(seat)?.root } })
   }
   let lastInfo = 0
+  let renderedFrames = 0
+  let fpsSince = performance.now()
   function reportInfo() {
     const info = {
+      fps: Math.round(renderedFrames / ((performance.now() - fpsSince) / 1000)),
+      pixelRatio: renderer.getPixelRatio(),
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -614,31 +727,76 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     console.info(`[board3d] calls=${info.calls} triangles=${info.triangles} geometries=${info.geometries} textures=${info.textures} programs=${info.programs}`)
   }
 
+  /** Everything here is decoration: it reads the game's positions but never changes them. */
+  function updateDecoration(dt: number) {
+    if (snow) {
+      snow.points.visible = !reduced
+      if (!reduced) snow.update(dt)
+    }
+    if (reduced) {
+      tiles.settle()
+      particles.clear()
+      glowLevel = glowTarget
+    } else {
+      tiles.update(dt, time)
+      particles.update(dt)
+      glowLevel += (glowTarget - glowLevel) * Math.min(1, dt * 0.9)
+      groundUniforms.time.value = time
+    }
+    const glow = reduced ? glowLevel : glowLevel * (1 + 0.04 * Math.sin(time * 1.3))
+    groundUniforms.treeGlow.value = glow
+    aura.setLevel(glow)
+
+    let blob = 0
+    let marked = false
+    for (const f of figures.values()) {
+      const active = f.seat === activeSeat
+      f.motion.update(dt, time, active, reduced)
+      applyPose(f)
+      const root = f.root.position
+      const lift = Math.max(0, root.y - TILE_TOP + f.pose.position.y)
+      const near = Math.max(0, 1 - lift / (HOP_HEIGHT * 1.6))
+      if (blob < MAX_SEATS) contacts.set(blob++, root.x + 0.03, TILE_TOP + 0.008, root.z + 0.02, 1.15 * f.root.scale.x * near)
+      if (active) {
+        marked = true
+        marker.mesh.position.set(root.x, MARKER_Y, root.z)
+        marker.mesh.scale.setScalar(0.3 + 0.7 * f.root.scale.x)
+        marker.update(reduced ? 0.9 : time, near * near)
+      }
+    }
+    marker.mesh.visible = marked
+    while (blob < MAX_SEATS) contacts.set(blob++, 0, 0, 0, 0)
+    const dieLift = Math.max(0, dieYaw.position.y - DIE_SIZE / 2)
+    contacts.set(MAX_SEATS, dieYaw.position.x, 0.032, dieYaw.position.z, DIE_SIZE * 2.1 * Math.max(0.25, 1 - dieLift / 2.4))
+    contacts.commit()
+  }
+
+  const quality = createQualityGuard(renderer.getPixelRatio())
   let raf = 0
   let last = performance.now()
   let time = 0
   function frame(now: number) {
     raf = requestAnimationFrame(frame)
-    const dt = Math.min(0.05, (now - last) / 1000)
+    const interval = (now - last) / 1000
+    const dt = Math.min(0.05, interval)
     last = now
+    const lowerRatio = quality.frame(interval)
+    if (lowerRatio !== null) {
+      renderer.setPixelRatio(lowerRatio)
+      resize()
+    }
     time += dt
-    if (snow && !reduced) snow.update(dt)
     tree.update(time, reduced)
     village.update(time, reduced)
     updateFocus(dt)
-    const active = activeSeat !== null ? figures.get(activeSeat) : undefined
-    if (active) {
-      ring.visible = true
-      ring.position.set(active.root.position.x, TILE_TOP + 0.015, active.root.position.z)
-      const pulse = reduced ? 1 : 1 + 0.07 * Math.sin(time * 3.2)
-      ring.scale.setScalar(active.root.scale.x * pulse)
-    } else {
-      ring.visible = false
-    }
+    updateDecoration(dt)
     renderer.render(scene, camera)
+    renderedFrames++
     if (debugInfo && now - lastInfo > 2000) {
       lastInfo = now
       reportInfo()
+      renderedFrames = 0
+      fpsSince = now
     }
   }
   raf = requestAnimationFrame(frame)
@@ -648,7 +806,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   const onContextLost = (event: Event) => {
     event.preventDefault()
     cancelAnimationFrame(raf)
-    tracker.skipAll()
+    skipAll()
     canvas.dispatchEvent(new CustomEvent(CONTEXT_LOST_EVENT))
     opts.onContextLost?.()
   }
@@ -662,6 +820,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (mesh.geometry) geos.add(mesh.geometry)
+      if (o instanceof THREE.InstancedMesh) o.dispose()
       const m = mesh.material as THREE.Material | THREE.Material[] | undefined
       if (Array.isArray(m)) m.forEach((x) => materials.add(x))
       else if (m) materials.add(m)
@@ -688,7 +847,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     setState,
     playRoll,
     skipAnimations() {
-      if (!disposed) tracker.skipAll()
+      if (!disposed) skipAll()
     },
     setFocusInset(bottomPx: number) {
       if (disposed) return
@@ -696,7 +855,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     },
     setReducedMotion(b: boolean) {
       reduced = b
-      if (b) tracker.skipAll()
+      if (b) skipAll()
     },
     dispose() {
       if (disposed) return
@@ -713,6 +872,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       Object.values(mats).forEach(disposeMaterial)
       Object.values(figureGeo).forEach((g) => g.dispose())
       ;(scene.background as THREE.Texture | null)?.dispose()
+      environment.dispose()
       renderer.renderLists.dispose()
       renderer.dispose()
       renderer.forceContextLoss()

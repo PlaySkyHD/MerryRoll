@@ -1,5 +1,6 @@
 <template>
   <canvas ref="canvas" class="board3d" aria-label="Spielbrett" role="img"></canvas>
+  <output v-if="stats" class="stats">{{ stats }}</output>
 </template>
 
 <script setup lang="ts">
@@ -35,6 +36,14 @@ const emit = defineEmits<{
 const canvas = ref<HTMLCanvasElement | null>(null)
 const scene = shallowRef<BoardScene | null>(null)
 let unmounted = false
+/** `?debug`: frame rate on the device itself, where no console is at hand. */
+const stats = ref('')
+const statsTimer = new URLSearchParams(location.search).has('debug')
+  ? window.setInterval(() => {
+      const i = (window as unknown as { __boardInfo?: Record<string, number> }).__boardInfo
+      if (i) stats.value = `${i.fps} fps · ×${i.pixelRatio} · ${i.calls} Calls · ${Math.round((i.triangles ?? 0) / 1000)}k`
+    }, 1000)
+  : undefined
 let lastView: BoardView | null = null
 
 onMounted(async () => {
@@ -98,6 +107,7 @@ defineExpose({ skipAnimations, jumpTo })
 
 onBeforeUnmount(() => {
   unmounted = true
+  window.clearInterval(statsTimer)
   scene.value?.dispose()
   scene.value = null
 })
@@ -111,5 +121,16 @@ onBeforeUnmount(() => {
   height: 100%;
   display: block;
   touch-action: none;
+}
+.stats {
+  position: absolute;
+  left: 12px;
+  top: 72px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font: 14px monospace;
+  pointer-events: none;
 }
 </style>

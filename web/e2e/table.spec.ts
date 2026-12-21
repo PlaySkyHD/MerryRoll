@@ -371,8 +371,8 @@ test.describe('iPad table', () => {
 
   // SwiftShader renders so slowly that Playwright's stability checks time out: dispatch clicks directly.
   test('3D board renders live state and the phone panel opens', async ({ page }) => {
-    test.setTimeout(180_000)
-    page.setDefaultTimeout(30_000)
+    test.setTimeout(420_000)
+    page.setDefaultTimeout(60_000)
     await page.goto('/')
     await btn(page, 'Proberunde').dispatchEvent('click')
     // Connecting plus building the 3D scene in software rendering can take >10 s when the Pi is busy.

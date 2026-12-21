@@ -142,3 +142,62 @@ export function createLightPools(specs: readonly PoolSpec[]): THREE.InstancedMes
   mesh.name = 'light-pools'
   return mesh
 }
+
+export interface ContactShadows {
+  mesh: THREE.InstancedMesh
+  /** Places blob `i`; `size` 0 hides it. */
+  set(i: number, x: number, y: number, z: number, size: number): void
+  commit(): void
+}
+
+/** Soft dark blobs that ground figures and die where the shadow map is too coarse. */
+export function createContactShadows(count: number): ContactShadows {
+  const geo = new THREE.PlaneGeometry(1, 1)
+  geo.rotateX(-Math.PI / 2)
+  const mat = new THREE.MeshBasicMaterial({
+    map: radialTexture(64, [0.85, 0.45, 0]),
+    color: 0x101a3c,
+    transparent: true,
+    opacity: 0.7,
+    depthWrite: false,
+  })
+  const mesh = new THREE.InstancedMesh(geo, mat, count)
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  mesh.frustumCulled = false
+  mesh.name = 'contact-shadows'
+  const m = new THREE.Matrix4()
+  for (let i = 0; i < count; i++) mesh.setMatrixAt(i, m.makeScale(0, 0, 0))
+  return {
+    mesh,
+    set(i, x, y, z, size) {
+      mesh.setMatrixAt(i, m.makeScale(size, 1, size).setPosition(x, y, z))
+    },
+    commit() {
+      mesh.instanceMatrix.needsUpdate = true
+    },
+  }
+}
+
+/** Large, faint warm halo in the air around the tree; grows with the lit garlands. */
+export function createTreeAura(): { sprite: THREE.Sprite; setLevel(level: number): void } {
+  const mat = new THREE.SpriteMaterial({
+    map: radialTexture(128, [0.8, 0.22, 0]),
+    color: 0xff9a3c,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    toneMapped: false,
+    fog: false,
+  })
+  const sprite = new THREE.Sprite(mat)
+  sprite.renderOrder = 2
+  sprite.name = 'tree-aura'
+  return {
+    sprite,
+    setLevel(level) {
+      sprite.scale.setScalar(6 + 3 * level)
+      mat.opacity = 0.05 + 0.2 * level
+    },
+  }
+}

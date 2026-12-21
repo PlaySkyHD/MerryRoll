@@ -10,5 +10,5 @@ Das Brett ist gut lesbar, wirkt aber flach: glatter Baumkegel, stumpfes Metall, 
 - Unverändert: Regeln, Feldsymbole, Kameraführung, Dauer der Würfel- und Hüpfanimation, 2D-Brett.
 
 ## Impact
-- Spec `table-ui` (neu: TU-21)
+- Spec `table-ui` (neu: TU-21, TU-22)
 - `web/src/board3d/`, `docs/art-direction.md`

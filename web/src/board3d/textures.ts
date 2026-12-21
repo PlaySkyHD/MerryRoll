@@ -76,19 +76,33 @@ export function windowTexture() {
   })
 }
 
-/** A thin honey-colored inlay below the snow and a darker foot. */
+/** Tile sides: honey-coloured wood with grain, a gold inlay below the snow and a dark foot. */
 export function tileEdgeTexture() {
-  return paintTexture(4, 64, (g) => {
+  const map = paintTexture(128, 64, (g) => {
     const glaze = g.createLinearGradient(0, 0, 0, 64)
-    glaze.addColorStop(0, '#fff3d4')
-    glaze.addColorStop(0.25, '#b37a55')
-    glaze.addColorStop(0.75, '#9a6249')
-    glaze.addColorStop(1, '#59332a')
+    glaze.addColorStop(0, '#f3c892')
+    glaze.addColorStop(0.3, '#c98452')
+    glaze.addColorStop(0.72, '#a45f3c')
+    glaze.addColorStop(1, '#43221c')
     g.fillStyle = glaze
-    g.fillRect(0, 0, 4, 64)
-    g.fillStyle = '#ffdb87'
-    g.fillRect(0, 17, 4, 5)
+    g.fillRect(0, 0, 128, 64)
+    for (let i = 0; i < 11; i++) {
+      const y = 4 + i * 5.6
+      g.strokeStyle = i % 3 === 0 ? 'rgba(74, 28, 14, 0.42)' : 'rgba(255, 214, 150, 0.2)'
+      g.lineWidth = i % 3 === 0 ? 1.4 : 1
+      g.beginPath()
+      g.moveTo(0, y)
+      g.bezierCurveTo(40, y + 4 * Math.sin(i * 2.1), 84, y - 4 * Math.sin(i * 1.3), 128, y)
+      g.stroke()
+    }
+    g.fillStyle = '#5b2c18'
+    g.fillRect(0, 21, 128, 10)
+    g.fillStyle = '#ffd56e'
+    g.fillRect(0, 23, 128, 6)
   })
+  map.wrapS = THREE.RepeatWrapping
+  map.anisotropy = 4
+  return map
 }
 
 export function woodTexture() {

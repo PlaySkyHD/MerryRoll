@@ -250,7 +250,7 @@ function onAnimating(v: boolean) {
   animating.value = v
   if (gateTimer) clearTimeout(gateTimer)
   // Safety net: never block the game on an animation.
-  if (v) gateTimer = setTimeout(() => (animating.value = false), 12_000)
+  if (v) gateTimer = setTimeout(skipAnimation, 12_000)
 }
 const rolling = computed(() => animating.value && renderer.value === '3d')
 function skipAnimation() {
