@@ -47,11 +47,21 @@ export function primaryAction(view: BoardView): PrimaryAction | null {
       return null
     }
     case 'MinigameIntro':
-      return mg ? { label: 'Eingabe starten', command: { type: 'OpenMinigameInput', taskId: mg.taskId } } : null
+      if (!mg) return null
+      return { label: mg.duel ? 'Weiter zu den Tipps' : 'Eingabe starten', command: { type: 'OpenMinigameInput', taskId: mg.taskId } }
     case 'GroupInput':
-      return mg ? { label: 'Auflösen', command: { type: 'CloseInput', taskId: mg.taskId } } : null
+      if (!mg) return null
+      if (mg.duel) {
+        // Duels: the host starts rounds; during a round the duelists (or the table) decide.
+        if (mg.duel.stage === 'Tipping') return { label: 'Duell starten', command: { type: 'StartDuelRound', taskId: mg.taskId } }
+        if (mg.duel.stage === 'BetweenRounds') return { label: 'Nächste Runde', command: { type: 'StartDuelRound', taskId: mg.taskId } }
+        return null
+      }
+      return { label: 'Auflösen', command: { type: 'CloseInput', taskId: mg.taskId } }
     case 'GroupReveal':
-      return mg ? { label: 'Sterne vergeben', command: { type: 'ConfirmMinigame', taskId: mg.taskId } } : null
+      if (!mg) return null
+      if (mg.duel) return { label: mg.duel.outcome === 'Cancelled' ? 'Weiter' : 'Wertung bestätigen', command: { type: 'ConfirmMinigame', taskId: mg.taskId } }
+      return { label: 'Sterne vergeben', command: { type: 'ConfirmMinigame', taskId: mg.taskId } }
     case 'GiftOpening': {
       const g = giftProgress(view)
       if (!g) return null
@@ -124,7 +134,7 @@ export const FORMAT_INFO: Record<MinigameFormat, { title: string; explanation: s
   SnowballDuel: {
     title: 'Schneeballduell hinter dem Fass',
     explanation:
-      'Beide wählen geheim, wo sie hinter dem Fass auftauchen und wohin sie werfen. Wer als Einzige(r) trifft, gewinnt. Nach fünf Runden ohne Entscheidung: Unentschieden. Sieg 2 Sterne, richtiger Tipp 1 Stern.',
+      'Beide wählen geheim, wo sie hinter dem Fass rauskommen und wohin sie werfen – geraten wird, wo das Gegenüber rauskommt. Wer als Einzige(r) trifft, gewinnt. Nach fünf Runden ohne Entscheidung: Unentschieden. Sieg 2 Sterne, richtiger Tipp 1 Stern.',
   },
   TableDuel: {
     title: 'Tischduell',
@@ -157,10 +167,13 @@ export function winnersText(view: Pick<BoardView, 'players'>, reveal: Pick<Minig
   return names
 }
 
-/** Minimal duel result line until the duel UI exists: outcome plus every booked point. */
+/**
+ * Duel result line (TU-15): outcome plus every booked point, e.g.
+ * „Papa gewinnt das Duell. +2 ★ Papa, +1 ★ Nic (Tipp)“. Points of spectators are marked as tips.
+ */
 export function duelResultText(
   view: Pick<BoardView, 'players'>,
-  duel: Pick<DuelBlock, 'outcome' | 'winnerSeat'>,
+  duel: Pick<DuelBlock, 'outcome' | 'winnerSeat'> & Partial<Pick<DuelBlock, 'seats'>>,
   reveal: Pick<MinigameReveal, 'points'>,
 ): string {
   const head =
@@ -169,8 +182,9 @@ export function duelResultText(
       : duel.outcome === 'Draw'
         ? 'Unentschieden.'
         : 'Duell ohne Wertung beendet.'
-  if (reveal.points.length === 0) return head
-  return `${head} ${reveal.points.map((p) => `${nameOf(view, p.seat)} +${p.amount} ★`).join(', ')}`
+  if (reveal.points.length === 0) return duel.outcome === 'Cancelled' ? `${head} Niemand bekommt Sterne.` : head
+  const tip = (seat: number) => (duel.seats && !duel.seats.includes(seat) ? ' (Tipp)' : '')
+  return `${head} ${reveal.points.map((p) => `+${p.amount} ★ ${nameOf(view, p.seat)}${tip(p.seat)}`).join(', ')}`
 }
 
 /**

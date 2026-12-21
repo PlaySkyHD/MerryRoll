@@ -1,6 +1,6 @@
 <template>
-  <section v-if="mg" class="t-panel enter" aria-labelledby="intro-title">
-    <p class="t-kicker">Minispiel {{ mg.number }}</p>
+  <section v-if="mg" class="t-panel enter" :class="{ wide: !!mg.duel }" aria-labelledby="intro-title">
+    <p class="t-kicker">Minispiel {{ mg.number }}{{ mg.duel ? ' · Duell' : '' }}</p>
     <div class="t-panel-body">
       <h2 id="intro-title" class="t-title">{{ info.title }}</h2>
       <p v-if="mg.doubled" class="t-badge gold double">Schneesturm: Dieses Minispiel zählt doppelt!</p>
@@ -8,9 +8,16 @@
       <p v-if="mg.format === 'Pantomime'" class="t-text">
         <strong>{{ nameOf(view, mg.performerSeat) }}</strong> stellt dar.
       </p>
-      <p v-else-if="mg.duel" class="t-text">
-        Duell: <strong>{{ nameOf(view, mg.duel.seats[0]) }}</strong> gegen <strong>{{ nameOf(view, mg.duel.seats[1]) }}</strong>
-      </p>
+      <template v-else-if="mg.duel">
+        <DuelVersus :view="view" :seats="mg.duel.seats" size="big" />
+        <p class="t-text duel-line">
+          <strong>{{ nameOf(view, mg.duel.seats[0]) }}</strong> gegen <strong>{{ nameOf(view, mg.duel.seats[1]) }}</strong> –
+          die anderen drei tippen, wer gewinnt.
+        </p>
+        <p v-if="mg.duel.card?.material" class="t-muted">
+          <strong>Bitte bereitlegen:</strong> {{ mg.duel.card.material }}
+        </p>
+      </template>
       <p v-else-if="mg.question" class="t-text question">{{ mg.question }}</p>
     </div>
     <div class="t-actions">
@@ -20,7 +27,7 @@
         :disabled="disabled"
         @click="act({ type: 'OpenMinigameInput', taskId: mg.taskId })"
       >
-        Eingabe starten
+        {{ mg.duel ? 'Weiter zu den Tipps' : 'Eingabe starten' }}
       </button>
     </div>
   </section>
@@ -30,6 +37,7 @@
 import { computed } from 'vue'
 import type { GameCommand } from '../../net/commands'
 import type { BoardView } from '../../types/views'
+import DuelVersus from './DuelVersus.vue'
 import { FORMAT_INFO, nameOf } from './logic'
 
 const props = defineProps<{
@@ -49,6 +57,9 @@ const info = computed(() => FORMAT_INFO[mg.value?.format ?? 'Estimate'])
   border-left: 4px solid var(--gold);
   background: rgba(255, 255, 255, 0.05);
   border-radius: 0 12px 12px 0;
+}
+.duel-line {
+  text-align: center;
 }
 .double {
   align-self: flex-start;

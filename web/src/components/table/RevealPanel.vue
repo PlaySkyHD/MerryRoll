@@ -1,9 +1,9 @@
 <template>
-  <section v-if="mg && reveal" class="t-panel enter reveal" aria-labelledby="reveal-title">
+  <section v-if="mg && reveal" class="t-panel enter reveal" :class="{ wide: !!duel }" aria-labelledby="reveal-title">
     <p class="t-kicker">{{ mg.format === 'FinalQuiz' ? `Abschlussquiz · Frage ${mg.number}` : `Minispiel ${mg.number} · Auflösung` }}</p>
     <div class="t-panel-body">
       <h2 id="reveal-title" class="t-title">{{ FORMAT_INFO[mg.format].title }}</h2>
-      <p v-if="mg.question" class="t-muted question">{{ mg.question }}</p>
+      <p v-if="mg.question && !duel" class="t-muted question">{{ mg.question }}</p>
 
       <p v-if="reveal.solution" class="solution">
         <span class="label">{{ mg.format === 'Pantomime' ? 'Begriff' : mg.format === 'FinalQuiz' ? 'Richtige Antwort' : 'Lösung' }}:</span>
@@ -46,8 +46,44 @@
         {{ reveal.correctSeats.length ? `Richtig: ${joinNames(reveal.correctSeats.map((s) => nameOf(view, s)))}` : 'Niemand lag richtig.' }}
       </p>
 
-      <!-- Duels: minimal line until the duel UI exists -->
-      <p v-if="mg.duel" class="winners" role="status">{{ duelResultText(view, mg.duel, reveal) }}</p>
+      <!-- Duels (TU-15): winner or draw, rounds, right tips and all points -->
+      <template v-if="duel">
+        <p class="headline" :class="duel.outcome?.toLowerCase()">{{ duelHeadline(view, duel) }}</p>
+        <p class="winners" role="status">
+          {{ duelResultText(view, duel, reveal) }}
+          <span v-if="mg.doubled && reveal.points.length" class="t-badge gold">doppelt durch Schneesturm</span>
+        </p>
+        <DuelVersus
+          :view="view"
+          :seats="duel.seats"
+          :score="mg.format === 'ReactionDuel' ? scoreText(duel) : null"
+          :winner-seat="duel.winnerSeat"
+        />
+        <SnowballScene
+          v-if="mg.format === 'SnowballDuel' && lastRound && duel.outcome !== 'Cancelled'"
+          :view="view"
+          :seats="duel.seats"
+          :round="lastRound"
+          :play-key="`${mg.taskId}:${lastRound.round}`"
+        />
+        <p v-if="duel.card" class="t-muted">Tischduell: {{ duel.card.title }}</p>
+        <ol v-if="duel.rounds.length" class="t-list rounds" aria-label="Runden">
+          <li v-for="r in duel.rounds" :key="r.round" class="t-row" :class="{ win: r.outcome === 'Win' }">
+            {{ roundText(view, mg.format, duel.seats, r) }}
+          </li>
+        </ol>
+        <DuelTips
+          :view="view"
+          :duel="duel"
+          :task-id="mg.taskId"
+          :disabled="true"
+          :act="act"
+          :readonly="true"
+          :correct="duel.outcome === 'Cancelled' ? null : correctTipSeats(duel)"
+          :points="reveal.points"
+        />
+
+      </template>
 
       <p v-else class="winners" role="status">
         <strong>{{ reveal.winners.length ? 'Sterne:' : '' }}</strong> {{ winnersText(view, reveal) }}
@@ -56,11 +92,11 @@
     </div>
     <div class="t-actions">
       <button type="button" class="t-btn ghost" :disabled="disabled" @click="act({ type: 'ReopenInput', taskId: mg.taskId })">
-        Zurück zur Eingabe
+        {{ duel ? 'Korrigieren' : 'Zurück zur Eingabe' }}
       </button>
       <span class="t-spacer"></span>
       <button type="button" class="t-btn primary" :disabled="disabled" @click="act({ type: 'ConfirmMinigame', taskId: mg.taskId })">
-        Sterne vergeben
+        {{ duel ? (duel.outcome === 'Cancelled' ? 'Weiter' : 'Wertung bestätigen') : 'Sterne vergeben' }}
       </button>
     </div>
   </section>
@@ -70,7 +106,11 @@
 import { computed } from 'vue'
 import type { GameCommand } from '../../net/commands'
 import type { BoardView, PlayerSummary } from '../../types/views'
+import DuelTips from './DuelTips.vue'
+import DuelVersus from './DuelVersus.vue'
 import FigureToken from './FigureToken.vue'
+import SnowballScene from './SnowballScene.vue'
+import { correctTipSeats, duelHeadline, lastPlayedRound, roundText, scoreText } from './duel'
 import { FORMAT_INFO, duelResultText, groupDigits, joinNames, nameOf, sortEstimates, winnersText } from './logic'
 
 const props = defineProps<{
@@ -81,6 +121,8 @@ const props = defineProps<{
 
 const mg = computed(() => props.view.minigame)
 const reveal = computed(() => mg.value?.reveal ?? null)
+const duel = computed(() => mg.value?.duel ?? null)
+const lastRound = computed(() => (duel.value ? lastPlayedRound(duel.value) : null))
 const estimates = computed(() => sortEstimates(reveal.value?.estimates ?? []))
 const player = (seat: number): PlayerSummary =>
   props.view.players[seat] ?? { seat, name: `Platz ${seat + 1}`, figure: 'santa', position: 0, stars: 0, giftsOpened: 0, giftsTotal: 0, connected: false }
@@ -115,6 +157,21 @@ const points = (seat: number) => reveal.value?.points.find((p) => p.seat === sea
   text-align: right;
   opacity: 0.8;
   font-variant-numeric: tabular-nums;
+}
+.headline {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 2.2rem;
+  color: var(--gold-light);
+}
+.headline.cancelled {
+  font-size: 1.6rem;
+  color: var(--snow);
+}
+.rounds .t-row {
+  min-height: 44px;
+  font-size: 1rem;
 }
 .winners {
   margin: 0;

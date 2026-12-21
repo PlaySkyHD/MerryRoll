@@ -69,6 +69,7 @@
             :view="view"
             :disabled="disabled"
             :act="act"
+            :submit="submitDirect"
             @secret="openSecret($event, 'pantomime')"
           />
           <RevealPanel v-else-if="view.phase === 'GroupReveal'" :view="view" :disabled="disabled" :act="act" />
@@ -187,6 +188,16 @@ async function act(cmd: GameCommand): Promise<boolean> {
   if (disabled.value) return false
   const r = await send(cmd)
   if (r.accepted) await waitForVersion(r.version)
+  return r.accepted
+}
+
+/**
+ * Sends without the busy gate: on the split iPad both duelists may tap at the same moment,
+ * the second reaction must not be dropped because the first is still in flight.
+ */
+async function submitDirect(cmd: GameCommand): Promise<boolean> {
+  if (state.status !== 'online') return false
+  const r = await send(cmd)
   return r.accepted
 }
 
