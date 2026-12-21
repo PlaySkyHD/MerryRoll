@@ -77,7 +77,7 @@ Zwei Personen treten gegeneinander an, die anderen drei schauen zu und tippen.
 
 - **Paarung** (Server): die zwei Plätze mit den wenigsten Duellen, bei Gleichstand weniger Sterne, dann Zufall. Bei 5 Duellen duelliert sich jede Person genau zweimal.
 - **Ablauf:** Einleitung (iPad zeigt die beiden und die Regeln) → Tipps der Zuschauenden (Handy oder am iPad für jeden Platz; öffentlich, gesperrt ab der ersten Runde) → Duell → Auflösung → Host bestätigt.
-- **Wertung:** Sieger **+2**, jeder richtige Tipp **+1**. Unentschieden: beide Duellanten **+1**, kein Tipp richtig. Nur Duellsiege zählen als „Minispielsiege“.
+- **Wertung:** Sieger **+2**, jeder richtige Tipp **+1**. Unentschieden: beide Duellanten **+1**, kein Tipp richtig. In der Siegerehrung stehen Duellsiege als eigene Spalte „Duelle“ und richtige Tipps als „Tipps“; „Minispiele“ zählt nur Siege in Gruppen-Minispielen.
 - **Reaktionsduell:** Best of 3 (2 Rundensiege). Je Runde zieht der Server eine Wartezeit 2–5 s; das Gerät zeigt „Warte …“, dann „JETZT!“ und misst lokal. Ein Fehlstart → die andere Person gewinnt die Runde; zwei Fehlstarts oder gleiche Zeit → Runde ohne Sieger. Ohne Handy: zwei Hälften am iPad.
 - **Schneeballduell hinter dem Fass:** Je Runde wählen beide verdeckt, wo sie auftauchen (Links/Rechts/Oben) und wohin sie werfen (Links/Rechts/Oben aus eigener Sicht). A trifft B, wenn As Wurf = Bs Auftauchen. Genau ein Treffer entscheidet; sonst neue Runde; nach 5 Runden ohne Entscheidung Unentschieden. Ohne Handy: geschützte Übergabe am iPad.
 - **Tischduell:** Karte aus `content/default/tableDuels.json` (z. B. Walnuss-Becherwurf, Plätzchen-Turm), gespielt am Tisch; der Host wählt Sieger oder „Unentschieden“.
@@ -98,7 +98,7 @@ Prüfsumme: Geschenke 5, 6, 5, 6, 5 → 27 bestätigte Öffnungen.
 
 1. **MissionReveal** (nur wenn Missionen aktiv): jede Person kann ihre Mission vorlesen; keine Wertung (V1).
 2. **FinalQuiz:** 3 Fragen, alle antworten verdeckt (Auswahl/Text), **+1** je richtige Antwort.
-3. **Siegerehrung:** höchste Sternzahl gewinnt, Gleichstand = gemeinsame Sieger. Alle fünf mit Sternen und Statistiken (Sechsen, Minispielsiege, verschenkte Wichtelsterne). Bleibt sichtbar bis zur bewussten Aktion „Zurück zur Startseite“.
+3. **Siegerehrung:** höchste Sternzahl gewinnt, Gleichstand = gemeinsame Sieger. Alle fünf mit Sternen und Statistiken (Sechsen, Minispielsiege ohne Duelle, Duellsiege, richtige Duell-Tipps, verschenkte Wichtelsterne, Quiz richtig). Kompakt; „Ganzen Abend anzeigen“ blendet den Abendverlauf ein (jeder Zug, jedes Minispiel/Duell, Lichterketten, Bescherungen, Quizfragen mit allen Sternänderungen, Filter je Person) – nur Öffentliches, keine Missionen, Stimmen oder Lösungen der Feldfragen. Bleibt sichtbar bis zur bewussten Aktion „Zurück zur Startseite“.
 
 ## Sternquellen – Erwartungswerte pro Person
 

@@ -13,6 +13,7 @@ Stand: 21.12.2026 (Duell-Regeln ohne Duell-UI). Legende: ✅ implementiert und a
 | Schätzen / Wer würde eher / Pantomime / Schneesturm (T07) | ✅ | `MinigameTests` |
 | Missionen, Quiz, Siegerehrung, Pause, Proberunde | ✅ | `FinaleTests` |
 | Duelle (Reaktion, Schneeball, Tisch): Paarung, Tipps, Wertung, Unentschieden, Schneesturm, Idempotenz, Notausgang, Geheimhaltung | ✅ | `DuelTests`, `ViewTests.T09_snowball_…`, `ViewTests.Pending_reaction_…` |
+| Siegerehrung: Duellsiege getrennt von Minispielsiegen, Tipps richtig; Abendverlauf (append-only `GameState.Timeline`, nur Öffentliches, erst in `Finished`, alte Snapshots ladbar) – Change `add-results-timeline` | ✅ | `ResultsTimelineTests` (12), `SimulationTests` (Verlauf vollständig, Sterne = Ledger) |
 | Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)
@@ -38,6 +39,7 @@ Stand: 21.12.2026 (Duell-Regeln ohne Duell-UI). Legende: ✅ implementiert und a
 | Duelle am iPad (Change `add-duel-minigames`, Aufgabe 5): Einleitung mit „VS“, Tipps, geteiltes iPad fürs Reaktionsduell, Schneeball-Übergabe mit Animation, Tischduell, Auflösung, Notausgang | 🟡 Vitest `duel.test.ts` (15), Duell-Klänge in `cues.test.ts`; Playwright: Proberunde mit Schneeballduell nur am iPad (3 Runden, Sterne geprüft), Reaktionsduell auf dem geteilten iPad (Fehlstart, Neustart, Notausgang + Korrigieren), kompletter Abend mit allen 5 Duellen (inkl. Tischduell-Unentschieden). 🔒 Touch-Timing und gleichzeitiges Tippen auf dem echten iPad nicht geprüft (Tests tippen nacheinander per CDP-Touch) |
 | Controller am iPhone | ✅ Playwright: Beitritt, Abgabe/Ändern, offline/online, belegter Platz, Freigabe, Pantomime nur für Darsteller |
 | Kompletter Hauptabend (5 Etappen) über iPad-UI + 2 Handys (SE, 16 Pro Max), Geschenke 5/6/5/6/5, Missionen, Reload, Offline, Pause | ✅ `e2e/evening.spec.ts` (2D-Brett) |
+| Siegerehrung mit Statistik-Spalten und einblendbarem Abendverlauf (Filter je Person) | 🟡 Vitest `timeline.test.ts` (15); Playwright: kompletter Abend prüft Duellsiege/Tipps, 73 Verlaufseinträge, Gruppen Etappe 1–5 + Finale, Filter, Ausblenden; Screenshots 1366×1024 angesehen. 🔒 Lesbarkeit und Scrollen am echten iPad offen |
 | Handy-Layout auf SE 375×667, 320×568, 15 Pro, 16 Pro Max | ✅ `e2e/phone-sizes.spec.ts` |
 | iPad-Layout 1366×1024 (iPad Pro 12,9″) | ✅ Standard-Viewport aller iPad-Tests |
 | Optik Abendstimmung, Baum mit 5 Lichterketten | ✅ Screenshots 1366×1024; renderer.info 141 Draw Calls |
@@ -57,6 +59,13 @@ Stand: 21.12.2026 (Duell-Regeln ohne Duell-UI). Legende: ✅ implementiert und a
 - T10 WebGL/Ton/Foto auf dem iPad – Ton: Freigabe mit erstem Tippen, Lautstärke, Klangcharakter, Sperren/Entsperren, Stummschalter; Handy-Hinweise leise und erst nach Tippen
 - T11 Etappe am echten iPad mit fünf Personen: Zeit, Lesbarkeit, FPS
 - QR-Beitritt im Heim-WLAN
+
+## Lauf zum Change `add-results-timeline` (21.12.)
+
+- `dotnet build`: 0 Warnungen · `dotnet test`: Domain 110/110, Server 10/10
+- `npm run typecheck`: ok · `npx vitest run`: 237/237
+- Playwright (E2E_PORT=5193): `evening.spec.ts` (kompletter Abend inkl. Verlauf) und `table.spec.ts`: 7/7 grün in 13,0 min (Abend 4,8 min); `phone*.spec.ts`/`smoke.spec.ts` in diesem Change nicht erneut gelaufen (nicht betroffen). Verlauf-Screenshots unter `/tmp/merryroll-timeline/` angesehen.
+- Nicht am echten iPad geprüft.
 
 ## Letzter Gesamtlauf (21.12., nach den drei Duellen, ohne Parallel-Last)
 

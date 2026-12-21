@@ -76,9 +76,29 @@ public sealed record GiftOrderItem(string GiftId, int Seat, int Number);
 
 public sealed record GiftOpeningBlock(int Stage, IReadOnlyList<GiftOrderItem> Order, int OpenedCount, string? LastConfirmedGiftId);
 
-public sealed record Standing(int Seat, int Stars, int Rank, int Sixes, int MinigameWins, int ElfStarsGiven, int QuizCorrect);
+/// <param name="MinigameWins">Wins in group minigames only (estimate, would-rather, pantomime).</param>
+/// <param name="DuelWins">Won duels (draws do not count).</param>
+/// <param name="DuelTipsCorrect">Correct spectator tips.</param>
+public sealed record Standing(
+    int Seat, int Stars, int Rank, int Sixes, int MinigameWins, int DuelWins, int DuelTipsCorrect, int ElfStarsGiven, int QuizCorrect);
 
-public sealed record ResultsBlock(IReadOnlyList<Standing> Standings, IReadOnlyList<int> Winners);
+/// <summary>One star booking of a timeline entry; negative for a star taken by a snowball.</summary>
+public sealed record StarChange(int Seat, int Amount, ScoreReason Reason, int? FromSeat);
+
+public sealed record GiftView(int Seat, int Number);
+
+/// <summary>Public timeline entry (FR-07/FR-08), see <see cref="TimelineEvent"/> for the field meanings.</summary>
+public sealed record TimelineEntry(
+    TimelineKind Kind, int Stage, int Round, int? Seat,
+    int? Roll, int? From, int? To, FieldKind? Field, FieldOutcome? Outcome, bool? HasSolution, int? TargetSeat,
+    string? Text, SnowEffectType? Snow,
+    int? Number, string? Format, string? Solution, int? Guesser,
+    IReadOnlyList<int>? Duelists, IReadOnlyList<int>? RoundWins, DuelOutcome? DuelOutcome,
+    IReadOnlyList<int> Winners, IReadOnlyList<int>? Chosen, bool Doubled,
+    int? Lights, IReadOnlyList<GiftView>? Gifts, IReadOnlyList<StarChange> Stars);
+
+/// <param name="Timeline">The whole evening in order (only in Finished, like the whole block).</param>
+public sealed record ResultsBlock(IReadOnlyList<Standing> Standings, IReadOnlyList<int> Winners, IReadOnlyList<TimelineEntry> Timeline);
 
 public sealed record BoardView(
     string SessionId, SessionKind SessionKind, int Version, Phase Phase, Phase? PreviousPhase,
@@ -153,7 +173,7 @@ public static class ViewProjector
                     : null,
                 t.Kind switch
                 {
-                    TaskKind.Estimate => $"{t.NumericAnswer:N0}{(t.Unit is null ? "" : " " + t.Unit)}".Replace(',', '.'),
+                    TaskKind.Estimate => EstimateSolution(t),
                     TaskKind.Pantomime => t.SecretTerm,
                     TaskKind.Quiz => t.Options![t.CorrectIndex!.Value],
                     _ => null,
@@ -173,6 +193,9 @@ public static class ViewProjector
             timer, t.Multiplier > 1, t.ManualVoteTotals is not null, reveal,
             t.Duel is { } duel ? DuelView(s, t, duel) : null);
     }
+
+    /// <summary>„1.440 Minuten“.</summary>
+    internal static string EstimateSolution(TaskState t) => $"{t.NumericAnswer:N0}{(t.Unit is null ? "" : " " + t.Unit)}".Replace(',', '.');
 
     private static IReadOnlyList<DuelRoundView> Rounds(DuelState d) =>
         d.Rounds.Select(r => new DuelRoundView(r.Round, r.Outcome, r.WinnerSeat,
@@ -235,12 +258,37 @@ public static class ViewProjector
                 p.Seat, stars[p.Seat],
                 1 + stars.Values.Count(v => v > stars[p.Seat]),
                 s.Rolls.Count(r => r.Seat == p.Seat && r.Value == 6),
-                s.Ledger.Count(e => e.Seat == p.Seat && e.Reason == ScoreReason.Minigame),
+                s.Ledger.Count(e => e.Seat == p.Seat && e.Reason == ScoreReason.Minigame && !IsDuelTask(s, e.SourceId)),
+                s.Ledger.Count(e => e.Seat == p.Seat && e.Reason == ScoreReason.Minigame && IsDuelTask(s, e.SourceId)),
+                s.Ledger.Count(e => e.Seat == p.Seat && e.Reason == ScoreReason.DuelTip),
                 s.Ledger.Where(e => e.Reason == ScoreReason.Elf && e.FromSeat == p.Seat).Sum(e => e.Amount),
                 s.Ledger.Count(e => e.Seat == p.Seat && e.Reason == ScoreReason.Quiz)))
             .OrderBy(x => x.Rank).ThenBy(x => x.Seat).ToList();
         var best = stars.Values.DefaultIfEmpty(0).Max();
-        return new ResultsBlock(standings, stars.Where(kv => kv.Value == best).Select(kv => kv.Key).Order().ToList());
+        return new ResultsBlock(standings, stars.Where(kv => kv.Value == best).Select(kv => kv.Key).Order().ToList(),
+            s.Timeline.Select(e => TimelineEntry(s, e)).ToList());
+    }
+
+    /// <summary>Minigame task ids are <c>mg&lt;number&gt;</c>; the format follows from the fixed order, so this also works for snapshots without timeline.</summary>
+    private static bool IsDuelTask(GameState s, string sourceId) =>
+        sourceId.StartsWith("mg", StringComparison.Ordinal) && int.TryParse(sourceId.AsSpan(2), out var n) && n > 0
+        && GameRules.IsDuel(s.Rules.MinigameKind(n));
+
+    private static TimelineEntry TimelineEntry(GameState s, TimelineEvent e)
+    {
+        var stars = e.SourceId is { } id
+            ? s.Ledger.Where(x => x.SourceId == id || x.SourceId.StartsWith(id + ":", StringComparison.Ordinal))
+                .Select(x => new StarChange(x.Seat, x.Amount, x.Reason, x.FromSeat)).ToList()
+            : [];
+        return new TimelineEntry(
+            e.Kind, e.Stage, e.Round, e.Seat,
+            e.Roll, e.From, e.To, e.Field, e.Outcome, e.HasSolution, e.TargetSeat,
+            e.Text, e.Snow,
+            e.Number, e.Format is { } f ? FormatOf(f) : null, e.Solution, e.Guesser,
+            e.Duelists, e.RoundWins, e.DuelOutcome,
+            e.Winners, e.Chosen, e.Doubled,
+            e.Lights, e.Gifts?.Select(g => new GiftView(g.Seat, g.Number)).ToList(),
+            stars);
     }
 
     public static PlayerView Player(GameState s, string sessionId, int seat)

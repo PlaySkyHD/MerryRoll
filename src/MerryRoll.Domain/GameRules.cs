@@ -45,6 +45,9 @@ public sealed record GameRules
         TaskKind.Pantomime, TaskKind.ReactionDuel,
     ];
 
+    /// <summary>Format of minigame <paramref name="number"/> (1-based, task id <c>mg&lt;number&gt;</c>); the order repeats.</summary>
+    public TaskKind MinigameKind(int number) => MinigameOrder[(number - 1) % MinigameOrder.Length];
+
     public static bool IsDuel(TaskKind kind) => kind is TaskKind.ReactionDuel or TaskKind.SnowballDuel or TaskKind.TableDuel;
 
     public int BoardSize => Board.Length;

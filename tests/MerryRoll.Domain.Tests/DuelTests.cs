@@ -406,8 +406,10 @@ public class DuelTests
         Assert.Equal(ErrorCode.WrongPhase, d.Try(new ConfirmMinigame("mg1")).Error);
         Assert.Equal(3, d.State.Ledger.Count);
         var standing = ViewProjector.Results(d.State).Standings.Single(x => x.Seat == a);
-        Assert.Equal(1, standing.MinigameWins);
-        Assert.Equal(0, ViewProjector.Results(d.State).Standings.Single(x => x.Seat == s[0]).MinigameWins);
+        // A duel win is a „Duellsieg“, not a „Minispielsieg“ (FR-02); a correct tip counts as „Tipp richtig“.
+        Assert.Equal((0, 1), (standing.MinigameWins, standing.DuelWins));
+        var tipper = ViewProjector.Results(d.State).Standings.Single(x => x.Seat == s[0]);
+        Assert.Equal((0, 0, 1), (tipper.MinigameWins, tipper.DuelWins, tipper.DuelTipsCorrect));
     }
 
     [Fact]
@@ -420,7 +422,7 @@ public class DuelTests
         Assert.Equal(1, d.State.StarsOf(b));
         Assert.Equal(2, d.State.Ledger.Count);
         Assert.All(d.State.Ledger, e => Assert.Equal(ScoreReason.DuelDraw, e.Reason));
-        Assert.All(ViewProjector.Results(d.State).Standings, x => Assert.Equal(0, x.MinigameWins));
+        Assert.All(ViewProjector.Results(d.State).Standings, x => Assert.Equal((0, 0, 0), (x.MinigameWins, x.DuelWins, x.DuelTipsCorrect)));
     }
 
     [Fact]
