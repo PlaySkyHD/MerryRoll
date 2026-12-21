@@ -38,6 +38,21 @@ export const ALL_SOUNDS: readonly SoundId[] = [
   'phone.inputOpen',
   'phone.sent',
   'phone.duelResult',
+  'skill.whoosh',
+  'skill.splat',
+  'skill.hit',
+  'skill.bullseye',
+  'skill.miss',
+  'skill.clink',
+  'skill.cup',
+  'skill.bounce',
+  'skill.slide',
+  'skill.bump',
+  'skill.fall',
+  'skill.sled',
+  'skill.thud',
+  'skill.holeIn',
+  'skill.finish',
 ]
 
 const TAU = Math.PI * 2
@@ -186,6 +201,17 @@ class Track {
       this.bell(t0 + random() * 0.025, f, gain * (0.3 + random() * 0.3), 0.06, JINGLE)
     }
     this.noise(t0, 0.09, gain * 0.35, random, { hp: 5000, shape: (p) => (1 - p) ** 3 })
+  }
+
+  /** Noise whose low-pass opens and closes over `dur` (a swish through the air): short segments, rising then falling cutoff. */
+  swish(t0: number, dur: number, gain: number, random: () => number, from = 500, peak = 3500) {
+    const steps = 12
+    for (let k = 0; k < steps; k++) {
+      const p = k / (steps - 1)
+      const lp = from + (peak - from) * Math.sin(Math.PI * Math.min(1, p * 1.3))
+      const g = gain * Math.sin(Math.PI * ((k + 0.5) / steps)) ** 1.5
+      this.noise(t0 + (k * dur) / steps, (dur / steps) * 1.6, g, random, { lp, hp: 180, shape: (q) => Math.sin(Math.PI * q) })
+    }
   }
 
   /** Wooden clack (die on the table). */
@@ -414,6 +440,105 @@ export function renderSound(id: SoundId, rate: number): Float32Array {
       const t = new Track(rate, 0.18)
       t.bell(0, hz(C7), 0.8, 0.04, [[1, 1, 1]])
       return t.finish(0.3)
+    }
+    case 'skill.whoosh': {
+      const t = new Track(rate, 0.4)
+      t.swish(0, 0.32, 0.6, r)
+      return t.finish(0.4)
+    }
+    case 'skill.splat': {
+      // Snowball on wood: soft crunchy burst and a muffled thump.
+      const t = new Track(rate, 0.45)
+      t.noise(0, 0.28, 0.8, r, { lp: 2600, hp: 300, shape: (p) => (1 - p) ** 3 })
+      t.noise(0.01, 0.18, 0.4, r, { hp: 3500, shape: (p) => (1 - p) ** 4 })
+      t.tone(0, 130, 0.04, 0.7, { attack: 0.002, release: 0.09, glideTo: 80 })
+      return t.finish(0.55)
+    }
+    case 'skill.hit': {
+      const t = new Track(rate, 0.8)
+      t.bell(0, hz(E6), 0.7, 0.22, [[1, 1, 1], [2, 0.25, 0.5]])
+      t.bell(0.09, hz(A6), 0.8, 0.3, [[1, 1, 1], [2, 0.25, 0.5]])
+      return t.finish(0.5)
+    }
+    case 'skill.bullseye': {
+      const t = new Track(rate, 1.4)
+      ;[C6, E6, G6, C7].forEach((n, i) => t.bell(i * 0.07, hz(n), 0.6 + i * 0.05, 0.3))
+      for (let i = 0; i < 6; i++) t.jingle(0.05 + i * 0.08, 0.35 - i * 0.04, r)
+      return t.finish(0.6)
+    }
+    case 'skill.miss': {
+      const t = new Track(rate, 0.5)
+      t.tone(0, hz(E5), 0.1, 0.4, { harmonics: SOFT, attack: 0.005, release: 0.08 })
+      t.tone(0.13, hz(C5), 0.2, 0.4, { harmonics: SOFT, attack: 0.005, release: 0.15, glideTo: hz(A4) })
+      return t.finish(0.35)
+    }
+    case 'skill.clink': {
+      // Ceramic rim: bright, inharmonic, very short.
+      const t = new Track(rate, 0.4)
+      t.bell(0, 2350, 0.8, 0.08, [[1, 1, 1], [1.73, 0.6, 0.7], [2.91, 0.35, 0.5], [4.2, 0.2, 0.3]])
+      t.noise(0, 0.012, 0.3, r, { hp: 3000 })
+      return t.finish(0.45)
+    }
+    case 'skill.cup': {
+      // Bauble drops into cocoa: clink on the rim, then a deep plop and a little slosh.
+      const t = new Track(rate, 0.7)
+      t.bell(0, 2350, 0.45, 0.06, [[1, 1, 1], [1.73, 0.6, 0.7], [2.91, 0.3, 0.5]])
+      t.tone(0.05, 520, 0.07, 0.9, { attack: 0.003, release: 0.06, glideTo: 170 })
+      t.noise(0.08, 0.3, 0.35, r, { lp: 900, hp: 150, shape: (p) => Math.sin(Math.PI * p) * (1 - p) })
+      return t.finish(0.6)
+    }
+    case 'skill.bounce': {
+      const t = new Track(rate, 0.2)
+      t.clack(0, 0.8, r)
+      return t.finish(0.45)
+    }
+    case 'skill.slide': {
+      // Cookie gliding over the wooden table.
+      const t = new Track(rate, 0.7)
+      t.noise(0, 0.65, 0.6, r, { lp: 1100, hp: 220, shape: (p) => Math.min(1, p * 12) * (1 - p) ** 1.6 })
+      return t.finish(0.3)
+    }
+    case 'skill.bump': {
+      // Two cookies knocking together: dull, short, a little crumbly.
+      const t = new Track(rate, 0.2)
+      t.noise(0, 0.04, 0.8, r, { lp: 2400, hp: 500, shape: (p) => (1 - p) ** 4 })
+      t.bell(0, 720, 0.5, 0.03, [[1, 1, 1], [2.2, 0.4, 0.6]])
+      return t.finish(0.45)
+    }
+    case 'skill.fall': {
+      const t = new Track(rate, 0.7)
+      t.tone(0, hz(G5), 0.42, 0.4, { harmonics: SOFT, attack: 0.01, release: 0.15, glideTo: hz(G4 - 5) })
+      t.tone(0.55, 110, 0.03, 0.6, { attack: 0.002, release: 0.08 })
+      return t.finish(0.35)
+    }
+    case 'skill.sled': {
+      // Runners hiss over snow, a few sleigh bells on the sled.
+      const t = new Track(rate, 0.9)
+      t.noise(0, 0.8, 0.5, r, { lp: 5000, hp: 1600, shape: (p) => Math.min(1, p * 10) * (1 - p) ** 2 })
+      for (let i = 0; i < 3; i++) t.jingle(i * 0.09, 0.3 - i * 0.07, r)
+      return t.finish(0.4)
+    }
+    case 'skill.thud': {
+      // Sled into a fir, snowman or fence: soft thump with a snow puff.
+      const t = new Track(rate, 0.35)
+      t.tone(0, 150, 0.05, 0.9, { attack: 0.002, release: 0.1, glideTo: 90 })
+      t.noise(0, 0.2, 0.45, r, { lp: 2200, hp: 250, shape: (p) => (1 - p) ** 3 })
+      return t.finish(0.5)
+    }
+    case 'skill.holeIn': {
+      const t = new Track(rate, 1.3)
+      t.tone(0, 300, 0.05, 0.7, { attack: 0.002, release: 0.08, glideTo: 140 })
+      ;[G5, C6, E6, G6].forEach((n, i) => t.bell(0.12 + i * 0.08, hz(n), 0.6, 0.3))
+      for (let i = 0; i < 4; i++) t.jingle(0.15 + i * 0.09, 0.3, r)
+      return t.finish(0.6)
+    }
+    case 'skill.finish': {
+      const t = new Track(rate, 1.3)
+      t.bell(0, hz(G5), 0.6, 0.25)
+      t.bell(0.12, hz(C6), 0.6, 0.25)
+      t.bell(0.24, hz(E6), 0.7, 0.5)
+      t.bell(0.24, hz(C6), 0.35, 0.45)
+      return t.finish(0.55)
     }
     case 'phone.duelResult': {
       const t = new Track(rate, 0.8)

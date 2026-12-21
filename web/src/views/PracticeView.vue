@@ -16,6 +16,9 @@
         <span class="sub">{{ attemptsText(g.id, PRACTICE_ATTEMPTS[g.id]) }} · {{ g.rules }}</span>
       </button>
     </div>
+    <button type="button" class="t-btn sound" data-testid="practice-sound" :aria-pressed="sound.enabled" @click="toggleSound">
+      {{ sound.enabled ? '🔊 Ton an' : '🔇 Ton aus' }}
+    </button>
     <RouterLink to="/" class="back">Zurück zum Start</RouterLink>
   </main>
 
@@ -26,6 +29,7 @@
         <strong>{{ SKILL_GAMES[game].title }}</strong>
       </div>
       <span class="count">{{ SKILL_GAMES[game].attempt[0] }} {{ Math.min(progress.attempts.length + 1, attempts) }}/{{ attempts }}</span>
+      <button type="button" class="close" :aria-label="sound.enabled ? 'Ton aus' : 'Ton an'" @click="toggleSound">{{ sound.enabled ? '🔊' : '🔇' }}</button>
       <span class="score" data-testid="practice-score">{{ pointsText(progress.score) }}</span>
     </header>
     <div class="stage">
@@ -56,12 +60,20 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { SkillGameId, SkillProgress } from '../components/skill/contract'
 import { SKILL_GAMES, attemptsText, skillGameComponent } from '../components/skill/registry'
+import { useSoundSettings } from '../audio'
+import { sfx } from '../components/skill/sfx'
 import '../components/table/table.css'
 
 /** Same attempt counts as in the evening (GameRules: TargetThrow 3, CookieFlick 3, BaublePong 6, SledGolf 2). */
 const PRACTICE_ATTEMPTS: Record<SkillGameId, number> = { targetThrow: 3, cookieFlick: 3, baublePong: 6, sledGolf: 2 }
 
 const games = Object.values(SKILL_GAMES)
+// Same sound settings as the phone controller (on/off and volume are shared).
+const { settings: sound, update: updateSound } = useSoundSettings('phone')
+function toggleSound() {
+  updateSound({ enabled: !sound.value.enabled })
+  if (sound.value.enabled) sfx('hit')
+}
 const instant = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 
 const game = ref<SkillGameId | null>(null)
@@ -85,6 +97,7 @@ function onProgress(p: SkillProgress) {
 }
 
 function onFinish(p: SkillProgress) {
+  sfx('finish', 1, 0.5)
   finished.value = { score: p.score, attempts: [...p.attempts] }
   progress.value = finished.value
 }
@@ -134,6 +147,10 @@ h1 {
   font-weight: 400;
   line-height: 1.3;
   opacity: 0.8;
+}
+.sound {
+  min-height: 48px;
+  padding: 0 1.2rem;
 }
 .back {
   color: var(--gold-light);

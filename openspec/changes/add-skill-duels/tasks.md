@@ -22,3 +22,4 @@
 - [x] 4.1 Playwright: Zielwurf mit zwei Handys und mit iPad-Übergabe; `duelDriver.ts` erweitert; `evening.spec.ts` grün; Screenshots
 - [x] 4.2 `docs/spielanleitung.md`, `docs/game-design.md`, `docs/status.md` (Gerätetests getrennt)
 - [x] 4.3 Übungsseite `/ueben` (TU-20) mit Link auf der Startseite, Playwright `practice.spec.ts`
+- [x] 4.4 Spielgeräusche (CO-09): `skill.*` in `audio/synth.ts`, Ereignisse aus der Physik (`cookieEvents`, `sledEvents`, `toss().events`) mit Vitest, Ton-Schalter auf `/ueben`, Playwright prüft das Klang-Protokoll

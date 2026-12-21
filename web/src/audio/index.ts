@@ -24,7 +24,8 @@ declare global {
 }
 
 export const BOARD_SOUNDS = ALL_SOUNDS.filter((id) => !id.startsWith('phone.'))
-export const PHONE_SOUNDS = ALL_SOUNDS.filter((id) => id.startsWith('phone.'))
+/** Phone: its own cues plus the skill games it plays. The board prewarms the skill games too (hand-over). */
+export const PHONE_SOUNDS = ALL_SOUNDS.filter((id) => id.startsWith('phone.') || id.startsWith('skill.'))
 
 let output: SoundOutput | null = null
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import type { SkillGameEmits, SkillGameProps } from './contract'
-import { course, hz, maxPull, points, shoot, strokeCap, type Point } from './sledGolf'
+import { course, hz, maxPull, points, shoot, sledEvents, strokeCap, type Point } from './sledGolf'
+import { sfx } from './sfx'
 
 const props = defineProps<SkillGameProps>()
 const emit = defineEmits<SkillGameEmits>()
@@ -100,6 +101,10 @@ function release(e: PointerEvent) {
   overshot.value = false
   const earned = points(++strokes.value, shot.holed)
   moving.value = true
+  sfx('sled', 0.4 + 0.6 * Math.min(1, Math.hypot(pull.x, pull.y) / maxPull))
+  const thuds = sledEvents(shot.path)
+  let heard = 0
+  let ended = false
   const start = performance.now()
   const duration = (shot.path.length - 1) * 1000 / hz
 
@@ -107,6 +112,15 @@ function release(e: PointerEvent) {
     const skip = props.instant || reduced.matches
     const elapsed = skip ? Infinity : Math.max(0, now - start)
     const i = Math.min(shot.path.length - 1, Math.floor(elapsed * hz / 1000))
+    if (!skip) {
+      for (const t of thuds) if (t.index >= heard && t.index <= i) sfx('thud', t.gain)
+      heard = i + 1
+    }
+    if (!ended && elapsed >= duration) {
+      ended = true
+      if (shot.holed) sfx('holeIn')
+      else if (earned === 0) sfx('miss')
+    }
     const pos = shot.path[i]!
     const prev = shot.path[i - 1]
     if (prev) angle.value = Math.atan2(pos.x - prev.x, prev.y - pos.y) * 180 / Math.PI

@@ -20,8 +20,8 @@ export interface SoundOutput {
   /** Render the given sounds ahead of time, spread over idle timer tasks. */
   prewarm(ids: readonly SoundId[]): void
   apply(settings: SoundSettings): void
-  /** Plays `sound` in `at` seconds. Dropped silently while muted or not yet unlocked. */
-  play(sound: SoundId, at?: number): void
+  /** Plays `sound` in `at` seconds at `gain` (0–1, default 1). Dropped silently while muted or not yet unlocked. */
+  play(sound: SoundId, at?: number, gain?: number): void
   /** Stops sounds that are scheduled but have not started yet. */
   cancelScheduled(): void
 }
@@ -35,6 +35,7 @@ export function isSoundTestMode(nav: { webdriver?: boolean } | undefined, search
 export interface LoggedCue {
   sound: SoundId
   at: number
+  gain?: number
 }
 
 /** Test double: never touches Web Audio, only logs what would play (respecting mute). */
@@ -47,8 +48,8 @@ export class RecordingOutput implements SoundOutput {
   apply(settings: SoundSettings) {
     this.enabled = settings.enabled
   }
-  play(sound: SoundId, at = 0) {
-    if (this.enabled) this.log.push({ sound, at })
+  play(sound: SoundId, at = 0, gain = 1) {
+    if (this.enabled) this.log.push(gain === 1 ? { sound, at } : { sound, at, gain })
   }
   cancelScheduled() {}
 }
@@ -137,13 +138,17 @@ export class WebAudioOutput implements SoundOutput {
     this.syncAmbient()
   }
 
-  play(sound: SoundId, at = 0): void {
+  play(sound: SoundId, at = 0, gain = 1): void {
     const ctx = this.ctx
-    if (!ctx || !this.bus || !this.settings.enabled || ctx.state !== 'running') return
+    if (!ctx || !this.bus || !this.settings.enabled || ctx.state !== 'running' || gain <= 0) return
     try {
       const src = ctx.createBufferSource()
       src.buffer = this.buffer(ctx, sound)
-      src.connect(this.bus)
+      if (gain < 1) {
+        const g = ctx.createGain()
+        g.gain.value = gain
+        src.connect(g).connect(this.bus)
+      } else src.connect(this.bus)
       src.start(ctx.currentTime + Math.max(0, at))
       if (at > 0) {
         this.scheduled.add(src)

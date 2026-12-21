@@ -47,6 +47,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import type { CommandResult, GameCommand } from '../../net/commands'
 import type { SkillGameId, SkillProgress } from './contract'
 import { SKILL_GAMES, skillGameComponent } from './registry'
+import { sfx } from './sfx'
 
 const props = defineProps<{
   game: SkillGameId
@@ -86,6 +87,7 @@ function onProgress(p: SkillProgress) {
 
 async function onFinish(p: SkillProgress) {
   if (finished.value) return
+  sfx('finish', 1, 0.5)
   finished.value = { score: p.score, attempts: [...p.attempts] }
   progress.value = finished.value
   const cmd: GameCommand = { type: 'SubmitSkillResult', taskId: props.taskId, round: props.round, seat: props.seat, score: p.score, attemptPoints: [...p.attempts] }

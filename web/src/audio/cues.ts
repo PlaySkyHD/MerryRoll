@@ -39,7 +39,25 @@ export type BoardSound =
 
 export type PhoneSound = 'turn' | 'inputOpen' | 'sent' | 'duelResult'
 
-export type SoundId = BoardSound | `phone.${PhoneSound}`
+/** Sounds of the skill games (phone, iPad hand-over and the practice page). */
+export type SkillSound =
+  | 'whoosh'
+  | 'splat'
+  | 'hit'
+  | 'bullseye'
+  | 'miss'
+  | 'clink'
+  | 'cup'
+  | 'bounce'
+  | 'slide'
+  | 'bump'
+  | 'fall'
+  | 'sled'
+  | 'thud'
+  | 'holeIn'
+  | 'finish'
+
+export type SoundId = BoardSound | `phone.${PhoneSound}` | `skill.${SkillSound}`
 
 /** One sound, `at` seconds after the view arrived. */
 export interface Cue {

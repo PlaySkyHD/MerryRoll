@@ -52,3 +52,12 @@ it('can clear the triangle with six aimed flicks', () => {
   expect(game.score).toBe(6)
   expect(game.mugs).toEqual([])
 })
+
+it('marks table bounces and rim strikes on the path for the sounds', () => {
+  const bounce = toss(startGame(9), 0, 410)
+  expect(bounce.events.map((e) => e.kind)).toEqual(['bounce'])
+  expect(bounce.path[bounce.events[0]!.index]!.y).toBe(0)
+  const rim = toss(startGame(123), 96, 715)
+  expect(rim.events[0]!.kind).toBe('rim')
+  expect(toss(startGame(123), 0, 720).events).toEqual([])
+})

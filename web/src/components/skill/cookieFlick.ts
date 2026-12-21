@@ -105,6 +105,36 @@ export function simulate(shot: Cookie[], seed: number): Cookie[][] {
   return frames
 }
 
+export type CookieEvent = { frame: number; kind: 'bump' | 'bounce' | 'fall'; gain: number }
+
+/**
+ * Sound moments of a simulated flick: cookies knocking together, a cookie bouncing off the side
+ * or back rail and a cookie tipping over the far edge. Friction slows a cookie by at most
+ * ~8 per frame, so a larger velocity change is a hit; `gain` grows with it.
+ */
+export function cookieEvents(frames: readonly Cookie[][]): CookieEvent[] {
+  const out: CookieEvent[] = []
+  for (let f = 1; f < frames.length; f++) {
+    const prev = frames[f - 1]!, now = frames[f]!
+    const seen = new Set<CookieEvent['kind']>()
+    now.forEach((c, i) => {
+      const p = prev[i]
+      if (!p) return
+      if (c.y < 0 && p.y >= 0) seen.add('fall')
+      if (c.y < 0) return
+      const dv = Math.hypot(c.vx - p.vx, c.vy - p.vy)
+      if (dv <= 25) return
+      const wall = c.x <= radius || c.x >= width - radius || c.y >= height - radius
+      const kind = wall ? 'bounce' : 'bump'
+      if (seen.has(kind)) return
+      seen.add(kind)
+      out.push({ frame: f, kind, gain: Math.min(1, 0.3 + dv / 900) })
+    })
+    if (seen.has('fall')) out.push({ frame: f, kind: 'fall', gain: 1 })
+  }
+  return out
+}
+
 export interface Sample {
   x: number
   y: number

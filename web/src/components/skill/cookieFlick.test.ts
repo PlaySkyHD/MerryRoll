@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { score, simulate, sugarSpill, flick } from './cookieFlick'
+import { describe, expect, it } from 'vitest'
+import { cookieEvents, score, simulate, sugarSpill, flick } from './cookieFlick'
 
 it('scores the centres in throw order, including zeros for short and fallen cookies', () => {
   const cookies = [0, 64, 134, 211, 292, -1].map(y => ({ x: 200, y, vx: 0, vy: 0 }))
@@ -53,4 +53,24 @@ it('uses only the final 80 ms and ignores paused or backward releases', () => {
   expect(flick([{ x: 100, y: 500, t: 0 }, ...end])).toEqual(shot)
   expect(flick([...end, { x: 210, y: 360, t: 400 }])).toBeNull()
   expect(flick([{ x: 200, y: 400, t: 0 }, { x: 200, y: 440, t: 80 }])).toBeNull()
+})
+
+describe('cookieEvents (sounds)', () => {
+  it('reports a bump when a flicked cookie hits a resting one, a bounce off the side and a fall over the edge', () => {
+    const resting = { x: 200, y: 250, vx: 0, vy: 0 }
+    const bumpFrames = simulate([resting, { x: 200, y: 478, vx: 0, vy: -1100 }], 1)
+    const bump = cookieEvents(bumpFrames)
+    expect(bump.filter((e) => e.kind === 'bump')).toHaveLength(1)
+    expect(bump.find((e) => e.kind === 'bump')!.gain).toBeGreaterThan(0.2)
+
+    const side = cookieEvents(simulate([{ x: 200, y: 478, vx: -900, vy: -300 }], 1))
+    expect(side.map((e) => e.kind)).toContain('bounce')
+
+    const over = cookieEvents(simulate([{ x: 200, y: 478, vx: 0, vy: -1150 }], 1))
+    expect(over.map((e) => e.kind)).toEqual(['fall'])
+  })
+
+  it('stays silent for a cookie that just slides to rest', () => {
+    expect(cookieEvents(simulate([{ x: 200, y: 478, vx: 0, vy: -500 }], 1))).toEqual([])
+  })
 })

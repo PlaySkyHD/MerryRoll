@@ -45,6 +45,8 @@ export function toss(game: Game, right: number, up: number) {
     z = 0
   const path = [{ x, y, z }]
   let hit: Position | undefined
+  /** Path indices of table bounces and rim strikes (for the sounds). */
+  const events: { index: number; kind: 'bounce' | 'rim' }[] = []
   let deflected = false
   let bounced = false
   while (true) {
@@ -64,11 +66,13 @@ export function toss(game: Game, right: number, up: number) {
         vz = (z - rim.z) * 4
         vy = 1.6
         deflected = true
+        events.push({ index: path.length - 1, kind: 'rim' })
       }
     }
     if (y <= 0) {
       if (bounced || deflected || z > 6.6 || Math.abs(x) > 2.5) break
       bounced = true
+      events.push({ index: path.length - 1, kind: 'bounce' })
       y = 0
       vy = 4.1
       vx *= 0.7
@@ -82,5 +86,5 @@ export function toss(game: Game, right: number, up: number) {
     score: game.score + points,
     attempts: [...game.attempts, points],
   }
-  return { path, hit, next }
+  return { path, hit, next, events }
 }

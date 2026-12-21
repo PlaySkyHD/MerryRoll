@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { points, course, shoot, type Point } from './sledGolf'
+import { points, course, shoot, sledEvents, type Point } from './sledGolf'
 
 it('scores completed holes and ends a miss on stroke four', () => {
   expect(points(1, true)).toBe(4)
@@ -66,4 +66,13 @@ it.each<[number, string, Point, Point]>([
   const shot = shoot(hole, hole.start, first)
   expect(shot.holed).toBe(false)
   expect(shoot(hole, shot.end, second).holed).toBe(true)
+})
+
+it('reports a thud for each bounce, louder when faster, and none on a straight run', () => {
+  const open = { ...pass, walls: [], obstacles: [], goal: { x: -100, y: -100 } }
+  expect(sledEvents(shoot(open, origin, { x: 0, y: 30 }).path)).toEqual([])
+  const fence = sledEvents(shoot(pass, { x: 90, y: 255 }, { x: 0, y: 40 }).path)
+  expect(fence).toHaveLength(1)
+  const hard = sledEvents(shoot(pass, { x: 90, y: 300 }, { x: 0, y: 94 }).path)
+  expect(hard[0]!.gain).toBeGreaterThan(fence[0]!.gain)
 })

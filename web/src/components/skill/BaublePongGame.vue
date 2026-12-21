@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, useId, watch } from 'vue'
 import type { SkillGameProps, SkillGameEmits } from './contract'
 import { HZ, RIM, RADIUS, startGame, toss } from './baublePong'
+import { sfx } from './sfx'
 
 const props = defineProps<SkillGameProps>()
 const emit = defineEmits<SkillGameEmits>()
@@ -117,9 +118,24 @@ function release(e: PointerEvent) {
   const factor = 1000 / dt / Math.min(1.35, board.value!.clientHeight / 667)
   const shot = toss(game.value, dx * factor, dy * factor)
   playing.value = true
+  sfx('whoosh', 0.8)
   const start = performance.now()
+  let heard = 0
+  let landed = false
   function play(now: number) {
     const index = Math.max(0, Math.floor(((now - start) * HZ) / 1000))
+    const live = !props.instant && !motion.matches
+    if (live) {
+      for (const ev of shot.events) if (ev.index >= heard && ev.index <= index) sfx(ev.kind === 'rim' ? 'clink' : 'bounce', 0.7)
+      heard = index + 1
+    }
+    if (!landed && (index >= shot.path.length || !live)) {
+      landed = true
+      if (shot.hit) {
+        sfx('cup')
+        sfx('hit', 0.9, live ? 0.3 : 0)
+      } else sfx('miss', 0.8)
+    }
     const point = shot.path[index]
     const after = (index - shot.path.length) / HZ
     if (!props.instant && !motion.matches && (point || (shot.hit && after < HIT_TIME))) {

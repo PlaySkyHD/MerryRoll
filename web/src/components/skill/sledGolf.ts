@@ -81,6 +81,27 @@ export const cupRadius = 15
 /** …and slower than this (full power is 470), or it rushes over the cup like a putt that is too hard. */
 export const cupSpeed = 260
 
+/**
+ * Bounces along a played path (for the thud sound): wherever the direction turns by more than 25°
+ * while the sled is still moving. `gain` grows with the speed before the turn (full power ≈ 1).
+ */
+export function sledEvents(path: readonly Point[]): { index: number; gain: number }[] {
+  const out: { index: number; gain: number }[] = []
+  // Last real movement (a bounce tick can leave the sled nearly in place).
+  let last: { x: number; y: number; len: number } | null = null
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!, c = path[i]!
+    const vx = c.x - a.x, vy = c.y - a.y
+    const len = Math.hypot(vx, vy)
+    if (len < 0.05) continue
+    if (last && vx * last.x + vy * last.y < Math.cos((25 * Math.PI) / 180) * len * last.len) {
+      out.push({ index: i - 1, gain: Math.min(1, 0.25 + last.len / 4) })
+    }
+    last = { x: vx, y: vy, len }
+  }
+  return out
+}
+
 /** Resolve the entire shot before rendering. Drag is release minus pointer-down. */
 export function shoot(hole: Course, start: Point, drag: Point) {
   const scale = -5 * Math.min(1, maxPull / Math.hypot(drag.x, drag.y))

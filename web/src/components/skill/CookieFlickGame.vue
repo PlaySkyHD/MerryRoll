@@ -2,9 +2,10 @@
 import { computed, onUnmounted, ref, shallowRef, useId, watch } from 'vue'
 import { mulberry32, type SkillGameEmits, type SkillGameProps } from './contract'
 import {
-  flick, fps, radius, score, simulate, sugarSpill, width, zones,
+  cookieEvents, flick, fps, radius, score, simulate, sugarSpill, width, zones,
   type Cookie, type Sample,
 } from './cookieFlick'
+import { sfx } from './sfx'
 
 const props = defineProps<SkillGameProps>()
 const emit = defineEmits<SkillGameEmits>()
@@ -76,10 +77,17 @@ function release(event: PointerEvent) {
 
   const frames = simulate([...cookies.value, { ...launch.value, ...velocity }], props.seed)
   moving.value = true
+  sfx('slide')
+  const events = cookieEvents(frames)
+  let heard = 0
   const started = performance.now()
   const instant = props.instant || matchMedia('(prefers-reduced-motion: reduce)').matches
   function play(now: number) {
     const index = Math.max(0, Math.floor((now - started) * fps / 1000))
+    if (!instant) {
+      for (const ev of events) if (ev.frame >= heard && ev.frame <= index) sfx(ev.kind, ev.gain)
+      heard = index + 1
+    }
     if (!instant && index < frames.length - 1) {
       cookies.value = frames[index]!
       frame = requestAnimationFrame(play)
@@ -88,6 +96,7 @@ function release(event: PointerEvent) {
     cookies.value = frames.at(-1)!
     moving.value = false
     const progress = score(cookies.value)
+    if (progress.score > result.value.score) sfx('hit', 0.7)
     result.value = progress
     emit('progress', progress)
     if (!remaining.value) emit('finish', progress)

@@ -35,6 +35,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { mulberry32, type SkillGameEmits, type SkillGameProps } from './contract'
+import { sfx } from './sfx'
 import { isThrow, landing, progressOf, RINGS, swipeFromSamples, throwVerdict, windLabel, winds, type Landing } from './targetThrow'
 
 const props = defineProps<SkillGameProps>()
@@ -142,6 +143,7 @@ function throwBall(land: Landing) {
     y: Math.max(12, Math.min(H - 12, L.cy - land.y * L.R)),
   }
   phase.value = 'flying'
+  sfx('whoosh')
   flight = { from: { x: L.ballX, y: L.ballY }, to, start: performance.now(), dur: props.instant ? 0 : 620, land }
   later(() => land && settle(), props.instant ? 0 : 620)
 }
@@ -165,6 +167,8 @@ function settle() {
     }),
   })
   phase.value = 'splat'
+  sfx('splat')
+  sfx(land.points >= 10 ? 'bullseye' : land.points > 0 ? 'hit' : 'miss', 1, 0.08)
   points.value = [...points.value, land.points]
   popup.value = { key: points.value.length, points: land.points, text: throwVerdict(land) }
   const p = progressOf(points.value)

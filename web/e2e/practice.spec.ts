@@ -1,6 +1,6 @@
 /**
  * Practice page /ueben (TU-20): every skill game opens on an iPhone SE sized phone, the Zielwurf can be
- * played to the end with „Nochmal“, and the page never talks to the game API.
+ * played to the end with „Nochmal“ and its sounds (in test mode only logged), and the page never talks to the game API.
  * Screenshots for review go to /tmp/merryroll-skill (SKILL_SHOTS).
  */
 import { mkdirSync } from 'node:fs'
@@ -42,6 +42,8 @@ test('practice the skill games alone on a phone', async ({ page }) => {
   await expect(page.getByTestId('practice-done')).toBeVisible({ timeout: 10_000 })
   await expect(page.getByTestId('practice-done')).toContainText('Fertig!')
   await page.screenshot({ path: `${SHOTS}/practice-375-done.png` })
+  const sounds = await page.evaluate(() => (window.__soundLog ?? []).map((c) => c.sound))
+  expect(sounds).toEqual(expect.arrayContaining(['skill.whoosh', 'skill.splat', 'skill.finish']))
   await page.getByTestId('practice-again').click()
   await expect(page.getByTestId('practice-done')).toHaveCount(0)
   await expect(page.getByTestId('practice-score')).toHaveText('0 Punkte')
