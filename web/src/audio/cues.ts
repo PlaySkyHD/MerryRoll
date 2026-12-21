@@ -36,7 +36,7 @@ export type BoardSound =
   | 'pause'
   | 'resume'
 
-export type PhoneSound = 'turn' | 'inputOpen' | 'sent'
+export type PhoneSound = 'turn' | 'inputOpen' | 'sent' | 'duelResult'
 
 export type SoundId = BoardSound | `phone.${PhoneSound}`
 
@@ -175,6 +175,11 @@ export function countdownCue(prevSeconds: number | null, seconds: number, runnin
 /**
  * Quiet phone cues (CO-04): own turn, a new input, own submission arrived.
  * Pantomime terms and missions never sound – nothing secret leaks.
+ *
+ * Duels: a new open round for a duelist (`inputOpen`), own tip or snowball pick accepted
+ * (`sent`), a resolved round (`duelResult`, same sound for everyone and every outcome).
+ * Deliberately silent: the reaction GO and the own reaction tap – the phones lie next to
+ * each other and a neighbour's beep must not trigger (or warn) the other duelist.
  */
 export function phoneCues(prev: PlayerView | null, next: PlayerView): PhoneSound[] {
   if (!prev || next.version <= prev.version) return []
@@ -189,6 +194,15 @@ export function phoneCues(prev: PlayerView | null, next: PlayerView): PhoneSound
     (prev.mySubmission?.taskId !== sub.taskId || prev.mySubmission.value !== sub.value)
   ) {
     out.push('sent')
+  }
+  const pd = prev.duel
+  const nd = next.duel
+  if (nd && pd?.taskId === nd.taskId) {
+    if (nd.role === 'Duelist' && nd.canSubmit && nd.round !== pd.round) out.push('inputOpen')
+    if (nd.myTip !== null && nd.myTip !== pd.myTip) out.push('sent')
+    if (nd.format === 'SnowballDuel' && nd.mySubmission && !pd.mySubmission) out.push('sent')
+    const resolved = (d: typeof nd) => d.rounds.filter((r) => r.outcome !== 'Aborted').length
+    if (resolved(nd) > resolved(pd)) out.push('duelResult')
   }
   return out
 }

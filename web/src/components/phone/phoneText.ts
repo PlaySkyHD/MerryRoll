@@ -2,7 +2,16 @@
  * Pure helpers for the phone controller (/play): texts and input normalisation.
  * No Vue, no three.js – keeps the phone bundle small and the logic unit-testable.
  */
-import type { Figure, InputKind, MinigameFormat, PlayerView } from '../../types/views'
+import type {
+  DuelFormat,
+  DuelRound,
+  Figure,
+  InputKind,
+  MinigameFormat,
+  PlayerDuelView,
+  PlayerView,
+  SnowballSpot,
+} from '../../types/views'
 
 export interface StatusText {
   title: string
@@ -34,7 +43,7 @@ export function waitingStatus(v: StatusSource): StatusText {
       return { title: 'Minispiel!', detail: 'Die Aufgabe wird gerade am iPad erklärt.' }
     case 'GroupInput':
       if (v.minigameFormat === 'ReactionDuel' || v.minigameFormat === 'SnowballDuel' || v.minigameFormat === 'TableDuel')
-        return { title: 'Duell!', detail: 'Duell – Anzeige folgt. Schau aufs iPad.' }
+        return { title: 'Duell!', detail: 'Zwei treten gegeneinander an – schau aufs iPad.' }
       if (v.minigameFormat === 'WouldRather')
         return { title: 'Abstimmung auf Papier', detail: 'Diesmal wird am Tisch auf Zetteln abgestimmt.' }
       if (v.minigameFormat === 'Estimate' || v.minigameFormat === 'FinalQuiz')
@@ -127,3 +136,136 @@ export function normalizeCode(raw: string): string {
     .slice(0, 6)
 }
 
+
+// ---------- Duels (CO-05 … CO-07) ----------
+
+export const DUEL_NAMES: Record<DuelFormat, string> = {
+  ReactionDuel: 'Reaktionsduell',
+  SnowballDuel: 'Schneeballduell hinter dem Fass',
+  TableDuel: 'Tischduell',
+}
+
+export const SPOTS: readonly SnowballSpot[] = ['Left', 'Top', 'Right']
+
+const SPOT_LABEL: Record<SnowballSpot, string> = { Left: 'Links', Top: 'Oben', Right: 'Rechts' }
+
+export function spotLabel(spot: SnowballSpot | null): string {
+  return spot ? SPOT_LABEL[spot] : '–'
+}
+
+const nameOf = (names: readonly string[], seat: number | null) =>
+  seat === null ? '' : (names[seat] ?? `Platz ${seat + 1}`)
+
+const stars = (n: number) => (n === 1 ? '1 Stern' : `${n} Sterne`)
+
+export interface DuelHeader {
+  kicker: string
+  title: string
+  detail: string
+}
+
+/** Headline of the duel screen for this seat (before the decision). */
+export function duelHeader(duel: PlayerDuelView, names: readonly string[]): DuelHeader {
+  const kicker = DUEL_NAMES[duel.format] + (duel.doubled ? ' · Schneesturm: doppelte Sterne' : '')
+  const [a, b] = [nameOf(names, duel.seats[0] ?? null), nameOf(names, duel.seats[1] ?? null)]
+  if (duel.role === 'Spectator') {
+    const tipStars = stars(duel.doubled ? 2 : 1)
+    if (duel.canTip)
+      return {
+        kicker,
+        title: 'Wer gewinnt das Duell?',
+        detail: `${a} gegen ${b}. Richtiger Tipp: ${tipStars}. Du kannst bis zum Start umentscheiden.`,
+      }
+    return {
+      kicker,
+      title: duel.myTip === null ? 'Kein Tipp abgegeben' : `Dein Tipp: ${nameOf(names, duel.myTip)}`,
+      detail: duel.tipsLocked ? `Tipps sind gesperrt. ${a} gegen ${b} – schau aufs iPad.` : `${a} gegen ${b} – schau aufs iPad.`,
+    }
+  }
+  const opp = nameOf(names, duel.opponentSeat)
+  const title = `Du bist im Duell gegen ${opp}`
+  switch (duel.format) {
+    case 'ReactionDuel':
+      return { kicker, title, detail: 'Warte auf „JETZT!“ und tippe dann so schnell du kannst. Wer zuerst 2 Runden gewinnt, siegt.' }
+    case 'SnowballDuel':
+      return { kicker, title, detail: `Du entscheidest, wo du hinter deinem Fass rauskommst und wohin du wirfst. Wer ${opp} trifft, ohne selbst getroffen zu werden, gewinnt.` }
+    case 'TableDuel':
+      return { kicker, title, detail: 'Spielt es am Tisch aus – das iPad entscheidet.' }
+  }
+}
+
+/** Running score, e.g. „Papa 1 : 0 Mama“ (reaction duel), else null. */
+export function duelScore(duel: PlayerDuelView, names: readonly string[]): string | null {
+  if (duel.format !== 'ReactionDuel') return null
+  const [a, b] = duel.seats
+  return `${nameOf(names, a ?? null)} ${duel.roundWins[0] ?? 0} : ${duel.roundWins[1] ?? 0} ${nameOf(names, b ?? null)}`
+}
+
+/** Result of one resolved round from the view of `me` (duelist or spectator). */
+export function duelRoundText(round: DuelRound, format: DuelFormat, me: number, names: readonly string[]): StatusText {
+  if (round.outcome === 'Aborted') return { title: 'Runde abgebrochen', detail: 'Die Spielleitung startet die Runde neu.' }
+  const self = round.entries.find((e) => e.seat === me) ?? null
+  const other = self ? (round.entries.find((e) => e.seat !== me) ?? null) : null
+  const name = (seat: number) => (seat === me ? 'Du' : nameOf(names, seat))
+  const winner = round.winnerSeat
+  if (format === 'ReactionDuel') {
+    const ms = (e: { reactionMs: number | null; falseStart: boolean }) => (e.falseStart ? 'zu früh' : `${e.reactionMs} ms`)
+    const detail = round.entries.map((e) => `${name(e.seat)}: ${ms(e)}`).join(' · ')
+    if (winner === null)
+      return { title: round.entries.every((e) => e.falseStart) ? 'Beide zu früh – nochmal!' : 'Gleich schnell – nochmal!', detail }
+    return { title: winner === me ? 'Runde an dich!' : `Runde an ${nameOf(names, winner)}`, detail }
+  }
+  // Snowball
+  const detail = round.entries
+    .map((e) => `${name(e.seat)}: raus ${spotLabel(e.peek)}, Wurf ${spotLabel(e.throw)}`)
+    .join(' · ')
+  if (winner === null) {
+    const both = round.entries.every((e) => e.hitOpponent)
+    return { title: both ? 'Beide getroffen – nochmal!' : 'Beide daneben – nochmal!', detail }
+  }
+  if (self && other) {
+    return winner === me
+      ? { title: `Treffer! Du hast ${nameOf(names, other.seat)} erwischt.`, detail }
+      : { title: `${nameOf(names, other.seat)} hat dich getroffen!`, detail }
+  }
+  const loser = round.entries.find((e) => e.seat !== winner)?.seat ?? null
+  return { title: `${nameOf(names, winner)} trifft ${nameOf(names, loser)}!`, detail }
+}
+
+export interface DuelRevealText {
+  title: string
+  /** Own stars from this duel, e.g. „+2 ★ für dich“, or null if nothing to say. */
+  award: string | null
+  /** Spectators: whether the tip was right, else null. */
+  tip: string | null
+}
+
+/** Reveal (stage Decided): winner/draw, own stars, tip result. */
+export function duelRevealText(duel: PlayerDuelView, me: number, names: readonly string[]): DuelRevealText {
+  const winner = duel.winnerSeat
+  let title: string
+  switch (duel.outcome) {
+    case 'Winner':
+      title = winner === me ? 'Du hast das Duell gewonnen!' : `${nameOf(names, winner)} gewinnt das Duell!`
+      break
+    case 'Draw':
+      title = 'Unentschieden!'
+      break
+    default:
+      title = 'Duell ohne Wertung beendet'
+  }
+  const award =
+    duel.outcome === 'Cancelled' || duel.myAward === null
+      ? null
+      : duel.myAward > 0
+        ? `+${duel.myAward} ★ für dich`
+        : 'Diesmal kein Stern für dich'
+  let tip: string | null = null
+  if (duel.role === 'Spectator' && duel.outcome !== 'Cancelled') {
+    if (duel.myTip === null) tip = 'Du hattest nicht getippt.'
+    else if (duel.outcome === 'Draw') tip = `Unentschieden – kein Tipp zählt (dein Tipp: ${nameOf(names, duel.myTip)}).`
+    else if (duel.myTip === winner) tip = `Dein Tipp auf ${nameOf(names, duel.myTip)} war richtig!`
+    else tip = `Dein Tipp auf ${nameOf(names, duel.myTip)} lag daneben.`
+  }
+  return { title, award, tip }
+}

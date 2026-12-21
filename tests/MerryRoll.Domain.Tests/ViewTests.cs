@@ -147,4 +147,41 @@ public class ViewTests
         Assert.Equal([b], block.Reveal!.Winners);
         Assert.False(ViewProjector.Player(d.State, "s", spectator).Duel!.CanTip);
     }
+    [Fact]
+    public void Player_duel_view_carries_phone_display_data()
+    {
+        // CO-05/CO-07: figures for the tip buttons, "<Name> hat gewählt", table card, own stars at the reveal.
+        var d = AtOpenDuelRound(TaskKind.SnowballDuel);
+        var (a, b) = (d.State.Task!.Duel!.Seats[0], d.State.Task.Duel.Seats[1]);
+        var spectator = Enumerable.Range(0, 5).First(x => x != a && x != b);
+        var pb = ViewProjector.Player(d.State, "s", b).Duel!;
+        Assert.Equal(new[] { ViewProjector.FigureId(d.State.Players[a].Figure), ViewProjector.FigureId(d.State.Players[b].Figure) }, pb.Figures);
+        Assert.False(pb.OpponentSubmitted);
+        Assert.Null(pb.Card);
+        Assert.False(pb.Doubled);
+        Assert.Null(pb.MyAward);
+
+        d.Do(new SubmitSnowball("mg1", 1, a, SnowballSpot.Top, SnowballSpot.Right), Actor.ForSeat(a));
+        Assert.True(ViewProjector.Player(d.State, "s", b).Duel!.OpponentSubmitted);
+        Assert.False(ViewProjector.Player(d.State, "s", a).Duel!.OpponentSubmitted);
+        Assert.False(ViewProjector.Player(d.State, "s", spectator).Duel!.OpponentSubmitted);
+
+        // a hits b (b peeks Right), b misses: a wins.
+        d.Do(new SubmitSnowball("mg1", 1, b, SnowballSpot.Right, SnowballSpot.Left), Actor.ForSeat(b));
+        Assert.Equal(Phase.GroupReveal, d.State.Phase);
+        Assert.Equal(d.State.Rules.MinigameStarsPerWinner, ViewProjector.Player(d.State, "s", a).Duel!.MyAward);
+        Assert.Equal(0, ViewProjector.Player(d.State, "s", b).Duel!.MyAward);
+        Assert.Equal(0, ViewProjector.Player(d.State, "s", spectator).Duel!.MyAward);
+    }
+
+    [Fact]
+    public void Player_duel_view_shows_the_table_card()
+    {
+        var d = new GameDriver(GameRules.Default with { MinigameOrder = [TaskKind.TableDuel] },
+            TestContent.Library with { TableDuels = [new TableDuelCard("td-1", "Plätzchen-Turm", "Stapelt!", "Plätzchen")] });
+        d.Start();
+        d.PlayRound(1);
+        var a = d.State.Task!.Duel!.Seats[0];
+        Assert.Equal(new TableDuelCardView("td-1", "Plätzchen-Turm", "Stapelt!", "Plätzchen"), ViewProjector.Player(d.State, "s", a).Duel!.Card);
+    }
 }

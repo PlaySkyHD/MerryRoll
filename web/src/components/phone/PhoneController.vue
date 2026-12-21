@@ -45,8 +45,18 @@
     </p>
 
     <main v-if="view" class="body">
+      <PhoneDuel
+        v-if="view.duel && view.phase !== 'Paused'"
+        :duel="view.duel"
+        :seat="view.seat"
+        :names="view.seatNames"
+        :online="online"
+        :disabled="!online || state.busy"
+        :send="send"
+      />
+
       <PhoneInput
-        v-if="view.input"
+        v-else-if="view.input"
         :input="view.input"
         :my-submission="view.mySubmission"
         :seat-names="view.seatNames"
@@ -86,6 +96,7 @@ import { useGameConnection } from '../../net/useGameConnection'
 import FigureBadge from './FigureBadge.vue'
 import HoldReveal from './HoldReveal.vue'
 import PhoneInput from './PhoneInput.vue'
+import PhoneDuel from './PhoneDuel.vue'
 import { waitingStatus } from './phoneText'
 import { getSoundOutput, PhoneSoundDirector, useSoundSettings } from '../../audio'
 

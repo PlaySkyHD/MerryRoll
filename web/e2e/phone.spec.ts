@@ -176,10 +176,18 @@ test.describe('phone controller', () => {
     await expect(p0.page.getByTestId('waiting-title')).toHaveText('Du bist dran!')
     await record(...phones)
 
-    // mg2 "Wer würde eher?": all names (including self) as big buttons, choose, then submit.
+    // mg2 is a duel (played in its own test below): every phone shows the duel screen, the host ends it without stars.
     const mg2 = await host.playRoundToMinigame()
-    expect(mg2.minigame?.format).toBe('WouldRather')
-    await host.send({ type: 'OpenMinigameInput', taskId: 'mg2' })
+    expect(mg2.minigame?.format).toBe('SnowballDuel')
+    for (const p of phones) await expect(p.page.getByTestId('duel')).toBeVisible()
+    await host.skipMinigame()
+    await expect(p0.page.getByTestId('waiting-title')).toHaveText('Bescherung läuft')
+    await host.finishGifts()
+
+    // mg3 "Wer würde eher?": all names (including self) as big buttons, choose, then submit.
+    const mg3 = await host.playRoundToMinigame()
+    expect(mg3.minigame?.format).toBe('WouldRather')
+    await host.send({ type: 'OpenMinigameInput', taskId: 'mg3' })
     for (const [i, name] of PLAYERS.map((p) => p.name).entries()) {
       await expect(p0.page.getByTestId(`choice-${i}`)).toHaveText(name)
     }
@@ -188,9 +196,8 @@ test.describe('phone controller', () => {
     await shot(p0.page, 'phone-13-would-rather')
     await p0.page.getByTestId('submit').click()
     await expect(p0.page.getByTestId('my-value')).toHaveText('Mama')
-    await host.send({ type: 'CloseInput', taskId: 'mg2' })
-    await host.send({ type: 'ConfirmMinigame', taskId: 'mg2' })
-    await expect(p0.page.getByTestId('waiting-title')).toHaveText('Bescherung läuft')
+    await host.send({ type: 'CloseInput', taskId: 'mg3' })
+    await host.send({ type: 'ConfirmMinigame', taskId: 'mg3' })
 
     // Privacy: no phone ever showed another seat's value or mission.
     const ownValue = ['1.440', '2.777', '4.321']
@@ -248,8 +255,10 @@ test.describe('phone controller', () => {
   })
 
   test('pantomime: only the performer sees the term', async ({ browser, request, baseURL }) => {
-    const created = (await (await request.post('/api/sessions/trial')).json()) as CreatedSession
+    const created = (await (await request.post('/api/sessions', { data: { replaceExisting: true } })).json()) as CreatedSession
     const host = await HostDriver.attach(baseURL!, created.sessionId, created.hostToken)
+    await host.send({ type: 'ConfigurePlayers', players: PLAYERS.map((p) => ({ ...p, giftCount: 4 })), missionsEnabled: false })
+    await host.send({ type: 'StartGame' })
     const performer = await newPhone(browser, baseURL!)
     const guesser = await newPhone(browser, baseURL!)
     for (const [seat, p] of [performer, guesser].entries()) {
@@ -258,12 +267,8 @@ test.describe('phone controller', () => {
       await expect(p.page.getByTestId('conn-dot')).toHaveClass(/online/)
     }
 
-    // Trial: mg1 Estimate (skip through), then mg2 Pantomime with performer seat 0.
-    await host.playRoundToMinigame()
-    await host.send({ type: 'OpenMinigameInput', taskId: 'mg1' })
-    await host.send({ type: 'CloseInput', taskId: 'mg1' })
-    await host.send({ type: 'ConfirmMinigame', taskId: 'mg1' })
-    const intro = await host.playRoundToMinigame()
+    // Main order: mg1–mg4 skipped (incl. one gift opening), mg5 is the first pantomime with performer seat 0.
+    const intro = await host.advanceTo('mg5')
     expect(intro.minigame?.format).toBe('Pantomime')
     expect(intro.minigame?.performerSeat).toBe(0)
     const term = (await host.secret(0))?.pantomimeTerm
@@ -290,7 +295,7 @@ test.describe('phone controller', () => {
     await page.getByTestId('hold-toggle').click()
 
     await expect(guesser.page.getByTestId('waiting-title')).toHaveText('Minispiel!')
-    await host.send({ type: 'OpenMinigameInput', taskId: 'mg2' })
+    await host.send({ type: 'OpenMinigameInput', taskId: 'mg5' })
     await expect(guesser.page.getByTestId('waiting-title')).toHaveText('Pantomime läuft')
     await expect(page.getByTestId('pantomime')).toBeVisible()
     await shot(guesser.page, 'phone-12-pantomime-guesser')
@@ -301,4 +306,178 @@ test.describe('phone controller', () => {
     await performer.context.close()
     await guesser.context.close()
   })
+
+  test('CO-05/CO-07: snowball duel with two phones and a spectator tip', async ({ browser, request, baseURL }) => {
+    // Trial: mg1 is a snowball duel.
+    const created = (await (await request.post('/api/sessions/trial')).json()) as CreatedSession
+    const host = await HostDriver.attach(baseURL!, created.sessionId, created.hostToken)
+    const intro = await host.playRoundToMinigame()
+    expect(intro.minigame?.format).toBe('SnowballDuel')
+    const [a, b] = intro.minigame!.duel!.seats as [number, number]
+    const watcher = [0, 1, 2, 3, 4].find((x) => x !== a && x !== b)!
+    const names = host.view.players.map((p) => p.name)
+    const pa = await newPhone(browser, baseURL!)
+    const pb = await newPhone(browser, baseURL!)
+    const ps = await newPhone(browser, baseURL!)
+    await joinAny(pa, created.joinCode, a)
+    await joinAny(pb, created.joinCode, b)
+    await joinAny(ps, created.joinCode, watcher)
+
+    // Duelists know their opponent; the spectator tips (and changes the tip) already during the intro.
+    await expect(pa.page.getByTestId('duel-title')).toHaveText(`Du bist im Duell gegen ${names[b]}`)
+    await expect(pb.page.getByTestId('duel-title')).toHaveText(`Du bist im Duell gegen ${names[a]}`)
+    await expect(ps.page.getByTestId('duel-title')).toHaveText('Wer gewinnt das Duell?')
+    await expect(ps.page.getByTestId(`duel-tip-${a}`)).toContainText(names[a]!)
+    await expect(ps.page.getByTestId(`duel-tip-${b}`)).toContainText(names[b]!)
+    await ps.page.getByTestId(`duel-tip-${b}`).click()
+    await expect(ps.page.getByTestId('duel-my-tip')).toHaveText(`Dein Tipp: ${names[b]} ✓`)
+    await ps.page.getByTestId(`duel-tip-${a}`).click()
+    await expect(ps.page.getByTestId('duel-my-tip')).toHaveText(`Dein Tipp: ${names[a]} ✓`)
+    await expect(ps.page.getByTestId(`duel-tip-${a}`)).toHaveAttribute('aria-checked', 'true')
+    await host.waitFor((v) => v.minigame?.duel?.tips.find((t) => t.seat === watcher)?.tipSeat === a)
+    await shot(ps.page, 'phone-20-duel-tip')
+
+    await host.send({ type: 'OpenMinigameInput', taskId: 'mg1' })
+    await expect(pa.page.getByTestId('duel-next')).toContainText('Die anderen tippen gerade')
+    await host.send({ type: 'StartDuelRound', taskId: 'mg1' })
+    // Tips are locked once the first round starts.
+    await expect(ps.page.getByTestId('duel-title')).toHaveText(`Dein Tipp: ${names[a]}`)
+    await expect(ps.page.getByTestId('duel-detail')).toContainText('Tipps sind gesperrt')
+    await expect(ps.page.getByTestId(`duel-tip-${a}`)).toHaveCount(0)
+
+    // Round 1: both miss.
+    await expect(pa.page.getByTestId('snowball-submit')).toBeDisabled()
+    await pa.page.getByTestId('snowball-peek-Left').click()
+    await pa.page.getByTestId('snowball-throw-Top').click()
+    await shot(pa.page, 'phone-21-snowball-pick')
+    await pa.page.getByTestId('snowball-submit').click()
+    await expect(pa.page.getByTestId('snowball-mine')).toContainText('Deine Wahl: raus Links, Wurf Oben')
+    await expect(pa.page.getByTestId('snowball-waiting')).toHaveText(`Warte auf ${names[b]} …`)
+    // The opponent only learns *that* a picked, never what; the spectator sees nothing of it.
+    await expect(pb.page.getByTestId('snowball-opp-ready')).toHaveText(`${names[a]} hat gewählt`)
+    await shot(pb.page, 'phone-22-snowball-opponent-ready')
+    for (const p of [pb, ps]) {
+      const text = await p.page.locator('body').innerText()
+      expect(text).not.toContain('raus Links')
+      expect(text).not.toContain('Wurf Oben')
+    }
+    await pb.page.getByTestId('snowball-peek-Right').click()
+    await pb.page.getByTestId('snowball-throw-Right').click()
+    await pb.page.getByTestId('snowball-submit').click()
+    for (const p of [pa, pb, ps]) await expect(p.page.getByTestId('duel-round-result')).toContainText('Beide daneben – nochmal!')
+    await expect(pa.page.getByTestId('duel-next')).toHaveText('Die nächste Runde startet gleich am iPad.')
+    await shot(pa.page, 'phone-23-snowball-round-result')
+
+    // Round 2: a pops out at the top and throws right, b pops out right: a hits b.
+    await host.send({ type: 'StartDuelRound', taskId: 'mg1' })
+    await expect(pa.page.getByTestId('snowball-pick')).toBeVisible()
+    await expect(pa.page.getByTestId('snowball-peek-Left')).toHaveAttribute('aria-checked', 'false')
+    await pa.page.getByTestId('snowball-peek-Top').click()
+    await pa.page.getByTestId('snowball-throw-Right').click()
+    await pa.page.getByTestId('snowball-submit').click()
+    await pb.page.getByTestId('snowball-peek-Right').click()
+    await pb.page.getByTestId('snowball-throw-Left').click()
+    await pb.page.getByTestId('snowball-submit').click()
+
+    await expect(pa.page.getByTestId('duel-reveal-title')).toHaveText('Du hast das Duell gewonnen!')
+    await expect(pa.page.getByTestId('duel-award')).toHaveText('+2 ★ für dich')
+    await expect(pb.page.getByTestId('duel-reveal-title')).toHaveText(`${names[a]} gewinnt das Duell!`)
+    await expect(pb.page.getByTestId('duel-award')).toHaveText('Diesmal kein Stern für dich')
+    await expect(ps.page.getByTestId('duel-tip-result')).toHaveText(`Dein Tipp auf ${names[a]} war richtig!`)
+    await expect(ps.page.getByTestId('duel-award')).toHaveText('+1 ★ für dich')
+    await shot(pa.page, 'phone-24-duel-reveal-winner')
+    await shot(ps.page, 'phone-25-duel-reveal-tip')
+
+    const before = host.view.players.map((p) => p.stars)
+    await host.send({ type: 'ConfirmMinigame', taskId: 'mg1' })
+    expect(host.view.players[a]!.stars - before[a]!).toBe(2)
+    expect(host.view.players[watcher]!.stars - before[watcher]!).toBe(1)
+    await expect(pa.page.getByTestId('duel')).toHaveCount(0)
+
+    // Cues: round start, confirmed pick, neutral round result.
+    const log = await pa.page.evaluate(() => ((window as unknown as { __soundLog?: { sound: string }[] }).__soundLog ?? []).map((c) => c.sound))
+    expect(log).toEqual(expect.arrayContaining(['phone.inputOpen', 'phone.sent', 'phone.duelResult']))
+
+    await host.stop()
+    for (const p of [pa, pb, ps]) await p.context.close()
+  })
+
+  test('CO-06: reaction duel with GO, a false start and a stale round', async ({ browser, request, baseURL }) => {
+    test.setTimeout(240_000)
+    const created = (await (await request.post('/api/sessions', { data: { replaceExisting: true } })).json()) as CreatedSession
+    const host = await HostDriver.attach(baseURL!, created.sessionId, created.hostToken)
+    await host.send({ type: 'ConfigurePlayers', players: PLAYERS.map((p) => ({ ...p, giftCount: 4 })), missionsEnabled: false })
+    await host.send({ type: 'StartGame' })
+    const intro = await host.advanceTo('mg4')
+    expect(intro.minigame?.format).toBe('ReactionDuel')
+    const [a, b] = intro.minigame!.duel!.seats as [number, number]
+    const names = host.view.players.map((p) => p.name)
+    const pa = await newPhone(browser, baseURL!)
+    const pb = await newPhone(browser, baseURL!)
+    await joinAny(pa, created.joinCode, a)
+    await joinAny(pb, created.joinCode, b)
+    await expect(pa.page.getByTestId('duel-title')).toHaveText(`Du bist im Duell gegen ${names[b]}`)
+    await host.send({ type: 'OpenMinigameInput', taskId: 'mg4' })
+
+    // Round 1: a taps too early, b waits for „JETZT!“.
+    await host.send({ type: 'StartDuelRound', taskId: 'mg4' })
+    await expect(pa.page.getByTestId('reaction-wait')).toBeVisible()
+    await expect(pb.page.getByTestId('reaction-wait')).toBeVisible()
+    await shot(pa.page, 'phone-30-reaction-wait')
+    await pa.page.getByTestId('reaction-pad').tap()
+    await expect(pa.page.getByTestId('reaction-early')).toHaveText('Zu früh!')
+    await expect(pa.page.getByTestId('reaction-waiting')).toHaveText(`Gesendet – warte auf ${names[b]} …`)
+    await shot(pa.page, 'phone-31-reaction-early')
+    await expect(pb.page.getByTestId('reaction-go')).toBeVisible({ timeout: 8000 })
+    await shot(pb.page, 'phone-32-reaction-go')
+    await pb.page.getByTestId('reaction-pad').tap()
+    await expect(pb.page.getByTestId('reaction-time')).toHaveText(/^\d+ ms$/)
+    await expect(pb.page.getByTestId('duel-round-result')).toContainText('Runde an dich!')
+    await expect(pa.page.getByTestId('duel-round-result')).toContainText(`Du: zu früh · ${names[b]}:`)
+    await expect(pa.page.getByTestId('duel-score')).toHaveText(`${names[a]} 0 : 1 ${names[b]}`)
+    await shot(pb.page, 'phone-33-reaction-result')
+    const r1 = host.view.minigame!.duel!.rounds[0]!
+    expect(r1.entries.find((e) => e.seat === a)!.falseStart).toBe(true)
+    expect(r1.entries.find((e) => e.seat === b)!.reactionMs).toBeGreaterThanOrEqual(0)
+
+    // Round 2: a reloads mid-round, so no stale wait starts; the host replays the round.
+    await host.send({ type: 'StartDuelRound', taskId: 'mg4' })
+    await expect(pa.page.getByTestId('reaction-wait')).toBeVisible()
+    await pa.page.reload()
+    await expect(pa.page.getByTestId('reaction-stale')).toContainText('Diese Runde läuft schon – warte auf die nächste')
+    await expect(pa.page.getByTestId('reaction-pad')).toHaveCount(0)
+    await host.send({ type: 'ReplayDuelRound', taskId: 'mg4' })
+
+    // Rounds until someone has two wins: both tap after GO.
+    for (let guard = 0; guard < 8 && host.view.phase === 'GroupInput'; guard++) {
+      if (host.view.minigame!.duel!.stage === 'BetweenRounds') await host.send({ type: 'StartDuelRound', taskId: 'mg4' })
+      const round = host.view.minigame!.duel!.round
+      await Promise.all(
+        [pa, pb].map(async (p) => {
+          await expect(p.page.getByTestId('reaction-go')).toBeVisible({ timeout: 8000 })
+          await p.page.getByTestId('reaction-pad').tap()
+        }),
+      )
+      await host.waitFor((v) => v.phase === 'GroupReveal' || (v.minigame?.duel?.rounds.some((r) => r.round === round) ?? false))
+    }
+    expect(host.view.phase).toBe('GroupReveal')
+    const winner = host.view.minigame!.duel!.winnerSeat!
+    const [pw, pl] = winner === a ? [pa, pb] : [pb, pa]
+    await expect(pw.page.getByTestId('duel-reveal-title')).toHaveText('Du hast das Duell gewonnen!')
+    await expect(pl.page.getByTestId('duel-reveal-title')).toHaveText(`${names[winner]} gewinnt das Duell!`)
+    await shot(pw.page, 'phone-34-reaction-reveal')
+    // The replayed round is aborted without inputs; every resolved round has exactly one input per duelist.
+    const rounds = host.view.minigame!.duel!.rounds
+    expect(rounds.find((r) => r.round === 2)?.outcome).toBe('Aborted')
+    for (const r of rounds.filter((x) => x.outcome !== 'Aborted')) expect(r.entries).toHaveLength(2)
+
+    await host.stop()
+    for (const p of [pa, pb]) await p.context.close()
+  })
 })
+
+async function joinAny(phone: Phone, code: string, seat: number) {
+  await phone.page.goto(`/play?code=${code}`)
+  await phone.page.getByTestId(`seat-${seat}`).click()
+  await expect(phone.page.getByTestId('conn-dot')).toHaveClass(/online/)
+}

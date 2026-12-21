@@ -80,6 +80,37 @@ export class HostDriver {
     return this.waitFor((b) => b.phase === 'MinigameIntro')
   }
 
+  /** Skips the current minigame without inputs (duels via the escape hatch „Ohne Wertung beenden“). */
+  async skipMinigame(): Promise<void> {
+    const taskId = this.view.minigame!.taskId
+    if (this.view.phase === 'MinigameIntro') await this.send({ type: 'OpenMinigameInput', taskId })
+    if (this.view.phase === 'GroupInput') await this.send({ type: 'CloseInput', taskId })
+    await this.send({ type: 'ConfirmMinigame', taskId })
+  }
+
+  /** Confirms every gift of the running gift opening and finishes it. */
+  async finishGifts(): Promise<void> {
+    while (this.view.phase === 'GiftOpening') {
+      const g = this.view.gifts!
+      const next = g.order[g.openedCount]
+      if (next) await this.send({ type: 'ConfirmGift', giftId: next.giftId })
+      else await this.send({ type: 'FinishGifting' })
+    }
+  }
+
+  /** Plays turns, skips minigames and gift openings until the intro of `taskId`. */
+  async advanceTo(taskId: string): Promise<BoardView> {
+    for (let guard = 0; guard < 40; guard++) {
+      const v = this.view
+      if (v.phase === 'MinigameIntro' && v.minigame?.taskId === taskId) return v
+      if (v.phase === 'AwaitRoll' || v.phase === 'ResolveField') await this.playRoundToMinigame()
+      else if (v.phase === 'GiftOpening') await this.finishGifts()
+      else if (v.minigame) await this.skipMinigame()
+      else throw new Error(`advanceTo(${taskId}): stuck in ${v.phase}`)
+    }
+    throw new Error(`advanceTo(${taskId}): not reached`)
+  }
+
   secret(seat: number): Promise<HostSecretView | null> {
     return this.conn.invoke<HostSecretView | null>('RequestSecret', seat)
   }
