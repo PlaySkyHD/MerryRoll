@@ -143,6 +143,10 @@ export const DUEL_NAMES: Record<DuelFormat, string> = {
   ReactionDuel: 'Reaktionsduell',
   SnowballDuel: 'Schneeballduell hinter dem Fass',
   TableDuel: 'Tischduell',
+  TargetThrow: 'Schneeball-Zielwurf',
+  CookieFlick: 'Plätzchen-Schnippen',
+  BaublePong: 'Kugel-Pong',
+  SledGolf: 'Rodel-Golf',
 }
 
 export const SPOTS: readonly SnowballSpot[] = ['Left', 'Top', 'Right']
@@ -191,7 +195,26 @@ export function duelHeader(duel: PlayerDuelView, names: readonly string[]): Duel
       return { kicker, title, detail: `Du entscheidest, wo du hinter deinem Fass rauskommst und wohin du wirfst. Wer ${opp} trifft, ohne selbst getroffen zu werden, gewinnt.` }
     case 'TableDuel':
       return { kicker, title, detail: 'Spielt es am Tisch aus – das iPad entscheidet.' }
+    default:
+      return {
+        kicker,
+        title,
+        detail: `Gleich spielst du hier auf deinem Handy, ${opp} auf dem eigenen – mit denselben Bedingungen. Mehr Punkte gewinnt.`,
+      }
   }
+}
+
+/** Skill duel live score per duelist, e.g. „Papa: 5 Punkte (1/3)“, „Mama: 18 Punkte – fertig“. */
+export function skillLaneLines(duel: PlayerDuelView, me: number, names: readonly string[]): string[] {
+  const skill = duel.skill
+  if (!skill) return []
+  return skill.lanes.map((l) => {
+    const who = l.seat === me ? 'Du' : nameOf(names, l.seat)
+    const pts = `${l.score} ${l.score === 1 ? 'Punkt' : 'Punkte'}`
+    if (l.finished) return `${who}: ${pts} – fertig`
+    if (l.attemptPoints.length === 0) return `${who}: ${duel.roundOpen ? 'spielt …' : 'noch nicht gespielt'}`
+    return `${who}: ${pts} (${l.attemptPoints.length}/${skill.attempts})`
+  })
 }
 
 /** Running score, e.g. „Papa 1 : 0 Mama“ (reaction duel), else null. */
@@ -208,6 +231,12 @@ export function duelRoundText(round: DuelRound, format: DuelFormat, me: number, 
   const other = self ? (round.entries.find((e) => e.seat !== me) ?? null) : null
   const name = (seat: number) => (seat === me ? 'Du' : nameOf(names, seat))
   const winner = round.winnerSeat
+  if (round.entries.some((e) => e.score !== null && e.score !== undefined)) {
+    const pts = (e: { score?: number | null }) => `${e.score ?? 0}`
+    const detail = round.entries.map((e) => `${name(e.seat)}: ${pts(e)} ${e.score === 1 ? 'Punkt' : 'Punkte'}`).join(' · ')
+    if (winner === null) return { title: 'Gleich viele Punkte – Unentschieden!', detail }
+    return { title: winner === me ? 'Du hast mehr Punkte!' : `${nameOf(names, winner)} hat mehr Punkte`, detail }
+  }
   if (format === 'ReactionDuel') {
     const ms = (e: { reactionMs: number | null; falseStart: boolean }) => (e.falseStart ? 'zu früh' : `${e.reactionMs} ms`)
     const detail = round.entries.map((e) => `${name(e.seat)}: ${ms(e)}`).join(' · ')

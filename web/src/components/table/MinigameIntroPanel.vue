@@ -21,6 +21,10 @@
       <p v-else-if="mg.question" class="t-text question">{{ mg.question }}</p>
     </div>
     <div class="t-actions">
+      <button v-if="mg.duel" type="button" class="t-btn ghost small" :disabled="disabled" data-testid="swap-duel" @click="swapOpen = true">
+        Anderes Duell
+      </button>
+      <span class="t-spacer"></span>
       <button
         type="button"
         class="t-btn primary"
@@ -31,13 +35,15 @@
       </button>
     </div>
   </section>
+  <SwapDuelDialog v-if="mg && swapOpen" :current="mg.format" :disabled="disabled" @choose="swap" @cancel="swapOpen = false" />
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { GameCommand } from '../../net/commands'
-import type { BoardView } from '../../types/views'
+import type { BoardView, DuelFormat } from '../../types/views'
 import DuelVersus from './DuelVersus.vue'
+import SwapDuelDialog from './SwapDuelDialog.vue'
 import { FORMAT_INFO, nameOf } from './logic'
 
 const props = defineProps<{
@@ -47,6 +53,14 @@ const props = defineProps<{
 }>()
 const mg = computed(() => props.view.minigame)
 const info = computed(() => FORMAT_INFO[mg.value?.format ?? 'Estimate'])
+
+// „Anderes Duell“ (TU-19): swap before anything was played.
+const swapOpen = ref(false)
+async function swap(kind: DuelFormat) {
+  if (!mg.value) return
+  const ok = await props.act({ type: 'SwapDuel', taskId: mg.value.taskId, kind })
+  if (ok) swapOpen.value = false
+}
 </script>
 
 <style scoped>

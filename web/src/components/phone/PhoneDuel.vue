@@ -8,6 +8,9 @@
         <p v-if="reveal.award" class="award" data-testid="duel-award">{{ reveal.award }}</p>
         <p v-if="reveal.tip" class="tip-result" data-testid="duel-tip-result">{{ reveal.tip }}</p>
         <p v-if="score" class="score">{{ score }}</p>
+        <ul v-if="skill" class="lanes" data-testid="skill-lanes">
+          <li v-for="(line, i) in laneLines" :key="i">{{ line }}</li>
+        </ul>
       </div>
       <p class="hint">Die Sterne werden gebucht, sobald die Spielleitung am iPad bestätigt.</p>
     </template>
@@ -76,6 +79,32 @@
         </div>
       </template>
 
+      <!-- Skill duel: the game itself (full screen), own result, live score of both -->
+      <template v-if="skill">
+        <p v-if="showDetail" class="rules" data-testid="skill-rules">{{ skillInfo!.rules }} {{ attemptsText(skill.game, skill.attempts) }}.</p>
+        <SkillDuelPlay
+          v-if="duel.role === 'Duelist' && duel.canSubmit && skill.seed !== null"
+          :key="`${duel.taskId}-${duel.round}`"
+          :game="skill.game"
+          :seed="skill.seed"
+          :attempts="skill.attempts"
+          :task-id="duel.taskId"
+          :round="duel.round"
+          :seat="seat"
+          :opponent-name="opponentName"
+          :disabled="!online"
+          :send="send"
+        />
+        <div v-if="duel.role === 'Duelist' && duel.roundOpen && myScore !== null" class="mine" data-testid="skill-mine">
+          <p class="wait-opp" data-testid="skill-waiting">
+            {{ myScore }} {{ myScore === 1 ? 'Punkt' : 'Punkte' }}{{ duel.opponentSubmitted ? '' : ` – warte auf ${opponentName} …` }}
+          </p>
+        </div>
+        <ul v-if="duel.round > 0" class="lanes" data-testid="skill-lanes">
+          <li v-for="(line, i) in laneLines" :key="i">{{ line }}</li>
+        </ul>
+      </template>
+
       <!-- Last resolved round -->
       <div v-if="lastRound && showRoundResult" class="round" data-testid="duel-round-result">
         <p class="round-title">{{ lastRound.title }}</p>
@@ -94,7 +123,9 @@ import type { PlayerDuelView, SnowballSpot } from '../../types/views'
 import FigureBadge from './FigureBadge.vue'
 import ReactionPad from './ReactionPad.vue'
 import SnowballPick from './SnowballPick.vue'
-import { duelHeader, duelRevealText, duelRoundText, duelScore, spotLabel } from './phoneText'
+import { duelHeader, duelRevealText, duelRoundText, duelScore, skillLaneLines, spotLabel } from './phoneText'
+import SkillDuelPlay from '../skill/SkillDuelPlay.vue'
+import { attemptsText, SKILL_GAMES } from '../skill/registry'
 import type { ReactionInput } from './reactionClock'
 
 const props = defineProps<{
@@ -107,6 +138,10 @@ const props = defineProps<{
 }>()
 
 const header = computed(() => duelHeader(props.duel, props.names))
+const skill = computed(() => props.duel.skill ?? null)
+const skillInfo = computed(() => (skill.value ? SKILL_GAMES[skill.value.game] : null))
+const laneLines = computed(() => skillLaneLines(props.duel, props.seat, props.names))
+const myScore = computed(() => props.duel.mySubmission?.score ?? null)
 const reveal = computed(() => duelRevealText(props.duel, props.seat, props.names))
 const score = computed(() => (props.duel.rounds.length > 0 || props.duel.stage === 'Decided' ? duelScore(props.duel, props.names) : null))
 const opponentName = computed(() => (props.duel.opponentSeat === null ? '' : (props.names[props.duel.opponentSeat] ?? '')))
@@ -117,7 +152,7 @@ const lastRound = computed(() => {
 })
 
 /** Duelists see the last result between rounds; spectators always (it is public). */
-const showRoundResult = computed(() => props.duel.role === 'Spectator' || props.duel.stage === 'BetweenRounds')
+const showRoundResult = computed(() => !skill.value && (props.duel.role === 'Spectator' || props.duel.stage === 'BetweenRounds'))
 /** The long explanation only before the first round, so the pick fits small screens. */
 const showDetail = computed(() => props.duel.role === 'Spectator' || props.duel.round === 0 || props.duel.format === 'TableDuel')
 
@@ -127,6 +162,7 @@ const nextHint = computed(() => {
   if (d.stage === 'BetweenRounds') return 'Die nächste Runde startet gleich am iPad.'
   if (d.role === 'Duelist' && d.stage === 'Tipping') return 'Die anderen tippen gerade. Gleich startet die erste Runde am iPad.'
   if (d.role === 'Duelist' && d.format === 'SnowballDuel' && d.roundOpen && !d.canSubmit && !d.mySubmission) return 'Moment …'
+  if (d.role === 'Duelist' && skill.value && d.roundOpen && !d.canSubmit && !d.mySubmission) return 'Moment …'
   return null
 })
 
@@ -259,6 +295,23 @@ h2 {
 .wait-opp {
   font-size: 1.15rem;
   font-weight: 700;
+}
+.rules {
+  margin: 0;
+  line-height: 1.35;
+  font-weight: 600;
+}
+.lanes {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.7rem 1rem;
+  list-style: none;
+  border-radius: 1rem;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  font-size: 1.1rem;
+  font-weight: 600;
 }
 .round-title {
   font-size: 1.2rem;

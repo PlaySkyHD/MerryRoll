@@ -37,15 +37,7 @@ public class DuelTests
 
     // ---------- Order and pairing ----------
 
-    [Fact]
-    public void Default_order_alternates_group_games_and_duels()
-    {
-        Assert.Equal(
-            [TaskKind.Estimate, TaskKind.SnowballDuel, TaskKind.WouldRather, TaskKind.ReactionDuel, TaskKind.Pantomime,
-             TaskKind.TableDuel, TaskKind.Estimate, TaskKind.SnowballDuel, TaskKind.Pantomime, TaskKind.ReactionDuel],
-            GameRules.Default.MinigameOrder);
-        Assert.Equal([TaskKind.SnowballDuel, TaskKind.Estimate], GameRules.Trial.MinigameOrder);
-    }
+    // The default order is covered in SkillDuelTests.Default_order_has_the_snowball_duel_and_four_skill_duels.
 
     [Fact]
     public void Duel_starts_with_two_distinct_duelists_and_tipping_stage()

@@ -74,6 +74,10 @@ export function roundText(view: Players, format: MinigameFormat, seats: readonly
     if (round.outcome === 'Win') return `${times} – ${nameOf(view, round.winnerSeat)} gewinnt die Runde.`
     return `${times} – ${ea.falseStart && eb.falseStart ? 'beide zu früh' : 'gleich schnell'}, kein Rundensieg.`
   }
+  if (ea?.score != null && eb?.score != null) {
+    const pts = `${nameOf(view, a)} ${skillPointsText(ea)}, ${nameOf(view, b)} ${skillPointsText(eb)}`
+    return round.outcome === 'Win' ? `${pts} – ${nameOf(view, round.winnerSeat)} gewinnt.` : `${pts} – Gleichstand.`
+  }
   if (format === 'SnowballDuel' && ea && eb) {
     // A throw is a guess of the opponent's pick (same labels), never a direction to mirror.
     const move = (seat: number, e: DuelEntry) =>
@@ -81,6 +85,13 @@ export function roundText(view: Players, format: MinigameFormat, seats: readonly
     return `${move(a, ea)}, ${move(b, eb)} – ${snowballVerdict(view, round)}`
   }
   return round.outcome === 'Win' ? `${nameOf(view, round.winnerSeat)} gewinnt die Runde.` : 'Kein Rundensieg.'
+}
+
+/** „18 Punkte (10 + 5 + 3)“ or „12 Punkte“ for a host-entered total. */
+export function skillPointsText(e: Pick<DuelEntry, 'score' | 'attemptPoints'>): string {
+  const n = e.score ?? 0
+  const pts = `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`
+  return e.attemptPoints && e.attemptPoints.length > 0 ? `${pts} (${e.attemptPoints.join(' + ')})` : pts
 }
 
 /** „Papa trifft!“, „Beide getroffen!“ or „Beide daneben!“. */
@@ -105,6 +116,11 @@ export function duelStatusText(view: Players, format: MinigameFormat, duel: Duel
       return format === 'TableDuel' ? 'Erst tippen, dann geht es am Tisch los.' : 'Erst tippen, dann geht es los.'
     case 'RoundOpen': {
       if (format === 'TableDuel') return 'Das Duell läuft am Tisch. Wer hat gewonnen?'
+      if (duel.skill) {
+        const done = duel.skill.lanes.filter((l) => l.finished).map((l) => nameOf(view, l.seat))
+        if (done.length === 0) return `${nameOf(view, a)} und ${nameOf(view, b)} spielen – gleiche Bedingungen für beide.`
+        return `${joinNames(done)} ${done.length > 1 ? 'sind' : 'ist'} fertig.`
+      }
       const done = duel.seats.filter((_, i) => duel.submitted[i])
       const verb = `${done.length > 1 ? 'haben' : 'hat'} ${format === 'ReactionDuel' ? 'getippt' : 'gewählt'}`
       if (done.length === 0) return format === 'ReactionDuel' ? 'Achtung … gleich kommt „JETZT!“' : `${nameOf(view, a)} und ${nameOf(view, b)} wählen geheim.`

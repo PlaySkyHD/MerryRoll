@@ -66,8 +66,9 @@
           :round="lastRound"
           :play-key="`${mg.taskId}:${lastRound.round}`"
         />
+        <SkillLive v-if="duel.skill && duel.outcome !== 'Cancelled'" :view="view" :skill="duel.skill" :controls="false" :disabled="true" :winner-seat="duel.winnerSeat" />
         <p v-if="duel.card" class="t-muted">Tischduell: {{ duel.card.title }}</p>
-        <ol v-if="duel.rounds.length" class="t-list rounds" aria-label="Runden">
+        <ol v-if="duel.rounds.length && !duel.skill" class="t-list rounds" aria-label="Runden">
           <li v-for="r in duel.rounds" :key="r.round" class="t-row" :class="{ win: r.outcome === 'Win' }">
             {{ roundText(view, mg.format, duel.seats, r) }}
           </li>
@@ -108,6 +109,7 @@ import type { GameCommand } from '../../net/commands'
 import type { BoardView, PlayerSummary } from '../../types/views'
 import DuelTips from './DuelTips.vue'
 import DuelVersus from './DuelVersus.vue'
+import SkillLive from './SkillLive.vue'
 import FigureToken from './FigureToken.vue'
 import SnowballScene from './SnowballScene.vue'
 import { correctTipSeats, duelHeadline, lastPlayedRound, roundText, scoreText } from './duel'

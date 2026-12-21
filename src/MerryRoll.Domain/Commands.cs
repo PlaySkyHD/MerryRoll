@@ -20,6 +20,9 @@ namespace MerryRoll.Domain;
 [JsonDerivedType(typeof(SubmitSnowball), "SubmitSnowball")]
 [JsonDerivedType(typeof(ReplayDuelRound), "ReplayDuelRound")]
 [JsonDerivedType(typeof(DecideTableDuel), "DecideTableDuel")]
+[JsonDerivedType(typeof(SubmitSkillProgress), "SubmitSkillProgress")]
+[JsonDerivedType(typeof(SubmitSkillResult), "SubmitSkillResult")]
+[JsonDerivedType(typeof(SwapDuel), "SwapDuel")]
 [JsonDerivedType(typeof(ConfirmGift), "ConfirmGift")]
 [JsonDerivedType(typeof(UndoGift), "UndoGift")]
 [JsonDerivedType(typeof(FinishGifting), "FinishGifting")]
@@ -89,6 +92,23 @@ public sealed record ReplayDuelRound(string TaskId) : GameCommand;
 
 /// <summary>Host decides a table duel; WinnerSeat null = draw („Unentschieden“).</summary>
 public sealed record DecideTableDuel(string TaskId, int? WinnerSeat) : GameCommand;
+
+// ---------- Skill duels (see openspec/changes/add-skill-duels/design.md) ----------
+
+/// <summary>Live score of a skill duel game after an attempt (public, display only).</summary>
+public sealed record SubmitSkillProgress(string TaskId, int Round, int Seat, int Score, int[] AttemptPoints) : GameCommand
+{
+    public override bool SkipsVersionCheck => true;
+}
+
+/// <summary>Final score of a skill duel game: one value per attempt, Score = sum. The host may send an empty list (manual total).</summary>
+public sealed record SubmitSkillResult(string TaskId, int Round, int Seat, int Score, int[] AttemptPoints) : GameCommand
+{
+    public override bool SkipsVersionCheck => true;
+}
+
+/// <summary>Host replaces the current, undecided duel by another duel format („Anderes Duell“).</summary>
+public sealed record SwapDuel(string TaskId, TaskKind Kind) : GameCommand;
 
 public sealed record ConfirmGift(string GiftId) : GameCommand;
 public sealed record UndoGift(string GiftId) : GameCommand;

@@ -2,7 +2,8 @@
   <div class="t-panel-body duel" :data-format="mg.format" :data-stage="duel.stage" :data-round="duel.round">
     <div class="title-row">
       <h2 id="input-title" class="t-title">{{ FORMAT_INFO[mg.format].title }}</h2>
-      <span v-if="duel.round > 0 && mg.format !== 'TableDuel'" class="t-badge">Runde {{ duel.round }}</span>
+      <span v-if="duel.round > 0 && mg.format !== 'TableDuel' && !skill" class="t-badge">Runde {{ duel.round }}</span>
+      <span v-if="skill" class="t-badge">{{ attemptsText(skill.game, skill.attempts) }}</span>
       <span v-if="leftText" class="t-badge">{{ leftText }}</span>
     </div>
 
@@ -55,6 +56,22 @@
       </li>
     </ul>
 
+    <!-- Geschicklichkeitsduell (TU-18): rules, live score, hand-over and manual points -->
+    <template v-if="skill">
+      <p v-if="duel.stage === 'Tipping'" class="t-muted">
+        {{ SKILL_GAMES[skill.game].rules }} Beide spielen gleichzeitig am eigenen Handy. Ohne Handy: nacheinander am iPad.
+      </p>
+      <SkillLive
+        v-if="duel.stage !== 'Tipping'"
+        :view="view"
+        :skill="skill"
+        :controls="duel.stage === 'RoundOpen'"
+        :disabled="disabled"
+        @play="handoverAsk = $event"
+        @enter="scoreSeat = $event"
+      />
+    </template>
+
     <!-- Reaktionsduell -->
     <template v-if="mg.format === 'ReactionDuel'">
       <p v-if="duel.stage === 'BetweenRounds' && last" class="t-text last" role="status">{{ roundText(view, mg.format, duel.seats, last) }}</p>
@@ -67,7 +84,7 @@
 
     <DuelTips :view="view" :duel="duel" :task-id="mg.taskId" :disabled="disabled" :act="act" />
 
-    <section v-if="history.length" class="history">
+    <section v-if="history.length && !skill" class="history">
       <h3 class="history-title">Bisherige Runden</h3>
       <ol class="t-list" aria-label="Runden">
         <li v-for="r in history" :key="r.round" class="t-row" :class="{ win: r.outcome === 'Win' }">{{ roundText(view, mg.format, duel.seats, r) }}</li>
@@ -77,6 +94,16 @@
 
   <div class="t-actions">
     <button type="button" class="t-btn ghost small" :disabled="disabled" @click="confirmCancel = true">Ohne Wertung beenden</button>
+    <button
+      v-if="canSwap"
+      type="button"
+      class="t-btn ghost small"
+      :disabled="disabled"
+      data-testid="swap-duel"
+      @click="swapOpen = true"
+    >
+      Anderes Duell
+    </button>
     <button v-if="mg.format === 'ReactionDuel' && !needsIpad" type="button" class="t-btn small" @click="forceIpad = !forceIpad">
       {{ forceIpad ? 'Mit Handys spielen' : 'Am iPad spielen' }}
     </button>
@@ -127,6 +154,44 @@
   />
 
   <ConfirmDialog
+    v-if="handoverAsk !== null"
+    :title="`iPad an ${player(handoverAsk).name} geben`"
+    :text="`${player(handoverAsk).name} spielt jetzt am iPad. Danach kommt das iPad zurück zur Übersicht.`"
+    :confirm-label="`${player(handoverAsk).name} spielt jetzt`"
+    :disabled="disabled"
+    @confirm="startHandover"
+    @cancel="handoverAsk = null"
+  />
+
+  <SkillDuelPlay
+    v-if="skill && handoverSeat !== null && skill.seed !== null && duel.stage === 'RoundOpen'"
+    :key="`${duel.round}-${handoverSeat}`"
+    :game="skill.game"
+    :seed="skill.seed"
+    :attempts="skill.attempts"
+    :task-id="mg.taskId"
+    :round="duel.round"
+    :seat="handoverSeat"
+    :opponent-name="player(duel.seats.find((s) => s !== handoverSeat)!).name"
+    :player-name="player(handoverSeat).name"
+    handover
+    :send="submit"
+    @close="handoverSeat = null"
+  />
+
+  <SkillScoreDialog
+    v-if="skill && scoreSeat !== null"
+    :name="player(scoreSeat).name"
+    :max="skill.attempts * SKILL_MAX_POINTS_PER_ATTEMPT"
+    :initial="skill.lanes.find((l) => l.seat === scoreSeat && l.finished)?.score"
+    :disabled="disabled"
+    @confirm="enterScore"
+    @cancel="scoreSeat = null"
+  />
+
+  <SwapDuelDialog v-if="swapOpen" :current="mg.format" :disabled="disabled" @choose="swap" @cancel="swapOpen = false" />
+
+  <ConfirmDialog
     v-if="confirmCancel"
     title="Duell ohne Wertung beenden?"
     text="Niemand bekommt Sterne für dieses Duell, auch nicht für Tipps. Mit „Korrigieren“ geht es danach noch zurück."
@@ -140,8 +205,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { GameCommand } from '../../net/commands'
-import type { BoardView, DuelBlock, MinigameBlock, PlayerSummary, SnowballSpot } from '../../types/views'
+import type { BoardView, DuelBlock, DuelFormat, MinigameBlock, PlayerSummary, SnowballSpot } from '../../types/views'
 import ConfirmDialog from './ConfirmDialog.vue'
+import SkillLive from './SkillLive.vue'
+import SkillScoreDialog from './SkillScoreDialog.vue'
+import SwapDuelDialog from './SwapDuelDialog.vue'
+import SkillDuelPlay from '../skill/SkillDuelPlay.vue'
+import { attemptsText, SKILL_GAMES, SKILL_MAX_POINTS_PER_ATTEMPT } from '../skill/registry'
 import DuelTips from './DuelTips.vue'
 import DuelVersus from './DuelVersus.vue'
 import FigureToken from './FigureToken.vue'
@@ -170,7 +240,7 @@ const leftText = computed(() => (props.mg.format === 'SnowballDuel' && duel.valu
 
 const versusStatus = computed(() => {
   const d = duel.value
-  if (d.stage !== 'RoundOpen' || props.mg.format === 'TableDuel') return undefined
+  if (d.stage !== 'RoundOpen' || props.mg.format === 'TableDuel' || skill.value) return undefined
   const doneText = props.mg.format === 'ReactionDuel' ? 'hat getippt ✓' : 'hat gewählt ✓'
   return d.seats.map((_, i) => (d.submitted[i] ? { text: doneText, ok: true } : { text: 'wartet', ok: false }))
 })
@@ -200,6 +270,37 @@ async function submitSnowball(peek: SnowballSpot, aim: SnowballSpot): Promise<bo
   const seat = entrySeat.value
   if (seat === null) return false
   return props.act({ type: 'SubmitSnowball', taskId: props.mg.taskId, round: duel.value.round, seat, peek, throw: aim })
+}
+
+// --- skill duels: hand-over, manual points, „Anderes Duell“ ---
+const skill = computed(() => duel.value.skill ?? null)
+const handoverAsk = ref<number | null>(null)
+const handoverSeat = ref<number | null>(null)
+const scoreSeat = ref<number | null>(null)
+const swapOpen = ref(false)
+/** Before the start, and during a skill game (if it misbehaves). */
+const canSwap = computed(() => duel.value.stage === 'Tipping' || (!!skill.value && duel.value.stage !== 'Decided'))
+watch(
+  () => duel.value.round,
+  () => {
+    handoverSeat.value = null
+    handoverAsk.value = null
+    scoreSeat.value = null
+  },
+)
+function startHandover() {
+  handoverSeat.value = handoverAsk.value
+  handoverAsk.value = null
+}
+async function enterScore(score: number) {
+  const seat = scoreSeat.value
+  if (seat === null) return
+  const ok = await props.act({ type: 'SubmitSkillResult', taskId: props.mg.taskId, round: duel.value.round, seat, score, attemptPoints: [] })
+  if (ok) scoreSeat.value = null
+}
+async function swap(kind: DuelFormat) {
+  const ok = await props.act({ type: 'SwapDuel', taskId: props.mg.taskId, kind })
+  if (ok) swapOpen.value = false
 }
 
 function start() {

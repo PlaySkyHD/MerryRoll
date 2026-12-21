@@ -100,6 +100,10 @@ public sealed class DuelEntry
     public SnowballSpot? Throw { get; set; }
     /// <summary>Snowball: this duelist's throw hit the opponent.</summary>
     public bool HitOpponent { get; set; }
+    /// <summary>Skill duel: points (sum of <see cref="AttemptPoints"/>, or a host-entered total).</summary>
+    public int? Score { get; set; }
+    /// <summary>Skill duel: points per finished attempt; empty for a host-entered total.</summary>
+    public int[]? AttemptPoints { get; set; }
 }
 
 public sealed class DuelRound
@@ -133,6 +137,12 @@ public sealed class DuelState
     public DuelStage? StageBeforeCancel { get; set; }
     public string? CardText { get; set; }
     public string? CardMaterial { get; set; }
+    /// <summary>Skill duel: seed of the open round's game (same for both duelists), drawn on every round start.</summary>
+    public int? Seed { get; set; }
+    /// <summary>Skill duel: attempts per game.</summary>
+    public int? Attempts { get; set; }
+    /// <summary>Skill duel: latest public live score per duelist in the open round (final results are in <see cref="Pending"/>).</summary>
+    public Dictionary<int, DuelEntry> Progress { get; set; } = [];
 
     public int WinsOf(int seat) => Rounds.Count(r => r.Outcome == DuelRoundOutcome.Win && r.WinnerSeat == seat);
     public int NoWinnerRounds => Rounds.Count(r => r.Outcome == DuelRoundOutcome.NoWinner);

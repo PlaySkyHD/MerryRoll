@@ -44,7 +44,10 @@ public sealed record MinigameBlock(
 public enum DuelRole { Duelist, Spectator }
 
 /// <summary>One duelist's input of a resolved round. Never sent for an open or aborted round.</summary>
-public sealed record DuelEntryView(int Seat, int? ReactionMs, bool FalseStart, SnowballSpot? Peek, SnowballSpot? Throw, bool HitOpponent);
+/// <param name="Score">Skill duel: final points.</param>
+/// <param name="AttemptPoints">Skill duel: points per attempt (empty for a host-entered total).</param>
+public sealed record DuelEntryView(int Seat, int? ReactionMs, bool FalseStart, SnowballSpot? Peek, SnowballSpot? Throw, bool HitOpponent,
+    int? Score = null, IReadOnlyList<int>? AttemptPoints = null);
 
 public sealed record DuelRoundView(int Round, DuelRoundOutcome Outcome, int? WinnerSeat, IReadOnlyList<DuelEntryView> Entries);
 
@@ -52,14 +55,26 @@ public sealed record DuelTipView(int Seat, int? TipSeat);
 
 public sealed record TableDuelCardView(string CardId, string Title, string Text, string? Material);
 
+/// <summary>Public live score of one duelist in a skill duel.</summary>
+/// <param name="Finished">The final result is in (Score/AttemptPoints are final).</param>
+public sealed record SkillLaneView(int Seat, int Score, IReadOnlyList<int> AttemptPoints, bool Finished);
+
+/// <summary>Skill duel game for both duelists (public: there is nothing secret in a skill duel).</summary>
+/// <param name="Game">Client game id: targetThrow, cookieFlick, baublePong, sledGolf.</param>
+/// <param name="Seed">Seed of the open round's game; null when no round is open.</param>
+/// <param name="Lanes">Live score per duelist, ordered like the duel seats.</param>
+public sealed record SkillDuelView(string Game, int? Seed, int Attempts, IReadOnlyList<SkillLaneView> Lanes);
+
 /// <summary>Public duel state for the iPad. Arrays of length 2 are indexed like <see cref="Seats"/>.</summary>
 public sealed record DuelBlock(
     IReadOnlyList<int> Seats, DuelStage Stage, IReadOnlyList<DuelTipView> Tips, bool TipsLocked, int Round,
     IReadOnlyList<bool> Submitted, int? GoDelayMs, IReadOnlyList<int> RoundWins, int? WinsNeeded, int? RoundLimit,
-    int NoWinnerRounds, IReadOnlyList<DuelRoundView> Rounds, TableDuelCardView? Card, DuelOutcome? Outcome, int? WinnerSeat);
+    int NoWinnerRounds, IReadOnlyList<DuelRoundView> Rounds, TableDuelCardView? Card, DuelOutcome? Outcome, int? WinnerSeat,
+    SkillDuelView? Skill);
 
 /// <summary>Own input for the open round (only in the submitting seat's PlayerView).</summary>
-public sealed record DuelSubmissionView(int Round, int? ReactionMs, bool FalseStart, SnowballSpot? Peek, SnowballSpot? Throw);
+public sealed record DuelSubmissionView(int Round, int? ReactionMs, bool FalseStart, SnowballSpot? Peek, SnowballSpot? Throw,
+    int? Score = null, IReadOnlyList<int>? AttemptPoints = null);
 
 /// <param name="Figures">Figure ids of <c>Seats</c> (phone tip buttons).</param>
 /// <param name="OpponentSubmitted">Duelist: the opponent has locked in the open round (never the value).</param>
@@ -70,7 +85,8 @@ public sealed record PlayerDuelView(
     int Round, bool RoundOpen, bool TipsLocked, bool CanTip, int? MyTip, bool CanSubmit, int? GoDelayMs,
     DuelSubmissionView? MySubmission, IReadOnlyList<int> RoundWins, IReadOnlyList<DuelRoundView> Rounds,
     DuelOutcome? Outcome, int? WinnerSeat,
-    IReadOnlyList<string> Figures, bool OpponentSubmitted, TableDuelCardView? Card, bool Doubled, int? MyAward);
+    IReadOnlyList<string> Figures, bool OpponentSubmitted, TableDuelCardView? Card, bool Doubled, int? MyAward,
+    SkillDuelView? Skill);
 
 public sealed record GiftOrderItem(string GiftId, int Seat, int Number);
 
@@ -199,7 +215,29 @@ public static class ViewProjector
 
     private static IReadOnlyList<DuelRoundView> Rounds(DuelState d) =>
         d.Rounds.Select(r => new DuelRoundView(r.Round, r.Outcome, r.WinnerSeat,
-            r.Entries.Select(e => new DuelEntryView(e.Seat, e.ReactionMs, e.FalseStart, e.Peek, e.Throw, e.HitOpponent)).ToList())).ToList();
+            r.Entries.Select(e => new DuelEntryView(e.Seat, e.ReactionMs, e.FalseStart, e.Peek, e.Throw, e.HitOpponent,
+                e.Score, e.AttemptPoints)).ToList())).ToList();
+
+    /// <summary>„TargetThrow“ → „targetThrow“ (id of the web game component).</summary>
+    public static string SkillGameId(TaskKind k) => char.ToLowerInvariant(k.ToString()[0]) + k.ToString()[1..];
+
+    private static SkillDuelView? Skill(GameState s, TaskState t, DuelState d)
+    {
+        if (!GameRules.IsSkillDuel(t.Kind)) return null;
+        var open = d.Stage == DuelStage.RoundOpen;
+        // Open round: final results, else live progress. Afterwards: the last resolved round.
+        var last = open ? null : d.Rounds.LastOrDefault(r => r.Outcome != DuelRoundOutcome.Aborted);
+        var lanes = d.Seats.Select(seat =>
+        {
+            if (open && d.Pending.TryGetValue(seat, out var fin)) return Lane(fin, true);
+            if (open && d.Progress.TryGetValue(seat, out var live)) return Lane(live, false);
+            if (last?.Entries.FirstOrDefault(e => e.Seat == seat) is { } done) return Lane(done, true);
+            return new SkillLaneView(seat, 0, [], false);
+        }).ToList();
+        return new SkillDuelView(SkillGameId(t.Kind), open ? d.Seed : null, d.Attempts ?? s.Rules.SkillAttempts(t.Kind), lanes);
+
+        static SkillLaneView Lane(DuelEntry e, bool finished) => new(e.Seat, e.Score ?? 0, e.AttemptPoints ?? [], finished);
+    }
 
     private static DuelBlock DuelView(GameState s, TaskState t, DuelState d) => new(
         d.Seats,
@@ -217,7 +255,8 @@ public static class ViewProjector
         Rounds(d),
         TableCard(t, d),
         d.Outcome,
-        d.WinnerSeat);
+        d.WinnerSeat,
+        Skill(s, t, d));
 
     private static TableDuelCardView? TableCard(TaskState t, DuelState d) =>
         t.Kind == TaskKind.TableDuel ? new TableDuelCardView(t.CardId, t.Prompt, d.CardText ?? "", d.CardMaterial) : null;
@@ -228,7 +267,7 @@ public static class ViewProjector
         var roundOpen = d.Stage == DuelStage.RoundOpen;
         var inputPhase = s.Phase == Phase.GroupInput;
         var mine = roundOpen && d.Pending.TryGetValue(seat, out var e)
-            ? new DuelSubmissionView(d.Round, e.ReactionMs, e.FalseStart, e.Peek, e.Throw)
+            ? new DuelSubmissionView(d.Round, e.ReactionMs, e.FalseStart, e.Peek, e.Throw, e.Score, e.AttemptPoints)
             : null;
         return new PlayerDuelView(
             t.TaskId, FormatOf(t.Kind), d.Seats,
@@ -248,7 +287,8 @@ public static class ViewProjector
             isDuelist && roundOpen && d.Pending.ContainsKey(d.Seats.First(x => x != seat)),
             TableCard(t, d),
             t.Multiplier > 1,
-            d.Stage == DuelStage.Decided && t.Result is { } res ? res.Awards.Where(a => a.Seat == seat).Sum(a => a.Amount) : null);
+            d.Stage == DuelStage.Decided && t.Result is { } res ? res.Awards.Where(a => a.Seat == seat).Sum(a => a.Amount) : null,
+            Skill(s, t, d));
     }
 
     public static ResultsBlock Results(GameState s)

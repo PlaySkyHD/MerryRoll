@@ -308,10 +308,13 @@ test.describe('phone controller', () => {
   })
 
   test('CO-05/CO-07: snowball duel with two phones and a spectator tip', async ({ browser, request, baseURL }) => {
-    // Trial: mg1 is a snowball duel.
-    const created = (await (await request.post('/api/sessions/trial')).json()) as CreatedSession
+    // Main game: mg2 is the snowball duel (the trial starts with the Schneeball-Zielwurf, see skill.spec.ts).
+    test.setTimeout(180_000)
+    const created = (await (await request.post('/api/sessions', { data: { replaceExisting: true } })).json()) as CreatedSession
     const host = await HostDriver.attach(baseURL!, created.sessionId, created.hostToken)
-    const intro = await host.playRoundToMinigame()
+    await host.send({ type: 'ConfigurePlayers', players: PLAYERS.map((p) => ({ ...p, giftCount: 4 })), missionsEnabled: false })
+    await host.send({ type: 'StartGame' })
+    const intro = await host.advanceTo('mg2')
     expect(intro.minigame?.format).toBe('SnowballDuel')
     const [a, b] = intro.minigame!.duel!.seats as [number, number]
     const watcher = [0, 1, 2, 3, 4].find((x) => x !== a && x !== b)!
@@ -337,9 +340,9 @@ test.describe('phone controller', () => {
     await host.waitFor((v) => v.minigame?.duel?.tips.find((t) => t.seat === watcher)?.tipSeat === a)
     await shot(ps.page, 'phone-20-duel-tip')
 
-    await host.send({ type: 'OpenMinigameInput', taskId: 'mg1' })
+    await host.send({ type: 'OpenMinigameInput', taskId: 'mg2' })
     await expect(pa.page.getByTestId('duel-next')).toContainText('Die anderen tippen gerade')
-    await host.send({ type: 'StartDuelRound', taskId: 'mg1' })
+    await host.send({ type: 'StartDuelRound', taskId: 'mg2' })
     // Tips are locked once the first round starts.
     await expect(ps.page.getByTestId('duel-title')).toHaveText(`Dein Tipp: ${names[a]}`)
     await expect(ps.page.getByTestId('duel-detail')).toContainText('Tipps sind gesperrt')
@@ -369,7 +372,7 @@ test.describe('phone controller', () => {
     await shot(pa.page, 'phone-23-snowball-round-result')
 
     // Round 2: a pops out at the top and throws right, b pops out right: a hits b.
-    await host.send({ type: 'StartDuelRound', taskId: 'mg1' })
+    await host.send({ type: 'StartDuelRound', taskId: 'mg2' })
     await expect(pa.page.getByTestId('snowball-pick')).toBeVisible()
     await expect(pa.page.getByTestId('snowball-peek-Left')).toHaveAttribute('aria-checked', 'false')
     await pa.page.getByTestId('snowball-peek-Top').click()
@@ -389,7 +392,7 @@ test.describe('phone controller', () => {
     await shot(ps.page, 'phone-25-duel-reveal-tip')
 
     const before = host.view.players.map((p) => p.stars)
-    await host.send({ type: 'ConfirmMinigame', taskId: 'mg1' })
+    await host.send({ type: 'ConfirmMinigame', taskId: 'mg2' })
     expect(host.view.players[a]!.stars - before[a]!).toBe(2)
     expect(host.view.players[watcher]!.stars - before[watcher]!).toBe(1)
     await expect(pa.page.getByTestId('duel')).toHaveCount(0)
@@ -408,7 +411,10 @@ test.describe('phone controller', () => {
     const host = await HostDriver.attach(baseURL!, created.sessionId, created.hostToken)
     await host.send({ type: 'ConfigurePlayers', players: PLAYERS.map((p) => ({ ...p, giftCount: 4 })), missionsEnabled: false })
     await host.send({ type: 'StartGame' })
-    const intro = await host.advanceTo('mg4')
+    // mg4 is the Schneeball-Zielwurf; „Anderes Duell“ swaps it for the reaction duel (MG-23).
+    expect((await host.advanceTo('mg4')).minigame?.format).toBe('TargetThrow')
+    await host.send({ type: 'SwapDuel', taskId: 'mg4', kind: 'ReactionDuel' })
+    const intro = host.view
     expect(intro.minigame?.format).toBe('ReactionDuel')
     const [a, b] = intro.minigame!.duel!.seats as [number, number]
     const names = host.view.players.map((p) => p.name)

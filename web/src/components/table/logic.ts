@@ -141,6 +141,23 @@ export const FORMAT_INFO: Record<MinigameFormat, { title: string; explanation: s
     explanation:
       'Zwei treten am Tisch gegeneinander an, die Spielleitung wählt den Sieger. Sieg 2 Sterne, richtiger Tipp 1 Stern, Unentschieden je 1 Stern.',
   },
+  TargetThrow: {
+    title: 'Schneeball-Zielwurf',
+    explanation:
+      'Beide werfen am eigenen Handy je 3 Schneebälle per Wisch auf die Zielscheibe des Schneemanns – der Wind weht bei beiden gleich. Mitte 10, dann 5, 3, 1 Punkt. Gleiche Bedingungen für beide, mehr Punkte gewinnt. Sieg 2 Sterne, richtiger Tipp 1 Stern, Gleichstand je 1 Stern.',
+  },
+  CookieFlick: {
+    title: 'Plätzchen-Schnippen',
+    explanation: 'Beide schnippen am eigenen Handy Plätzchen mit dem Finger – 3 Versuche. Gleiche Bedingungen für beide, mehr Punkte gewinnt. Sieg 2 Sterne, richtiger Tipp 1 Stern, Gleichstand je 1 Stern.',
+  },
+  BaublePong: {
+    title: 'Kugel-Pong',
+    explanation: 'Beide werfen am eigenen Handy Christbaumkugeln per Wisch in die Becher – 6 Würfe. Gleiche Bedingungen für beide, mehr Punkte gewinnt. Sieg 2 Sterne, richtiger Tipp 1 Stern, Gleichstand je 1 Stern.',
+  },
+  SledGolf: {
+    title: 'Rodel-Golf',
+    explanation: 'Beide schubsen am eigenen Handy den Schlitten über 3 Bahnen ins Ziel – wenige Stöße bringen viele Punkte. Gleiche Bedingungen für beide, mehr Punkte gewinnt. Sieg 2 Sterne, richtiger Tipp 1 Stern, Gleichstand je 1 Stern.',
+  },
 }
 
 /** "A", "A und B", "A, B und C". */

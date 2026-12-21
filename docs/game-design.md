@@ -59,9 +59,9 @@ Nach Runde 1 und Runde 2 jeder Etappe genau ein Minispiel: je Etappe ein Gruppen
 
 | # | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Format | Schätzen | Schneeballduell | Wer würde eher | Reaktionsduell | Pantomime | Tischduell | Schätzen | Schneeballduell | Pantomime | Reaktionsduell |
+| Format | Schätzen | Schneeballduell | Wer würde eher | Schneeball-Zielwurf | Pantomime | Plätzchen-Schnippen | Schätzen | Kugel-Pong | Pantomime | Rodel-Golf |
 
-Proberunde: Schneeballduell, Schätzen.
+Proberunde: Schneeball-Zielwurf, Schätzen. Geändert am 21.12. (Change `add-skill-duels`): Die Duell-Plätze 4, 6, 8, 10 sind jetzt Geschicklichkeitsduelle; Reaktionsduell und Tischduell bleiben als Ersatz über „Anderes Duell“. Alte Spielstände behalten ihre gespeicherte Reihenfolge.
 
 Jedes Format: Einleitung → Eingabe → Auflösung → Wertung bestätigen → zurück ins Spiel.
 
@@ -80,6 +80,8 @@ Zwei Personen treten gegeneinander an, die anderen drei schauen zu und tippen.
 - **Wertung:** Sieger **+2**, jeder richtige Tipp **+1**. Unentschieden: beide Duellanten **+1**, kein Tipp richtig. In der Siegerehrung stehen Duellsiege als eigene Spalte „Duelle“ und richtige Tipps als „Tipps“; „Minispiele“ zählt nur Siege in Gruppen-Minispielen.
 - **Reaktionsduell:** Best of 3 (2 Rundensiege). Je Runde zieht der Server eine Wartezeit 2–5 s; das Gerät zeigt „Warte …“, dann „JETZT!“ und misst lokal. Ein Fehlstart → die andere Person gewinnt die Runde; zwei Fehlstarts oder gleiche Zeit → Runde ohne Sieger. Ohne Handy: zwei Hälften am iPad.
 - **Schneeballduell hinter dem Fass:** Je Runde wählen beide verdeckt, wo sie auftauchen (Links/Rechts/Oben) und wohin sie werfen (Links/Rechts/Oben aus eigener Sicht). A trifft B, wenn As Wurf = Bs Auftauchen. Genau ein Treffer entscheidet; sonst neue Runde; nach 5 Runden ohne Entscheidung Unentschieden. Ohne Handy: geschützte Übergabe am iPad.
+- **Geschicklichkeitsduelle** (GamePigeon-artig, je ~30 s, Wischen auf dem eigenen iPhone): Schneeball-Zielwurf (3 Würfe auf eine Zielscheibe, Ringe 10/5/3/1/0, Wind je Wurf als Pfeil), Plätzchen-Schnippen (3 Versuche), Kugel-Pong (6 Würfe), Rodel-Golf (3 Bahnen). Je Runde zieht der Server einen Seed (beide spielen dieselbe Bahn/denselben Wind) und die Versuchszahl; jeder Versuch bringt 0–100 Punkte. Beide spielen gleichzeitig; das iPad zeigt den Live-Stand (Zwischenstände `SubmitSkillProgress`). Das Endergebnis (`SubmitSkillResult`, Summe der Versuche) zählt einmal; höhere Summe gewinnt, gleiche Summe = Unentschieden. Ohne Handy: Übergabe „Am iPad spielen“; der Host kann Punkte eintragen oder ändern. **Korrigieren** öffnet die Runde wieder mit den bisherigen Ergebnissen.
+- **Anderes Duell:** Vor Duellbeginn (oder solange ein Geschicklichkeitsduell nicht entschieden ist) kann der Host auf Reaktionsduell oder Tischduell wechseln; Paarung und Tipps bleiben.
 - **Tischduell:** Karte aus `content/default/tableDuels.json` (z. B. Walnuss-Becherwurf, Plätzchen-Turm), gespielt am Tisch; der Host wählt Sieger oder „Unentschieden“.
 - **Notausgang:** Der Host kann eine Runde neu starten oder das Duell ohne Wertung beenden.
 
@@ -132,7 +134,7 @@ Getrennte Sitzung (eigene ID, eigener Spielstand) mit festen Beispielnamen, **1 
 
 ## Konfiguration
 
-Alle Zahlen stehen in `GameRules` (`src/MerryRoll.Domain/GameRules.cs`): Stages 5, RoundsPerStage 2, BoardSize 24, Feldlayout, BonusStarsOnSix 1, MinigameStarsPerWinner 2, QuizStarsPerCorrect 1, PantomimeSeconds 45, Minigame-Reihenfolge, DuelTipStars 1, DuelDrawStars 1, ReactionWinsNeeded 2, ReactionMinDelayMs 2000, ReactionMaxDelayMs 5000, SnowballMaxRounds 5. Änderungen werden hier dokumentiert und mit Tests/Spielzeit begründet.
+Alle Zahlen stehen in `GameRules` (`src/MerryRoll.Domain/GameRules.cs`): Stages 5, RoundsPerStage 2, BoardSize 24, Feldlayout, BonusStarsOnSix 1, MinigameStarsPerWinner 2, QuizStarsPerCorrect 1, PantomimeSeconds 45, Minigame-Reihenfolge, DuelTipStars 1, DuelDrawStars 1, ReactionWinsNeeded 2, ReactionMinDelayMs 2000, ReactionMaxDelayMs 5000, SnowballMaxRounds 5, TargetThrowAttempts 3, CookieFlickAttempts 3, BaublePongAttempts 6, SledGolfAttempts 3, SkillMaxPointsPerAttempt 100. Änderungen werden hier dokumentiert und mit Tests/Spielzeit begründet.
 
 ## Annahmen
 
