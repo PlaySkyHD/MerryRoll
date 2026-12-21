@@ -76,6 +76,10 @@ export function course(seed: number, index: number): Course {
 export const hz = 120
 /** Pulling farther than this adds no power. */
 export const maxPull = 94
+/** The sled's centre must be this close to the cup (the dark hole is ~18 wide)… */
+export const cupRadius = 15
+/** …and slower than this (full power is 470), or it rushes over the cup like a putt that is too hard. */
+export const cupSpeed = 260
 
 /** Resolve the entire shot before rendering. Drag is release minus pointer-down. */
 export function shoot(hole: Course, start: Point, drag: Point) {
@@ -84,6 +88,7 @@ export function shoot(hole: Course, start: Point, drag: Point) {
   let vy = drag.y * scale
   let { x, y } = start
   const path = [start]
+  let overshot = false
 
   // At most 3.92 units per tick, well below the sled radius of 11.
   function bounce(nx: number, ny: number, overlap: number) {
@@ -119,11 +124,14 @@ export function shoot(hole: Course, start: Point, drag: Point) {
       repel(Math.max(w.x, Math.min(x, w.x + w.width)),
         Math.max(w.y, Math.min(y, w.y + w.height)), 0)
     }
-    if (Math.hypot(x - hole.goal.x, y - hole.goal.y) <= 21) {
-      path.push(hole.goal)
-      return { path, end: hole.goal, holed: true }
+    if (Math.hypot(x - hole.goal.x, y - hole.goal.y) <= cupRadius) {
+      if (Math.hypot(vx, vy) <= cupSpeed) {
+        path.push(hole.goal)
+        return { path, end: hole.goal, holed: true, overshot: false }
+      }
+      overshot = true
     }
     path.push({ x, y })
   }
-  return { path, end: { x, y }, holed: false }
+  return { path, end: { x, y }, holed: false, overshot }
 }

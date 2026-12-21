@@ -46,10 +46,14 @@ it.each([
   expect(shot.end[axis]).toBeGreaterThan(contact + 10)
 })
 
-it('captures even a full-speed sled entering the cup, but a near miss stays live', () => {
-  const full = { x: 0, y: 120 }
-  expect(shoot(pass, { x: 232, y: 140 }, full).holed).toBe(true)
-  expect(shoot(pass, { x: 255, y: 140 }, full).holed).toBe(false)
+it('a full-speed sled rushes over the cup, a gentle one drops in, a near miss stays live', () => {
+  const open = { ...pass, goal: { x: 160, y: 200 }, walls: [], obstacles: [] }
+  const fast = shoot(open, origin, { x: 0, y: 120 })
+  expect(fast.holed).toBe(false)
+  expect(fast.overshot).toBe(true)
+  expect(fast.end.y).toBeLessThan(200)
+  expect(shoot(open, origin, { x: 0, y: 64 }).holed).toBe(true)
+  expect(shoot(open, { x: 178, y: 380 }, { x: 0, y: 64 }).holed).toBe(false)
 })
 
 it.each<[number, string, Point, Point]>([

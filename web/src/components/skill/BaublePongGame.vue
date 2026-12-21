@@ -22,7 +22,27 @@ const project = (x: number, z: number, y = RIM) =>
 const origin = { x: 0, y: RIM, z: 0 }
 const ball = shallowRef(origin)
 const playing = ref(false)
-const burst = ref(0)
+/** Hit sequence: seconds since the ball reached the rim of `sinkMug` (0 = no hit running). */
+const hitT = ref(0)
+const sinkMug = shallowRef<{ x: number; z: number } | null>(null)
+/** Sideways offset of the ball from the mug centre when it arrived, in mug units. */
+const sinkDx = ref(0)
+/** Ball drops in (0–0.34 s), mug hops and sparkles (0.3–0.6 s), then lifts away and fades (0.62–1.1 s). */
+const HIT_TIME = 1.1
+const MUG_UNITS = 30 / RADIUS
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+const sink = computed(() => {
+  const k = clamp01(hitT.value / 0.34)
+  const wobble = Math.sin(hitT.value * 46) * 5 * (1 - k)
+  return { x: sinkDx.value * (1 - k) + wobble, y: -13 + k * k * 52 }
+})
+const mugMotion = computed(() => {
+  const t = hitT.value
+  const hop = t > 0.3 && t < 0.56 ? Math.sin((Math.PI * (t - 0.3)) / 0.26) : 0
+  const away = clamp01((t - 0.62) / 0.48)
+  return { lift: -hop * 9 - away * away * 46, scale: 1 + hop * 0.1, opacity: 1 - away }
+})
+const sparkle = computed(() => (hitT.value > 0.3 && hitT.value < 0.72 ? (hitT.value - 0.3) / 0.42 : 0))
 const aim = ref(0)
 const dragging = ref(false)
 let frame = 0
@@ -61,7 +81,8 @@ watch(
     cancel()
     game.value = startGame(seed)
     ball.value = origin
-    burst.value = 0
+    hitT.value = 0
+    sinkMug.value = null
     playing.value = false
   },
 )
@@ -101,11 +122,14 @@ function release(e: PointerEvent) {
     const index = Math.max(0, Math.floor(((now - start) * HZ) / 1000))
     const point = shot.path[index]
     const after = (index - shot.path.length) / HZ
-    if (!props.instant && !motion.matches && (point || (shot.hit && after < 0.32))) {
+    if (!props.instant && !motion.matches && (point || (shot.hit && after < HIT_TIME))) {
       if (point) ball.value = point
       else {
-        ball.value = { ...shot.hit!, y: RIM }
-        burst.value = after + 0.01
+        if (!sinkMug.value) {
+          sinkMug.value = shot.hit!
+          sinkDx.value = Math.max(-12, Math.min(12, (ball.value.x - shot.hit!.x) * MUG_UNITS))
+        }
+        hitT.value = after + 0.001
       }
       frame = requestAnimationFrame(play)
       return
@@ -113,7 +137,8 @@ function release(e: PointerEvent) {
     game.value = shot.next
     ball.value = origin
     playing.value = false
-    burst.value = 0
+    hitT.value = 0
+    sinkMug.value = null
     const progress = { score: shot.next.score, attempts: [...shot.next.attempts] }
     emit('progress', progress)
     if (done.value) emit('finish', progress)
@@ -164,6 +189,9 @@ function release(e: PointerEvent) {
         <stop offset=".78" stop-color="#a00625" />
         <stop offset="1" stop-color="#500e26" />
       </radialGradient>
+      <clipPath :id="id + '-mouth'">
+        <path d="M-80 -200H80V0H29A29 10 0 0 1 -29 0H-80Z" />
+      </clipPath>
       <radialGradient :id="id + '-light'">
         <stop stop-color="#ffee99" stop-opacity=".9" />
         <stop offset="1" stop-color="#ffac46" stop-opacity="0" />
@@ -274,20 +302,21 @@ function release(e: PointerEvent) {
       </g>
     </g>
     <ellipse
-      v-if="playing && !burst && ball.z < 6.6 && Math.abs(ball.x) < 2.5"
+      v-if="playing && !sinkMug && ball.z < 6.6 && Math.abs(ball.x) < 2.5"
       :transform="project(ball.x, ball.z, 0)"
       :rx="scale(ball.z) * 0.25"
       :ry="scale(ball.z) * 0.09"
       fill="#34122a"
       :opacity="0.5 - ball.y * 0.22"
     />
-    <g v-memo="[width, height, game, burst]">
+    <g v-memo="[width, height, game, hitT]">
       <g
         v-for="mug in game.mugs"
         :key="mug.x + '-' + mug.z"
-        :transform="`${project(mug.x, mug.z)} scale(${(RADIUS * scale(mug.z)) / 30})`"
-        :opacity="burst && ball.z === mug.z && ball.x === mug.x ? 1 - burst * 4 : 1"
+        :transform="`${project(mug.x, mug.z)} scale(${(RADIUS * scale(mug.z)) / 30})${mug === sinkMug ? ` translate(0 ${mugMotion.lift}) scale(${mugMotion.scale})` : ''}`"
+        :opacity="mug === sinkMug ? mugMotion.opacity : 1"
         :fill="mug.z === 4.55 ? '#008574' : '#da2239'"
+        :data-hit="mug === sinkMug ? 'true' : undefined"
       >
         <ellipse cy="41" rx="35" ry="12" fill="#48121e" opacity=".4" />
         <path
@@ -309,6 +338,26 @@ function release(e: PointerEvent) {
           <rect x="6" y="-4" width="8" height="6" rx="2" />
           <rect x="13" y="2" width="7" height="5" rx="2" />
         </g>
+        <!-- The ball sinks into the mouth: the front lip hides it (clip = everything above the rim + the inner opening). -->
+        <g v-if="mug === sinkMug" :clip-path="paint('mouth')">
+          <g :transform="`translate(${sink.x} ${sink.y}) scale(${0.57 * MUG_UNITS / 89})`">
+            <circle cy="-42" r="6" fill="none" stroke="#ffda7e" stroke-width="3" />
+            <rect x="-10" y="-40" width="20" height="12" rx="3" fill="#fcb944" stroke="#ffe8a6" stroke-width="2" />
+            <circle r="34" :fill="paint('red')" stroke="#ff9970" stroke-width="1.5" />
+            <ellipse cx="-15" cy="-19" rx="9" ry="4" transform="rotate(-35 -15 -19)" fill="white" opacity=".75" />
+          </g>
+        </g>
+        <text
+          v-if="mug === sinkMug && hitT > 0.3"
+          :y="-34 - clamp01((hitT - 0.3) / 0.6) * 30"
+          text-anchor="middle"
+          font-size="30"
+          font-weight="800"
+          fill="#ffe28a"
+          stroke="#4a1020"
+          stroke-width="1.5"
+          :opacity="1 - clamp01((hitT - 0.75) / 0.3)"
+        >+1</text>
       </g>
     </g>
     <g
@@ -321,17 +370,17 @@ function release(e: PointerEvent) {
       <path d="M0 -60V-111" stroke-width="4" stroke-dasharray="2 10" />
       <path d="M-9 -105L0 -115L9 -105" stroke-width="4" stroke-linejoin="round" />
     </g>
-    <g v-if="burst" :transform="project(ball.x, ball.z)">
+    <g v-if="sparkle && sinkMug" :transform="project(sinkMug.x, sinkMug.z)" :opacity="1 - sparkle * sparkle">
       <g
         v-for="i in 12"
         :key="i"
-        :transform="`rotate(${i * 30}) translate(0 ${-12 - burst * (i % 2 ? 170 : 105)})`"
+        :transform="`rotate(${i * 30}) translate(0 ${-10 - sparkle * (i % 2 ? 80 : 50)}) scale(${1 - sparkle * 0.5})`"
       >
         <path d="M0 -9L2 -2L7 0L2 2L0 9L-2 2L-7 0L-2 -2Z" fill="#fff2a1" />
       </g>
     </g>
     <g
-      v-else-if="!done"
+      v-if="!done && !sinkMug"
       :transform="`${project(ball.x, ball.z, ball.y)} scale(${(scale(ball.z) / 89) * (playing ? 0.57 : 1)})`"
       :opacity="disabled ? 0.55 : 1"
     >

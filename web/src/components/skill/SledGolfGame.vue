@@ -19,8 +19,10 @@ const angle = ref(0)
 const moving = ref(false)
 const result = ref<number | null>(null)
 const drag = ref<Point>()
+/** The last shot rushed over the cup (too fast to drop in). */
+const overshot = ref(false)
 const power = computed(() => Math.min(1, Math.hypot(drag.value?.x ?? 0, drag.value?.y ?? 0) / maxPull))
-// Show only the first part of the predicted track, including nearby bounces.
+// Show only the first stretch of the predicted track: direction, not the whole route (keeps it a skill game).
 const guide = computed(() => {
   if (!drag.value) return ''
   const { path } = shoot(hole.value, sled.value, drag.value)
@@ -29,7 +31,7 @@ const guide = computed(() => {
   let prev = sled.value
   for (const point of path) {
     distance += Math.hypot(point.x - prev.x, point.y - prev.y)
-    if (distance > 135) break
+    if (distance > 60) break
     line += point.x + ',' + point.y + ' '
     prev = point
   }
@@ -42,6 +44,7 @@ function resetHole() {
   sled.value = hole.value.start
   strokes.value = 0
   result.value = null
+  overshot.value = false
   angle.value = 0
 }
 
@@ -94,6 +97,7 @@ function release(e: PointerEvent) {
   if (!pull || props.disabled) return
 
   const shot = shoot(hole.value, sled.value, pull)
+  overshot.value = false
   const earned = points(++strokes.value, shot.holed)
   moving.value = true
   const start = performance.now()
@@ -109,6 +113,7 @@ function release(e: PointerEvent) {
     sled.value = pos
     if (elapsed >= duration) {
       result.value = earned
+      overshot.value = shot.overshot
       if (earned === null || elapsed >= duration + 800) {
         settle(earned)
         return
@@ -254,9 +259,10 @@ function release(e: PointerEvent) {
       </svg>
       <footer aria-live="polite">
         <strong v-if="result !== null">{{ result ? 'Volltreffer! +' + result : 'Knapp vorbei! +0' }}</strong>
+        <strong v-else-if="overshot && !moving" data-testid="sled-golf-overshot">Zu schnell – drübergerauscht!</strong>
         <strong v-else>{{ moving ? 'Auf die Kufen!' : 'Zieh zurück und lass los!' }}</strong>
         <small v-if="finished">Geschafft · {{ score }} Punkte</small>
-        <small v-else>Überall ziehen · Eis gleitet, Tiefschnee bremst</small>
+        <small v-else>Sanft ins Loch – zu schnell rauscht drüber · Eis gleitet, Tiefschnee bremst</small>
       </footer>
     </div>
   </section>

@@ -47,7 +47,7 @@ export const SKILL_GAMES: Record<SkillGameId, SkillGameInfo> = {
     format: 'SledGolf',
     title: 'Rodel-Golf',
     attempt: ['Bahn', 'Bahnen'],
-    rules: 'Zieh den Schlitten zurück und lass los. Im 1. Stoß im Ziel 4 Punkte, dann 3, 2, 1. Eis gleitet, Tiefschnee bremst.',
+    rules: 'Zieh den Schlitten zurück und lass los – sanft ins Loch, zu schnell rauscht er drüber. Im 1. Stoß im Ziel 4 Punkte, dann 3, 2, 1. Eis gleitet, Tiefschnee bremst.',
   },
 }
 
