@@ -49,7 +49,7 @@ public class SkillDuelTests
             Assert.True(GameRules.IsSkillDuel(k));
         });
         Assert.False(GameRules.IsSkillDuel(TaskKind.ReactionDuel));
-        Assert.Equal((3, 3, 6, 3), (GameRules.Default.SkillAttempts(TaskKind.TargetThrow), GameRules.Default.SkillAttempts(TaskKind.CookieFlick),
+        Assert.Equal((3, 3, 6, 2), (GameRules.Default.SkillAttempts(TaskKind.TargetThrow), GameRules.Default.SkillAttempts(TaskKind.CookieFlick),
             GameRules.Default.SkillAttempts(TaskKind.BaublePong), GameRules.Default.SkillAttempts(TaskKind.SledGolf)));
     }
 

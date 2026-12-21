@@ -33,21 +33,21 @@ export const SKILL_GAMES: Record<SkillGameId, SkillGameInfo> = {
     format: 'CookieFlick',
     title: 'Plätzchen-Schnippen',
     attempt: ['Schnipser', 'Schnipser'],
-    rules: 'Schnippe die Plätzchen mit dem Finger – wer mehr Punkte sammelt, gewinnt.',
+    rules: 'Schnipp die Plätzchen über den Tisch in die Punktzonen (1, 2, 3, 5). Über die Kante gibt’s 0 – und Plätzchen können sich gegenseitig wegstoßen.',
   },
   baublePong: {
     id: 'baublePong',
     format: 'BaublePong',
     title: 'Kugel-Pong',
     attempt: ['Wurf', 'Würfe'],
-    rules: 'Wirf die Christbaumkugeln mit einem Wisch in die Becher – jeder Treffer zählt.',
+    rules: 'Wisch die Christbaumkugel nach oben in die Tassen – jede getroffene Tasse zählt 1 Punkt. Achte auf den Wind!',
   },
   sledGolf: {
     id: 'sledGolf',
     format: 'SledGolf',
     title: 'Rodel-Golf',
     attempt: ['Bahn', 'Bahnen'],
-    rules: 'Schubse den Schlitten mit wenigen Stößen ins Ziel – weniger Stöße bringen mehr Punkte.',
+    rules: 'Zieh den Schlitten zurück und lass los. Im 1. Stoß im Ziel 4 Punkte, dann 3, 2, 1. Eis gleitet, Tiefschnee bremst.',
   },
 }
 

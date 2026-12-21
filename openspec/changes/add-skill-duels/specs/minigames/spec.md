@@ -23,7 +23,7 @@ Die Hauptpartie MUST die zehn Minispiele in dieser Reihenfolge spielen: Schätze
 ## ADDED Requirements
 
 ### Requirement: MG-18 Geschicklichkeitsduelle
-Schneeball-Zielwurf (`TargetThrow`), Plätzchen-Schnippen (`CookieFlick`), Kugel-Pong (`BaublePong`) und Rodel-Golf (`SledGolf`) MUST als Duelle mit Paarung, Tipps und Duell-Wertung (MG-08 bis MG-11) laufen. `StartDuelRound` MUST einen Seed über `IRandom` ziehen und die Zahl der Versuche festlegen (3, 3, 6, 3); beide Duellanten bekommen dieselben. Liegen beide Endergebnisse vor, MUST der Server sofort entscheiden: mehr Punkte gewinnt, gleiche Punkte ergeben ein Unentschieden.
+Schneeball-Zielwurf (`TargetThrow`), Plätzchen-Schnippen (`CookieFlick`), Kugel-Pong (`BaublePong`) und Rodel-Golf (`SledGolf`) MUST als Duelle mit Paarung, Tipps und Duell-Wertung (MG-08 bis MG-11) laufen. `StartDuelRound` MUST einen Seed über `IRandom` ziehen und die Zahl der Versuche festlegen (3, 3, 6, 2); beide Duellanten bekommen dieselben. Liegen beide Endergebnisse vor, MUST der Server sofort entscheiden: mehr Punkte gewinnt, gleiche Punkte ergeben ein Unentschieden.
 
 #### Scenario: Mehr Punkte gewinnt
 - **WHEN** Papa 18 Punkte und Mama 13 Punkte meldet

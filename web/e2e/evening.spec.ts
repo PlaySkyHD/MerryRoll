@@ -49,10 +49,12 @@ const DUEL_PLANS: Record<number, DuelPlan> = {
       [{ peek: 'Oben', throw: 'Links' }, { peek: 'Links', throw: 'Rechts' }],
     ],
   },
-  4: { tips: [1, 1, 0], skill: [18, 13] },
-  6: { tips: [0, 1, 1], skill: [7, 7] },
-  8: { tips: [1, 0, 0], swapTo: 'ReactionDuel', reaction: ['leftFaster', 'rightEarly'] },
-  10: { tips: [0, 1, 0], swapTo: 'TableDuel', table: 1 },
+  // Zielwurf is played for real in skill.spec; here it is swapped for the Tischduell.
+  4: { tips: [1, 1, 0], swapTo: 'TableDuel', table: 1 },
+  // The other three real games are opened once at the iPad, then the host enters the points.
+  6: { tips: [0, 1, 1], skill: [{ peek: 7 }, 7] },
+  8: { tips: [1, 0, 0], skill: [{ peek: 4 }, 2] },
+  10: { tips: [0, 1, 0], skill: [{ peek: 6 }, 3] },
 }
 
 const board = (page: Page) => page.locator('.board-page')
@@ -675,9 +677,9 @@ test.describe('Heiligabend', () => {
     await expect(items.first()).toContainText(`${name(0)} würfelt eine`)
     await expect(items.first()).toContainText('Start → Feld')
     await expect(timeline.locator('.ititle', { hasText: /^Bescherung$/ })).toHaveCount(5)
-    // Minigame 10 was swapped to the table duel; the timeline shows what was played.
-    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 10: Tischduell$/ })).toHaveCount(1)
-    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 4: Schneeball-Zielwurf$/ })).toHaveCount(1)
+    // Minigame 4 was swapped to the table duel; the timeline shows what was played.
+    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 4: Tischduell$/ })).toHaveCount(1)
+    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 10: Rodel-Golf$/ })).toHaveCount(1)
     for (const line of new Set(duelLines)) {
       await expect(timeline.locator('.itext', { hasText: line })).toHaveCount(duelLines.filter((l) => l === line).length)
     }

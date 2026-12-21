@@ -35,7 +35,8 @@ export interface DuelPlan {
   shot?: (name: string) => Promise<void>
 }
 
-export type SkillSide = number | 'ipad'
+/** `{ peek: n }` = open the real game at the iPad, check it renders, abort, then the host enters n points. */
+export type SkillSide = number | 'ipad' | { peek: number }
 
 export interface DuelInfo {
   format: 'ReactionDuel' | 'SnowballDuel' | 'TableDuel' | 'TargetThrow' | 'CookieFlick' | 'BaublePong' | 'SledGolf'
@@ -301,6 +302,18 @@ async function playSkill(page: Page, info: DuelInfo, sides: [SkillSide, SkillSid
         await expect(page.getByTestId('skill-play')).toHaveCount(0)
         await expect(skillLane(page, name)).toContainText('fertig ✓')
       }
+    } else if (typeof side === 'object') {
+      await skillLane(page, name).getByRole('button', { name: 'Am iPad spielen' }).click()
+      await btn(page, `${name} spielt jetzt`).click()
+      const play = page.getByTestId('skill-play')
+      // The real game (not the placeholder) is mounted and draws something.
+      await expect(play.locator('canvas, svg').first()).toBeVisible({ timeout: 15_000 })
+      await expect(play.getByTestId('skill-placeholder-points')).toHaveCount(0)
+      await page.waitForTimeout(300)
+      await shot?.(`skill-${(await play.getAttribute('data-game')) ?? 'game'}-ipad`)
+      await play.getByTestId('skill-play-abort').click()
+      await expect(page.getByTestId('skill-play')).toHaveCount(0)
+      await enterSkillPoints(page, name, side.peek)
     } else {
       await enterSkillPoints(page, name, side)
     }

@@ -43,7 +43,7 @@ public sealed record GameRules
     public int TargetThrowAttempts { get; init; } = 3;
     public int CookieFlickAttempts { get; init; } = 3;
     public int BaublePongAttempts { get; init; } = 6;
-    public int SledGolfAttempts { get; init; } = 3;
+    public int SledGolfAttempts { get; init; } = 2;
     public int SkillMaxPointsPerAttempt { get; init; } = 100;
 
     public FieldKind[] Board { get; init; } = DefaultBoard;
