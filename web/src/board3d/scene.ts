@@ -3,9 +3,10 @@ import { gsap } from 'gsap'
 import type { BoardField, BoardView, Figure, PlayerSummary } from '../types/views'
 import { defaultFields } from '../board/fields'
 import { DEFAULT_LOOP, hopPath, loopPoints, stepsBetween } from '../board/layout'
-import { dieRestRotation, dieRollRotation } from '../board/dice'
+import { dieRestRotation } from '../board/dice'
 import { AnimationTracker } from './anim'
-import { DIE_BOUNCES, resolvePixelRatio, TIMING } from './config'
+import { resolvePixelRatio, TIMING } from './config'
+import { buildDieTossPath } from './dieToss'
 import { buildDie } from './die'
 import { buildFigure, createFigureGeometries } from './figures'
 import { arrangeCrowd, FIGURE_CROWD_RANK } from './crowd'
@@ -364,9 +365,9 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
   function playRoll(value: number, fromIndex: number, toIndex: number, seat: number): Promise<void> {
     if (disposed) return Promise.resolve()
-    let target: ReturnType<typeof dieRollRotation>
+    let rest: ReturnType<typeof dieRestRotation>
     try {
-      target = dieRollRotation(value, 2)
+      rest = dieRestRotation(value)
     } catch (e) {
       return Promise.reject(e)
     }
@@ -402,7 +403,6 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       }
 
       const tl = gsap.timeline()
-      const rest = dieRestRotation(value)
       if (reduced) {
         die.rotation.set(rest.x, rest.y, rest.z)
         dieYaw.position.copy(DIE_HOME).setY(DIE_SIZE / 2)
@@ -415,23 +415,13 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
           addRearrange(tl, 0.1, seat)
         }
       } else {
-        // Die toss: start high and spun, land deterministically on `value`.
-        die.rotation.set(rest.x + 0.9, rest.y + 0.6, rest.z + 1.3)
-        dieYaw.position.set(DIE_HOME.x - 1.6, 3.4, DIE_HOME.z - 1.2)
-        // Tumbles through every bounce and settles on the rolled face at the last contact.
-        const lastHit = DIE_BOUNCES[DIE_BOUNCES.length - 1]!.at
-        tl.to(die.rotation, { x: target.x, y: target.y, z: target.z, duration: lastHit, ease: 'power2.out' }, 0)
-        tl.to(dieYaw.position, { x: DIE_HOME.x, z: DIE_HOME.z, duration: DIE_BOUNCES[2].at, ease: 'power1.out' }, 0)
-        // Explicit bounces (fall, rebound, fall …) so every ground contact is visible and matches the clacks.
-        const ground = DIE_SIZE / 2
-        tl.to(dieYaw.position, { y: ground, duration: DIE_BOUNCES[0].at, ease: 'power2.in' }, 0)
-        for (let i = 0; i < DIE_BOUNCES.length - 1; i++) {
-          const { at, rebound } = DIE_BOUNCES[i]!
-          const half = (DIE_BOUNCES[i + 1]!.at - at) / 2
-          tl.to(dieYaw.position, { y: ground + rebound, duration: half, ease: 'power2.out' }, at)
-          tl.to(dieYaw.position, { y: ground, duration: half, ease: 'power2.in' }, at + half)
-        }
-        tl.to(dieYaw.scale, { x: 1.25, y: 1.25, z: 1.25, duration: 0.15, yoyo: true, repeat: 1 }, lastHit)
+        // Die toss: fly in, bounce, tip over its edges and land on `value`.
+        const path = buildDieTossPath(DIE_HOME, dieYaw.rotation.y, DIE_SIZE, new THREE.Quaternion().setFromEuler(new THREE.Euler(rest.x, rest.y, rest.z)))
+        const clock = { t: 0 }
+        const pose = () => path.pose(clock.t, dieYaw.position, die.quaternion)
+        pose()
+        tl.to(clock, { t: path.duration, duration: path.duration, ease: 'none', onUpdate: pose }, 0)
+        tl.to(dieYaw.scale, { x: 1.15, y: 1.15, z: 1.15, duration: 0.12, yoyo: true, repeat: 1 }, path.duration)
 
         if (entry) {
           const steps = stepsBetween(from, to, n)

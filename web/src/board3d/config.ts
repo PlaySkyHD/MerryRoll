@@ -25,16 +25,22 @@ export const TIMING = {
 } as const
 
 /**
- * The die's ground contacts during the toss (seconds from the start) and the
- * height it bounces back up to after each of them (0 = stays down). The last
- * contact lands on the rolled face; the sound's clacks follow these times.
+ * The die's toss: it flies in, bounces (`rebound` = height of the hop after
+ * that contact, 0 = it stays down) and then tips over its edges along the
+ * ground (`DIE_ROLL_ENDS`, each a quarter turn ending on the next face).
+ * Times are seconds from the start; the sound's clacks follow `DIE_CONTACTS`.
  */
 export const DIE_BOUNCES = [
-  { at: 0.5, rebound: 0.95 },
-  { at: 1.02, rebound: 0.38 },
-  { at: 1.38, rebound: 0.12 },
-  { at: 1.58, rebound: 0 },
+  { at: 0.45, rebound: 0.55 },
+  { at: 0.86, rebound: 0.18 },
+  { at: 1.08, rebound: 0 },
 ] as const
+
+/** Contacts after each tip over an edge, after the last bounce. */
+export const DIE_ROLL_ENDS = [1.36, 1.66] as const
+
+/** Every ground contact of the toss, in order; the last one shows the rolled face. */
+export const DIE_CONTACTS: readonly number[] = [...DIE_BOUNCES.map((b) => b.at), ...DIE_ROLL_ENDS]
 
 /** Total roll animation length in seconds for `steps` hops (normal motion). */
 export function rollDuration(steps: number, reducedMotion: boolean): number {
