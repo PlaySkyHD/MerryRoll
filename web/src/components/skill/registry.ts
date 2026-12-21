@@ -33,7 +33,7 @@ export const SKILL_GAMES: Record<SkillGameId, SkillGameInfo> = {
     format: 'CookieFlick',
     title: 'Plätzchen-Schnippen',
     attempt: ['Schnipser', 'Schnipser'],
-    rules: 'Schnipp die Plätzchen über den Tisch in die Punktzonen (1, 2, 3, 5). Über die Kante gibt’s 0 – und Plätzchen können sich gegenseitig wegstoßen.',
+    rules: 'Schnipp die Plätzchen in die Punktzonen (1, 2, 3, 5). Zucker ist rutschig, über die Kante gibt’s 0 – und Plätzchen können sich gegenseitig wegstoßen.',
   },
   baublePong: {
     id: 'baublePong',
@@ -47,7 +47,7 @@ export const SKILL_GAMES: Record<SkillGameId, SkillGameInfo> = {
     format: 'SledGolf',
     title: 'Rodel-Golf',
     attempt: ['Bahn', 'Bahnen'],
-    rules: 'Zieh den Schlitten zurück und lass los – sanft ins Loch, zu schnell rauscht er drüber. Im 1. Stoß im Ziel 4 Punkte, dann 3, 2, 1. Eis gleitet, Tiefschnee bremst.',
+    rules: 'Zieh den Schlitten zurück und lass los – sanft ins Loch, zu schnell rauscht er drüber. Im 1. Stoß im Ziel 4 Punkte, dann 3, 2, 1. Eis gleitet, Tiefschnee bremst, Glocken federn.',
   },
 }
 

@@ -4,6 +4,7 @@
       <section class="t-panel compact enter" role="dialog" aria-modal="true" aria-labelledby="sb-handover-title">
         <template v-if="step === 'guard'">
           <p class="t-kicker">Schneeballduell · geheime Wahl</p>
+          <FigureHead class="guard-head" :figure="figure" mood="ready" />
           <h2 id="sb-handover-title" class="t-title big">Gib das iPad an {{ name }}</h2>
           <p class="t-text">Nur {{ name }} schaut hin. Alle anderen – vor allem {{ opponent }} – schauen bitte weg.</p>
           <div class="t-actions">
@@ -16,36 +17,12 @@
           <h2 id="sb-handover-title" class="t-title">Hinter dem Fass</h2>
           <fieldset class="choice">
             <legend>Wo kommst du raus?</legend>
-            <div class="spots" role="group" aria-label="Wo kommst du raus?">
-              <button
-                v-for="s in SPOTS"
-                :key="s"
-                type="button"
-                class="t-btn spot"
-                :aria-pressed="peek === s"
-                :aria-label="`Rauskommen ${SPOT_LABEL[s]}`"
-                @click="peek = s"
-              >
-                {{ SPOT_LABEL[s] }}
-              </button>
-            </div>
+            <BarrelPick v-model="peek" class="picture" mode="peek" label="Wo kommst du raus?" spot-prefix="Rauskommen" :figure="figure" />
           </fieldset>
           <fieldset class="choice">
             <legend>Wohin wirfst du?</legend>
             <p class="t-muted">Rate, wo {{ opponent }} rauskommt – genau dorthin fliegt dein Schneeball.</p>
-            <div class="spots" role="group" aria-label="Wohin wirfst du?">
-              <button
-                v-for="s in SPOTS"
-                :key="s"
-                type="button"
-                class="t-btn spot"
-                :aria-pressed="aim === s"
-                :aria-label="`Werfen auf ${SPOT_LABEL[s]}`"
-                @click="aim = s"
-              >
-                {{ SPOT_LABEL[s] }}
-              </button>
-            </div>
+            <BarrelPick v-model="aim" class="picture" mode="throw" label="Wohin wirfst du?" spot-prefix="Werfen auf" :figure="opponentFigure" />
           </fieldset>
           <div class="t-actions">
             <button type="button" class="t-btn" @click="emit('close')">Abbrechen</button>
@@ -59,12 +36,15 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import type { SnowballSpot } from '../../types/views'
-import { SPOT_LABEL, SPOTS } from './duel'
+import type { Figure, SnowballSpot } from '../../types/views'
+import BarrelPick from '../duel/BarrelPick.vue'
+import FigureHead from '../duel/FigureHead.vue'
 
 const props = defineProps<{
   name: string
   opponent: string
+  figure: Figure
+  opponentFigure: Figure
   disabled: boolean
   /** Sends the choice; the dialog closes (covers the iPad again) when it was accepted. */
   submit: (peek: SnowballSpot, aim: SnowballSpot) => Promise<boolean>
@@ -115,14 +95,11 @@ async function lock() {
   font-size: 1.25rem;
   font-weight: 700;
 }
-.spots {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.5rem;
+.picture {
+  --pick-h: clamp(180px, 25vh, 240px);
 }
-.spot {
-  min-height: 64px;
-  border-radius: 14px;
-  font-size: 1.3rem;
+.guard-head {
+  align-self: center;
+  height: 170px;
 }
 </style>

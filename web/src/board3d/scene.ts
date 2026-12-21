@@ -54,6 +54,8 @@ export interface BoardScene {
   /** Jumps all running animations to their end state. */
   skipAnimations(): void
   setReducedMotion(reduced: boolean): void
+  /** Stops rendering while a full-screen view hides the board; state changes still apply. */
+  setPaused(paused: boolean): void
   /**
    * Optional: CSS px covered at the bottom by an open panel (e.g. up to 45 %
    * of the height). If the active figure would be hidden, the view eases up
@@ -773,10 +775,15 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
   const quality = createQualityGuard(renderer.getPixelRatio())
   let raf = 0
+  let paused = false
   let last = performance.now()
   let time = 0
   function frame(now: number) {
     raf = requestAnimationFrame(frame)
+    if (paused) {
+      last = now
+      return
+    }
     const interval = (now - last) / 1000
     const dt = Math.min(0.05, interval)
     last = now
@@ -852,6 +859,9 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     setFocusInset(bottomPx: number) {
       if (disposed) return
       focusBottom = Number.isFinite(bottomPx) ? Math.max(0, bottomPx) : 0
+    },
+    setPaused(b: boolean) {
+      paused = b
     },
     setReducedMotion(b: boolean) {
       reduced = b

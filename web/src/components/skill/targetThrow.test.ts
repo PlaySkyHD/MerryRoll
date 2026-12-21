@@ -8,6 +8,7 @@ import {
   RINGS,
   swipeFromSamples,
   swipeSpeed,
+  throwReason,
   throwVerdict,
   windLabel,
   winds,
@@ -78,6 +79,25 @@ describe('targetThrow flight', () => {
     expect(tooShort.points).toBe(0)
     expect(throwVerdict(tooShort)).toBe('Zu kurz!')
     expect(throwVerdict(landing(perfectSwipe(0), 0))).toBe('Volltreffer!')
+    expect(throwVerdict(landing({ dx: 0.15, dy: -0.36, ms: 150 }, -0.1))).toBe('Knapp daneben!')
+  })
+
+  it('explains what went wrong: strength, wind or aim', () => {
+    const swipe = (slope: number, speed: number) => ({ dx: slope * speed * 0.15, dy: -speed * 0.15, ms: 150 })
+    const why = (slope: number, speed: number, wind: number) => throwReason(landing(swipe(slope, speed), wind), wind)
+    expect(why(0, 3.6, 0.1)).toBe('Zu kräftig gewischt')
+    expect(why(0, 2.75, 0.1)).toBe('Etwas zu kräftig')
+    expect(why(0, 1.2, 0.1)).toBe('Zu sanft gewischt')
+    expect(why(0, 2.05, 0.1)).toBe('Etwas zu sanft')
+    expect(why(0, 2.4, 0.8)).toBe('Der Wind trug ihn nach rechts')
+    expect(why(0, 2.4, -0.8)).toBe('Der Wind trug ihn nach links')
+    expect(why(0.4, 2.4, 0.1)).toBe('Zu weit nach rechts gezielt')
+    expect(why(-0.5, 2.4, 0.6)).toBe('Zu weit gegen den Wind gezielt')
+    // Two clear causes: the bigger one first.
+    expect(why(0, 3.6, 0.8)).toBe('Zu kräftig gewischt · Der Wind trug ihn nach rechts')
+    const w = 0.8
+    expect(throwReason(landing(perfectSwipe(w), w), w)).toBe('Den Wind genau ausgeglichen!')
+    expect(throwReason(landing(perfectSwipe(0.1), 0.1), 0.1)).toBe('Genau richtig!')
   })
 
   it('only upward, fast enough swipes throw', () => {
@@ -119,6 +139,18 @@ describe('targetThrow samples and progress', () => {
     expect(s.ms).toBe(150)
     expect(s.dy).toBeCloseTo(-150 / 800)
     expect(swipeFromSamples([{ t: 0, x: 5, y: 5 }, { t: 90, x: 5, y: 5 }], 800)).toEqual({ dx: 0, dy: 0, ms: 90 })
+  })
+
+  it('holding the finger still before letting go takes the throw back', () => {
+    const s = swipeFromSamples(
+      [
+        { t: 0, x: 100, y: 600 },
+        { t: 100, x: 100, y: 400 },
+        { t: 900, x: 100, y: 400 },
+      ],
+      800,
+    )!
+    expect(isThrow(s)).toBe(false)
   })
 
   it('sums the attempts', () => {

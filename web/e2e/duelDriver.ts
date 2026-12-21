@@ -172,7 +172,8 @@ async function playReaction(page: Page, rounds: ReactionRound[], shot?: (n: stri
     await expect(split).toBeVisible()
     await expect(split).toHaveAttribute('data-stage', 'RoundOpen')
     await expect(left).toContainText('Warte …')
-    if (i === 0) await shot?.('reaction-wait')
+    // Screenshots take seconds on the Pi: before an early tap „JETZT!“ would already be there.
+    if (i === 0 && !r.endsWith('Early')) await shot?.('reaction-wait')
     if (r === 'leftEarly' || r === 'rightEarly') {
       const early = r === 'leftEarly' ? left : right
       const late = r === 'leftEarly' ? right : left

@@ -4,8 +4,9 @@
  * Secrecy: everything here reads only public duel data (`DuelBlock`): who has submitted, tips,
  * resolved rounds. Inputs of an open round never reach the board, so nothing here can leak them.
  */
-import type { BoardView, DuelBlock, DuelEntry, DuelRound, DuelTip, MinigameFormat, SnowballSpot } from '../../types/views'
+import type { BoardView, DuelBlock, DuelEntry, DuelRound, DuelTip, MinigameFormat, SkillDuel, SnowballSpot } from '../../types/views'
 import type { BoardSound } from '../../audio/cues'
+import type { SkillGameId } from '../skill/contract'
 import { joinNames, nameOf } from './logic'
 
 type Players = Pick<BoardView, 'players'>
@@ -149,10 +150,53 @@ export function measureReaction(goAt: number | null, tapAt: number): { falseStar
   return { falseStart: false, reactionMs: Math.min(REACTION_MAX_MS, Math.max(0, Math.round(tapAt - goAt))) }
 }
 
+export interface ReactionBar {
+  seat: number
+  text: string
+  /** Length relative to the slower time, 0..1; null for a false start (no bar). */
+  share: number | null
+  win: boolean
+}
+
+/** Both times of a resolved round on one common scale (shorter = faster). */
+export function reactionBars(seats: readonly number[], round: DuelRound): ReactionBar[] {
+  const max = Math.max(1, ...round.entries.map((e) => (e.falseStart ? 0 : (e.reactionMs ?? 0))))
+  return seats.flatMap((seat) => {
+    const e = entryOf(round, seat)
+    if (!e) return []
+    const share = e.falseStart || e.reactionMs === null ? null : Math.max(0.04, e.reactionMs / max)
+    return [{ seat, text: reactionText(e), share, win: round.outcome === 'Win' && round.winnerSeat === seat }]
+  })
+}
+
+// ---------- Live race of the skill duels ----------
+
+/** A very good result per attempt: full length of the race bars (display only). */
+const PAR_PER_ATTEMPT: Record<SkillGameId, number> = { targetThrow: 10, cookieFlick: 5, baublePong: 1, sledGolf: 4 }
+
+/** Bar length 0..1 per lane on a fixed scale, so both bars grow while playing. */
+export function raceShares(skill: SkillDuel): number[] {
+  const full = Math.max(PAR_PER_ATTEMPT[skill.game] * skill.attempts, ...skill.lanes.map((l) => l.score), 1)
+  return skill.lanes.map((l) => l.score / full)
+}
+
+/** „Papa führt mit 3 Punkten“, „Gleichstand!“. */
+export function leadText(view: Players, skill: SkillDuel): string {
+  const [a, b] = skill.lanes
+  if (!a || !b) return ''
+  if (!skill.lanes.some((l) => l.finished || l.attemptPoints.length > 0)) return 'Gleich geht’s los!'
+  const d = a.score - b.score
+  if (d === 0) return 'Gleichstand!'
+  const n = Math.abs(d)
+  const name = nameOf(view, d > 0 ? a.seat : b.seat)
+  if (a.finished && b.finished) return `${name}: ${n} ${n === 1 ? 'Punkt' : 'Punkte'} Vorsprung`
+  return `${name} führt mit ${n} ${n === 1 ? 'Punkt' : 'Punkten'}`
+}
+
 // ---------- Snowball scene (SVG geometry and timeline) ----------
 
 /** SVG view box of the snowball scene. */
-export const SCENE = { width: 900, height: 300, barrelY: 150, barrelW: 120, barrelH: 120 } as const
+export const SCENE = { width: 900, height: 330, barrelY: 170, barrelW: 124, barrelH: 126 } as const
 const BARREL_X = [220, 680] as const
 
 export interface Point {
@@ -172,10 +216,10 @@ export function barrelCenter(side: 0 | 1): Point {
  */
 export function spotPoint(side: 0 | 1, spot: SnowballSpot): Point {
   const c = barrelCenter(side)
-  if (spot === 'Top') return { x: c.x, y: SCENE.barrelY - 22 }
+  if (spot === 'Top') return { x: c.x, y: SCENE.barrelY - 38 }
   const outward = side === 0 ? -1 : 1
   const dir = spot === 'Left' ? outward : -outward
-  return { x: c.x + dir * (SCENE.barrelW / 2 + 32), y: c.y - 6 }
+  return { x: c.x + dir * (SCENE.barrelW / 2 + 30), y: c.y - 4 }
 }
 
 export interface SnowballThrow {

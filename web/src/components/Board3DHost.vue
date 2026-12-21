@@ -7,6 +7,7 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { BoardView } from '../types/views'
 import type { BoardScene, ViewInsets } from '../board3d'
+import { boardCovered } from '../board/covered'
 import { rollToAnimate } from '../board/rolls'
 
 /**
@@ -57,6 +58,7 @@ onMounted(async () => {
     })
     scene.value.setState(props.view, { instant: true })
     scene.value.setFocusInset(props.focusInset ?? 0)
+    scene.value.setPaused(boardCovered.value)
     lastView = props.view
     emit('ready')
   } catch (err) {
@@ -93,6 +95,8 @@ watch(
   () => props.focusInset,
   (px) => scene.value?.setFocusInset(px ?? 0),
 )
+
+watch(boardCovered, (covered) => scene.value?.setPaused(covered))
 
 function skipAnimations() {
   scene.value?.skipAnimations()

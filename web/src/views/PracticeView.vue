@@ -4,35 +4,31 @@
     <h1>Duelle üben</h1>
     <p class="lead">Probier die Geschicklichkeitsspiele allein aus. Nichts davon zählt für den Abend.</p>
     <div class="list">
-      <button
-        v-for="g in games"
-        :key="g.id"
-        type="button"
-        class="t-btn big"
-        :data-testid="`practice-${g.id}`"
-        @click="start(g.id)"
-      >
-        <strong>{{ g.title }}</strong>
-        <span class="sub">{{ attemptsText(g.id, PRACTICE_ATTEMPTS[g.id]) }} · {{ g.rules }}</span>
+      <button v-for="g in games" :key="g.id" type="button" class="game" :data-testid="`practice-${g.id}`" @click="start(g.id)">
+        <GameArt class="art" :game="g.id" />
+        <span class="info">
+          <strong>{{ g.title }}</strong>
+          <span class="tries">{{ attemptsText(g.id, PRACTICE_ATTEMPTS[g.id]) }}</span>
+          <span class="rules">{{ g.rules }}</span>
+        </span>
       </button>
     </div>
     <button type="button" class="t-btn sound" data-testid="practice-sound" :aria-pressed="sound.enabled" @click="toggleSound">
-      {{ sound.enabled ? '🔊 Ton an' : '🔇 Ton aus' }}
+      <LineIcon class="icon" :name="sound.enabled ? 'soundOn' : 'soundOff'" />{{ sound.enabled ? 'Ton an' : 'Ton aus' }}
     </button>
     <RouterLink to="/" class="back">Zurück zum Start</RouterLink>
   </main>
 
-  <div v-else class="play" :data-game="game" data-testid="practice-play" @contextmenu.prevent>
-    <header class="bar">
-      <button type="button" class="close" aria-label="Zurück zur Auswahl" data-testid="practice-close" @click="game = null">✕</button>
-      <div class="bar-title">
-        <strong>{{ SKILL_GAMES[game].title }}</strong>
-      </div>
-      <span class="count">{{ SKILL_GAMES[game].attempt[0] }} {{ Math.min(progress.attempts.length + 1, attempts) }}/{{ attempts }}</span>
-      <button type="button" class="close" :aria-label="sound.enabled ? 'Ton aus' : 'Ton an'" @click="toggleSound">{{ sound.enabled ? '🔊' : '🔇' }}</button>
-      <span class="score" data-testid="practice-score">{{ pointsText(progress.score) }}</span>
-    </header>
-    <div class="stage">
+  <div v-else class="sk-play" :data-game="game" data-testid="practice-play" @contextmenu.prevent>
+    <DuelBar :game="game" :attempts="attempts" :progress="progress" test-id="practice">
+      <template #start>
+        <button type="button" class="sk-round" aria-label="Zurück zur Auswahl" data-testid="practice-close" @click="game = null"><LineIcon name="close" /></button>
+      </template>
+      <button type="button" class="sk-round" :aria-label="sound.enabled ? 'Ton aus' : 'Ton an'" @click="toggleSound">
+        <LineIcon :name="sound.enabled ? 'soundOn' : 'soundOff'" />
+      </button>
+    </DuelBar>
+    <div class="sk-stage">
       <component
         :is="skillGameComponent(game)"
         :key="seed"
@@ -44,14 +40,12 @@
         @finish="onFinish"
       />
     </div>
-    <div v-if="finished !== null" class="done" role="status" data-testid="practice-done">
-      <p class="done-big">Fertig! {{ pointsText(finished.score) }}</p>
-      <p v-if="finished.attempts.length > 1" class="done-small">Je {{ SKILL_GAMES[game].attempt[0] }}: {{ finished.attempts.join(' · ') }}</p>
+    <DuelDone v-if="finished !== null" :result="finished" :attempt="SKILL_GAMES[game].attempt[0]" :figure="HOST[game]" data-testid="practice-done">
       <div class="done-buttons">
         <button type="button" class="t-btn primary" data-testid="practice-again" @click="start(game)">Nochmal</button>
-        <button type="button" class="t-btn" @click="game = null">Anderes Spiel</button>
+        <button type="button" class="t-btn other" @click="game = null">Anderes Spiel</button>
       </div>
-    </div>
+    </DuelDone>
   </div>
 </template>
 
@@ -60,12 +54,20 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { SkillGameId, SkillProgress } from '../components/skill/contract'
 import { SKILL_GAMES, attemptsText, skillGameComponent } from '../components/skill/registry'
+import DuelBar from '../components/duel/DuelBar.vue'
+import DuelDone from '../components/duel/DuelDone.vue'
+import GameArt from '../components/duel/GameArt.vue'
+import LineIcon from '../components/duel/LineIcon.vue'
+import type { Figure } from '../types/views'
 import { useSoundSettings } from '../audio'
 import { sfx } from '../components/skill/sfx'
 import '../components/table/table.css'
+import '../components/duel/play.css'
 
 /** Same attempt counts as in the evening (GameRules: TargetThrow 3, CookieFlick 3, BaublePong 6, SledGolf 2). */
 const PRACTICE_ATTEMPTS: Record<SkillGameId, number> = { targetThrow: 3, cookieFlick: 3, baublePong: 6, sledGolf: 2 }
+/** Figure that cheers on the end card (nobody has a figure here). */
+const HOST: Record<SkillGameId, Figure> = { targetThrow: 'snowman', cookieFlick: 'gingerbread', baublePong: 'elf', sledGolf: 'reindeer' }
 
 const games = Object.values(SKILL_GAMES)
 // Same sound settings as the phone controller (on/off and volume are shared).
@@ -81,8 +83,6 @@ const seed = ref(1)
 const progress = ref<SkillProgress>({ score: 0, attempts: [] })
 const finished = ref<SkillProgress | null>(null)
 const attempts = computed(() => (game.value ? PRACTICE_ATTEMPTS[game.value] : 0))
-
-const pointsText = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`
 
 function start(id: SkillGameId) {
   // A fresh layout/wind every round; the evening's seed comes from the server instead.
@@ -129,115 +129,106 @@ h1 {
   opacity: 0.85;
 }
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  width: min(380px, 100%);
-}
-.big {
-  min-height: 68px;
-  width: 100%;
   display: grid;
-  gap: 0.2rem;
-  padding: 0.6rem 0.9rem;
-  font-size: 1.25rem;
+  gap: 0.75rem;
+  width: min(100%, 28rem);
 }
-.sub {
+.game {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.55rem;
+  text-align: left;
+  color: var(--snow);
+  border-radius: 24px;
+  border: 1.5px solid var(--panel-border);
+  background: linear-gradient(170deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.04));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+  transition: transform 0.12s ease-out;
+}
+.game:active {
+  transform: scale(0.98);
+}
+.art {
+  width: 92px;
+  height: 92px;
+}
+.info {
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.info strong {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.15;
+  color: var(--gold-light);
+}
+.tries {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(31, 90, 58, 0.95);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.rules {
   font-size: 0.85rem;
-  font-weight: 400;
   line-height: 1.3;
-  opacity: 0.8;
+  opacity: 0.88;
 }
 .sound {
   min-height: 48px;
   padding: 0 1.2rem;
 }
+.icon {
+  width: 22px;
+  height: 22px;
+}
 .back {
   color: var(--gold-light);
   font-size: 1.05rem;
 }
-.play {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  background: #0b1430;
-  color: #fff;
-  touch-action: none;
-  overscroll-behavior: none;
-  user-select: none;
-  -webkit-user-select: none;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.8rem;
-  background: rgba(0, 0, 0, 0.35);
-  font-size: 0.95rem;
-}
-.close {
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 12px;
-  font-size: 1.2rem;
-}
-.bar-title {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-.bar-title strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.count,
-.score {
-  white-space: nowrap;
-  font-weight: 700;
-}
-.score {
-  color: #ffd977;
-}
-.stage {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-}
-.stage > :deep(*) {
-  position: absolute;
-  inset: 0;
-}
-.done {
-  position: absolute;
-  inset: auto 0 0 0;
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 1.2rem 1rem calc(1.2rem + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(11, 20, 48, 0), rgba(11, 20, 48, 0.94) 30%);
-  text-align: center;
-}
-.done p {
-  margin: 0;
-}
-.done-big {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: #ffd977;
-}
-.done-small {
-  font-size: 1.05rem;
-}
 .done-buttons {
   display: flex;
-  gap: 0.7rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
 }
 .done-buttons .t-btn {
   min-height: 52px;
-  padding: 0 1.3rem;
-  font-size: 1.1rem;
+  padding: 0 1.1rem;
+  font-size: 1.05rem;
+}
+.done-buttons .other {
+  color: #4a2a14;
+  border: 2px solid #b98a45;
+  background: rgba(255, 255, 255, 0.7);
+}
+@media (min-width: 700px) {
+  .list {
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    width: min(100%, 62rem);
+  }
+  .art {
+    width: 150px;
+    height: 150px;
+  }
+  .game {
+    padding: 0.8rem;
+    gap: 1.1rem;
+  }
+  .info strong {
+    font-size: 1.6rem;
+  }
+  .tries {
+    font-size: 1rem;
+  }
+  .rules {
+    font-size: 1.02rem;
+  }
 }
 </style>

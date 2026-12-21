@@ -1,0 +1,43 @@
+/* Shell of a full-screen skill game (SkillDuelPlay, PracticeView): header, stage, buttons (prefix sk-). */
+.sk-play {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: #0b1430;
+  color: #fff;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.sk-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+.sk-play .sk-stage > * {
+  position: absolute;
+  inset: 0;
+}
+.sk-round {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1.5px solid rgba(246, 210, 122, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--gold-light);
+  cursor: pointer;
+}
+.sk-round:active {
+  background: rgba(246, 210, 122, 0.25);
+}
+.sk-round svg {
+  width: 24px;
+  height: 24px;
+}

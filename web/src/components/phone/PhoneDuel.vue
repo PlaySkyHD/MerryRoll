@@ -4,6 +4,7 @@
     <template v-if="duel.stage === 'Decided'">
       <p class="kicker">{{ header.kicker }}</p>
       <div class="reveal" data-testid="duel-reveal">
+        <FigureHead v-if="revealFigure" class="reveal-head" :figure="revealFigure.figure" :mood="revealFigure.mood" />
         <h2 data-testid="duel-reveal-title">{{ reveal.title }}</h2>
         <p v-if="reveal.award" class="award" data-testid="duel-award">{{ reveal.award }}</p>
         <p v-if="reveal.tip" class="tip-result" data-testid="duel-tip-result">{{ reveal.tip }}</p>
@@ -20,6 +21,7 @@
       <ReactionPad
         v-if="duel.role === 'Duelist' && duel.format === 'ReactionDuel'"
         :duel="duel"
+        :figure="figureOf(seat)"
         :opponent-name="opponentName"
         :online="online"
         :send="sendReaction"
@@ -45,7 +47,7 @@
           :data-testid="`duel-tip-${seat}`"
           @click="tip(seat)"
         >
-          <FigureBadge v-if="duel.figures[i]" :figure="duel.figures[i]!" :size="52" />
+          <FigureHead v-if="duel.figures[i]" class="tip-head" :figure="duel.figures[i]!" :mood="duel.myTip === seat ? 'happy' : 'neutral'" />
           <span class="tip-name">{{ names[seat] }}</span>
         </button>
         <p class="tip-state" data-testid="duel-my-tip">
@@ -66,11 +68,14 @@
           v-if="duel.canSubmit"
           :key="`${duel.taskId}-${duel.round}`"
           :opponent-name="opponentName"
+          :figure="figureOf(seat)"
+          :opponent-figure="figureOf(duel.opponentSeat)"
           :opponent-submitted="duel.opponentSubmitted"
           :disabled="disabled"
           :send="sendSnowball"
         />
         <div v-else-if="duel.mySubmission" class="mine" data-testid="snowball-mine">
+          <FigureHead class="mine-head" :figure="figureOf(seat)" mood="happy" />
           <p>
             Deine Wahl: raus <strong>{{ spotLabel(duel.mySubmission.peek) }}</strong>, Wurf
             <strong>{{ spotLabel(duel.mySubmission.throw) }}</strong>
@@ -92,10 +97,12 @@
           :round="duel.round"
           :seat="seat"
           :opponent-name="opponentName"
+          :figure="figureOf(seat)"
           :disabled="!online"
           :send="send"
         />
         <div v-if="duel.role === 'Duelist' && duel.roundOpen && myScore !== null" class="mine" data-testid="skill-mine">
+          <FigureHead class="mine-head" :figure="figureOf(seat)" mood="happy" />
           <p class="wait-opp" data-testid="skill-waiting">
             {{ myScore }} {{ myScore === 1 ? 'Punkt' : 'Punkte' }}{{ duel.opponentSubmitted ? '' : ` – warte auf ${opponentName} …` }}
           </p>
@@ -119,8 +126,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { CommandResult, GameCommand } from '../../net/commands'
-import type { PlayerDuelView, SnowballSpot } from '../../types/views'
-import FigureBadge from './FigureBadge.vue'
+import type { Figure, PlayerDuelView, SnowballSpot } from '../../types/views'
+import FigureHead, { type FigureMood } from '../duel/FigureHead.vue'
 import ReactionPad from './ReactionPad.vue'
 import SnowballPick from './SnowballPick.vue'
 import { duelHeader, duelRevealText, duelRoundText, duelScore, skillLaneLines, spotLabel } from './phoneText'
@@ -145,6 +152,14 @@ const myScore = computed(() => props.duel.mySubmission?.score ?? null)
 const reveal = computed(() => duelRevealText(props.duel, props.seat, props.names))
 const score = computed(() => (props.duel.rounds.length > 0 || props.duel.stage === 'Decided' ? duelScore(props.duel, props.names) : null))
 const opponentName = computed(() => (props.duel.opponentSeat === null ? '' : (props.names[props.duel.opponentSeat] ?? '')))
+
+const figureOf = (seat: number | null): Figure => props.duel.figures[props.duel.seats.indexOf(seat ?? -1)] ?? 'santa'
+/** Reveal: a duelist sees the own figure, a spectator the winner's. */
+const revealFigure = computed<{ figure: Figure; mood: FigureMood } | null>(() => {
+  const { role, winnerSeat } = props.duel
+  if (role === 'Duelist') return { figure: figureOf(props.seat), mood: winnerSeat === props.seat ? 'happy' : winnerSeat === null ? 'neutral' : 'sad' }
+  return winnerSeat === null ? null : { figure: figureOf(winnerSeat), mood: 'happy' }
+})
 
 const lastRound = computed(() => {
   const r = props.duel.rounds.at(-1)
@@ -250,6 +265,20 @@ h2 {
 }
 .tip:disabled {
   opacity: 0.5;
+}
+.tip-head {
+  height: 72px;
+}
+.mine {
+  justify-items: center;
+  text-align: center;
+}
+.mine-head,
+.reveal-head {
+  height: 110px;
+}
+.reveal-head {
+  justify-self: center;
 }
 .tip-name {
   max-width: 100%;

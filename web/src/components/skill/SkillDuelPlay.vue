@@ -1,17 +1,17 @@
 <template>
   <!-- Full screen game for one duelist: phone (own seat) or iPad hand-over (host sends for the seat). -->
   <Teleport to="body">
-    <div class="play" :data-game="game" data-testid="skill-play" @contextmenu.prevent>
-      <header class="bar">
-        <div class="bar-title">
-          <strong>{{ info.title }}</strong>
-          <span v-if="playerName" class="who" data-testid="skill-play-who">Es spielt: {{ playerName }}</span>
-        </div>
-        <span class="count" data-testid="skill-play-count">{{ info.attempt[0] }} {{ Math.min(done + 1, attempts) }}/{{ attempts }}</span>
-        <span class="score" data-testid="skill-play-score">{{ progress.score }} {{ progress.score === 1 ? 'Punkt' : 'Punkte' }}</span>
-      </header>
+    <div class="sk-play play" :data-game="game" data-testid="skill-play" @contextmenu.prevent>
+      <DuelBar :game="game" :attempts="attempts" :progress="progress" test-id="skill-play">
+        <template v-if="playerName" #start>
+          <span class="who">
+            <FigureHead v-if="figure" class="who-head" :figure="figure" mood="ready" />
+            <span data-testid="skill-play-who">Es spielt: {{ playerName }}</span>
+          </span>
+        </template>
+      </DuelBar>
 
-      <div class="stage">
+      <div class="sk-stage">
         <component
           :is="gameComponent"
           :key="`${seed}`"
@@ -24,16 +24,15 @@
         />
       </div>
 
-      <div v-if="finished !== null" class="done" role="status" data-testid="skill-play-done">
-        <p class="done-big">Fertig! {{ finished.score }} {{ finished.score === 1 ? 'Punkt' : 'Punkte' }}</p>
-        <p v-if="sendState === 'sending'" class="done-small">Wird gesendet …</p>
-        <p v-else-if="sendState === 'failed'" class="done-small">Senden klappt gerade nicht – neuer Versuch …</p>
-        <p v-else-if="handover" class="done-small">Bitte gib das iPad zurück.</p>
-        <p v-else class="done-small">Warte auf {{ opponentName }} …</p>
+      <DuelDone v-if="finished !== null" :result="finished" :attempt="info.attempt[0]" :figure="figure ?? 'santa'" data-testid="skill-play-done">
+        <p v-if="sendState === 'sending'">Wird gesendet …</p>
+        <p v-else-if="sendState === 'failed'">Senden klappt gerade nicht – neuer Versuch …</p>
+        <p v-else-if="handover">Bitte gib das iPad zurück.</p>
+        <p v-else>Warte auf {{ opponentName }} …</p>
         <button v-if="handover && sendState === 'sent'" type="button" class="done-btn" data-testid="skill-play-close" @click="emit('close')">
           Zurück zur Übersicht
         </button>
-      </div>
+      </DuelDone>
 
       <button v-if="handover && finished === null" type="button" class="abort" data-testid="skill-play-abort" @click="emit('close')">
         Übergabe abbrechen
@@ -44,7 +43,13 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
+import { coverBoard } from '../../board/covered'
 import type { CommandResult, GameCommand } from '../../net/commands'
+import type { Figure } from '../../types/views'
+import DuelBar from '../duel/DuelBar.vue'
+import DuelDone from '../duel/DuelDone.vue'
+import FigureHead from '../duel/FigureHead.vue'
+import '../duel/play.css'
 import type { SkillGameId, SkillProgress } from './contract'
 import { SKILL_GAMES, skillGameComponent } from './registry'
 import { sfx } from './sfx'
@@ -60,17 +65,19 @@ const props = defineProps<{
   /** iPad hand-over: shows who plays and a way back. */
   handover?: boolean
   playerName?: string
+  /** Figure of the player, for the header and the end card. */
+  figure?: Figure
   disabled?: boolean
   send: (cmd: GameCommand) => Promise<CommandResult | boolean>
 }>()
 const emit = defineEmits<{ close: []; finished: [score: number] }>()
+coverBoard()
 
 const info = computed(() => SKILL_GAMES[props.game])
 const gameComponent = computed(() => skillGameComponent(props.game))
 const instant = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
 
 const progress = ref<SkillProgress>({ score: 0, attempts: [] })
-const done = computed(() => progress.value.attempts.length)
 const finished = ref<SkillProgress | null>(null)
 const sendState = ref<'sending' | 'sent' | 'failed'>('sending')
 let alive = true
@@ -109,91 +116,43 @@ async function onFinish(p: SkillProgress) {
 
 <style scoped>
 .play {
-  position: fixed;
-  inset: 0;
   z-index: 60;
-  display: grid;
-  grid-template-rows: auto 1fr;
-  background: #0b1430;
-  color: #fff;
-  touch-action: none;
-  overscroll-behavior: none;
-  user-select: none;
-  -webkit-user-select: none;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-}
-.bar {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0.8rem;
-  background: rgba(0, 0, 0, 0.35);
-  font-size: 0.95rem;
-}
-.bar-title {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-}
-.bar-title strong {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .who {
-  color: #ffd977;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.15rem 0.9rem 0.15rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(246, 210, 122, 0.14);
+  color: var(--gold-light);
   font-weight: 700;
 }
-.count,
-.score {
-  white-space: nowrap;
-  font-weight: 700;
-}
-.score {
-  color: #ffd977;
-}
-.stage {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-}
-.stage > :deep(*) {
-  position: absolute;
-  inset: 0;
-}
-.done {
-  position: absolute;
-  inset: auto 0 0 0;
-  display: grid;
-  justify-items: center;
-  gap: 0.4rem;
-  padding: 1.2rem 1rem calc(1.2rem + env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, rgba(11, 20, 48, 0), rgba(11, 20, 48, 0.92) 30%);
-  text-align: center;
-}
-.done p {
-  margin: 0;
-}
-.done-big {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: #ffd977;
-}
-.done-small {
-  font-size: 1.1rem;
+.who-head {
+  height: 48px;
 }
 .done-btn,
 .abort {
   min-height: 52px;
-  padding: 0 1.2rem;
-  border-radius: 14px;
+  padding: 0 1.4rem;
+  border-radius: 999px;
   font-size: 1.1rem;
   font-weight: 700;
+  cursor: pointer;
+}
+.done-btn {
+  border: none;
+  color: #fff;
+  background: linear-gradient(180deg, #dc3340, var(--red) 55%, var(--red-dark));
+  box-shadow: 0 4px 0 #5e0f16;
 }
 .abort {
   position: absolute;
-  right: 0.8rem;
+  z-index: 2;
+  right: calc(0.8rem + env(safe-area-inset-right));
   bottom: calc(0.8rem + env(safe-area-inset-bottom));
-  opacity: 0.8;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(12, 22, 48, 0.75);
+  color: var(--snow);
 }
 </style>

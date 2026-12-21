@@ -15,6 +15,9 @@
       @contextmenu.prevent
       @dblclick.prevent
     >
+      <span class="shine" aria-hidden="true"></span>
+      <span class="ground" aria-hidden="true"></span>
+      <DuelLantern class="lantern" :lit="screen.kind === 'go'" />
       <template v-if="screen.kind === 'wait'">
         <p class="big" data-testid="reaction-wait">Warte …</p>
         <p class="small">Tippe erst bei „JETZT!“</p>
@@ -28,6 +31,7 @@
         <p class="small" data-testid="reaction-waiting">Gesendet – warte auf {{ opponentName }} …</p>
       </template>
       <p v-if="!online" class="offline">Keine Verbindung – verbinde neu …</p>
+      <FigureHead class="head" :figure="figure" :mood="screen.kind === 'sent' ? (screen.falseStart ? 'sad' : 'happy') : 'ready'" />
     </div>
   </Teleport>
 
@@ -38,11 +42,15 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, shallowRef, watch } from 'vue'
-import type { PlayerDuelView } from '../../types/views'
+import type { Figure, PlayerDuelView } from '../../types/views'
+import DuelLantern from '../duel/DuelLantern.vue'
+import FigureHead from '../duel/FigureHead.vue'
 import { ReactionClock, type ReactionInput, type ReactionScreen } from './reactionClock'
 
 const props = defineProps<{
   duel: PlayerDuelView
+  /** Own figure. */
+  figure: Figure
   opponentName: string
   online: boolean
   send: (input: ReactionInput) => Promise<void>
@@ -145,11 +153,12 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1rem;
-  padding: calc(1rem + var(--safe-top)) 1rem calc(1rem + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  padding: var(--safe-top) 1rem 0;
+  overflow: hidden;
   text-align: center;
   touch-action: none;
   user-select: none;
@@ -158,43 +167,91 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
   cursor: pointer;
+  color: #fff;
+  background: linear-gradient(180deg, #0b1533, #1e3468 75%);
+}
+.pad > * {
+  pointer-events: none;
 }
 .pad p {
+  position: relative;
+  z-index: 2;
   margin: 0;
 }
-.wait {
-  background: #0d2a4a;
-  color: #cfe0f5;
-}
-.go {
-  background: #ffd21f;
-  color: #7a0a12;
-}
 .sent {
-  background: #1f5a3a;
-  color: #fff;
+  background: linear-gradient(180deg, #0d2c22, #1f6b48 75%);
 }
 .early {
-  background: #7a1f2b;
-  color: #fff;
+  background: linear-gradient(180deg, #2c0f1c, #6d1b29 75%);
+}
+/* Light of „JETZT!“: painted in advance (never quite 0), so only the opacity changes. */
+.shine {
+  position: absolute;
+  inset: 0;
+  opacity: 0.001;
+  will-change: opacity;
+  background:
+    repeating-conic-gradient(from 0deg at 50% 26%, rgba(255, 255, 255, 0.36) 0deg 9deg, rgba(255, 255, 255, 0) 9deg 22.5deg),
+    radial-gradient(circle at 50% 26%, #fff3b8 0, #ffd21f 40%, #f7a21c 100%);
+}
+.go .shine {
+  opacity: 1;
+}
+.ground {
+  position: absolute;
+  left: -15%;
+  right: -15%;
+  bottom: -8vh;
+  /* In front of the figure's shoulders, behind all texts. */
+  z-index: 1;
+  height: 20vh;
+  border-radius: 50% 50% 0 0;
+  background: linear-gradient(180deg, #dfe8f8, #9fb3d6);
+}
+.lantern {
+  position: relative;
+  height: 36vh;
+  flex: none;
 }
 .big {
   font-family: var(--font-display);
-  font-size: clamp(3rem, 18vw, 6rem);
-  font-weight: 700;
+  font-size: clamp(3rem, 16vw, 6rem);
+  font-weight: 800;
   line-height: 1.05;
+  font-variant-numeric: tabular-nums;
 }
 .go-text {
-  font-size: clamp(4rem, 26vw, 9rem);
-  letter-spacing: 0.02em;
+  font-size: clamp(4rem, 25vw, 9rem);
+  letter-spacing: 0.01em;
+  color: #7a0a12;
+  animation: burst 0.35s ease-out;
 }
 .small {
   font-size: 1.2rem;
-  opacity: 0.9;
+  font-weight: 600;
 }
 .offline {
   font-weight: 700;
   color: #ffc9a8;
+}
+.go .offline {
+  color: #7a0a12;
+}
+.head {
+  position: absolute;
+  bottom: 7vh;
+  height: 25vh;
+  transform-origin: 50% 100%;
+}
+.wait .head,
+.go .head {
+  animation: breathe 3.4s ease-in-out infinite;
+}
+.sent .head {
+  animation: jump 0.6s ease-out 2;
+}
+.early .head {
+  animation: droop 0.5s ease-out;
 }
 .stale {
   margin: 0;
@@ -204,5 +261,34 @@ onBeforeUnmount(() => {
   border: 1px solid var(--panel-border);
   font-weight: 600;
   line-height: 1.35;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(1.02, 0.975);
+  }
+}
+/* Fully visible from its first frame: that frame starts the measurement. */
+@keyframes burst {
+  from {
+    transform: scale(1.15);
+  }
+}
+@keyframes jump {
+  45% {
+    transform: translateY(-14px) scale(0.97, 1.05);
+  }
+}
+@keyframes droop {
+  from {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pad * {
+    animation: none !important;
+  }
 }
 </style>

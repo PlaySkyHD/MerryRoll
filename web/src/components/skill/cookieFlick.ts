@@ -33,7 +33,7 @@ export const height = 540
 function edges(c: Cookie) {
   if (c.y < 0) {
     c.vx = c.vy = 0
-    c.fall = Math.min(1, (c.fall ?? 0) + 1 / 36)
+    c.fall = Math.min(1, (c.fall ?? 0) + 1 / 60)
     return
   }
   if (c.x < radius || c.x > width - radius) {
@@ -76,10 +76,12 @@ export function sugarSpill(seed: number) {
   return { x: 120 + random() * 160, y: 345 + random() * 28, radius: 48 }
 }
 
+/** Fast cookies are braked harder, so a flick starts with a punch and creeps to its stop. */
 function slide(c: Cookie, spill: ReturnType<typeof sugarSpill>) {
   const speed = Math.hypot(c.vx, c.vy)
   if (!speed) return
-  const drag = Math.hypot(c.x - spill.x, c.y - spill.y) <= spill.radius ? 560 : 1000
+  const grip = Math.hypot(c.x - spill.x, c.y - spill.y) <= spill.radius ? 0.55 : 1
+  const drag = (300 + speed) * grip
   const dt = Math.min(1 / fps, speed / drag)
   const remaining = Math.max(0, 1 - drag / fps / speed)
   c.x += c.vx * dt * (1 + remaining) / 2
@@ -105,32 +107,49 @@ export function simulate(shot: Cookie[], seed: number): Cookie[][] {
   return frames
 }
 
-export type CookieEvent = { frame: number; kind: 'bump' | 'bounce' | 'fall'; gain: number }
+export type CookieEvent = {
+  frame: number
+  kind: 'bump' | 'bounce' | 'fall'
+  gain: number
+  /** Where it happens on the board and which cookie it is. */
+  x: number
+  y: number
+  cookie: number
+}
 
 /**
- * Sound moments of a simulated flick: cookies knocking together, a cookie bouncing off the side
- * or back rail and a cookie tipping over the far edge. Friction slows a cookie by at most
- * ~8 per frame, so a larger velocity change is a hit; `gain` grows with it.
+ * Sound and particle moments of a simulated flick: cookies knocking together, a cookie bouncing
+ * off the side or back rail and a cookie tipping over the far edge. Friction slows a cookie by at
+ * most ~12 per frame, so a larger velocity change is a hit; `gain` grows with it.
  */
 export function cookieEvents(frames: readonly Cookie[][]): CookieEvent[] {
   const out: CookieEvent[] = []
-  for (let f = 1; f < frames.length; f++) {
-    const prev = frames[f - 1]!, now = frames[f]!
+  for (let frame = 1; frame < frames.length; frame++) {
+    const prev = frames[frame - 1]!, now = frames[frame]!
     const seen = new Set<CookieEvent['kind']>()
-    now.forEach((c, i) => {
-      const p = prev[i]
+    now.forEach((c, cookie) => {
+      const p = prev[cookie]
       if (!p) return
-      if (c.y < 0 && p.y >= 0) seen.add('fall')
-      if (c.y < 0) return
+      const add = (kind: CookieEvent['kind'], gain: number, x: number, y: number) => {
+        if (seen.has(kind)) return
+        seen.add(kind)
+        out.push({ frame, kind, gain, x, y, cookie })
+      }
+      if (c.y < 0) {
+        if (p.y >= 0) add('fall', 1, c.x, c.y)
+        return
+      }
       const dv = Math.hypot(c.vx - p.vx, c.vy - p.vy)
       if (dv <= 25) return
-      const wall = c.x <= radius || c.x >= width - radius || c.y >= height - radius
-      const kind = wall ? 'bounce' : 'bump'
-      if (seen.has(kind)) return
-      seen.add(kind)
-      out.push({ frame: f, kind, gain: Math.min(1, 0.3 + dv / 900) })
+      const gain = Math.min(1, 0.3 + dv / 900)
+      if (c.x <= radius || c.x >= width - radius) add('bounce', gain, c.x <= radius ? 0 : width, c.y)
+      else if (c.y >= height - radius) add('bounce', gain, c.x, height)
+      else {
+        const gap = (o: Cookie) => Math.hypot(o.x - c.x, o.y - c.y)
+        const other = now.filter(o => o !== c && o.y >= 0).sort((a, b) => gap(a) - gap(b))[0] ?? c
+        add('bump', gain, (c.x + other.x) / 2, (c.y + other.y) / 2)
+      }
     })
-    if (seen.has('fall')) out.push({ frame: f, kind: 'fall', gain: 1 })
   }
   return out
 }
@@ -141,8 +160,20 @@ export interface Sample {
   t: number
 }
 
+const slowest = 360
+const fastest = 1150
+
+/** Launch speed as 0..1, only for showing how hard the flick is. */
+export function strength({ vx, vy }: { vx: number; vy: number }) {
+  return Math.max(0, Math.min(1, (Math.hypot(vx, vy) - slowest) / (fastest - slowest)))
+}
+
 /** Convert the last 80 ms of board-space motion to a bounded launch velocity. */
 export function flick(samples: Sample[]) {
+  // The lift often reports the last position again one screen refresh later (33 ms in low power mode).
+  const last = samples.at(-1), before = samples.at(-2)
+  if (last && before && last.x === before.x && last.y === before.y && last.t - before.t <= 40)
+    samples = samples.slice(0, -1)
   const end = samples.at(-1)
   if (!end || samples.length < 2) return null
   let i = samples.length - 2
@@ -156,6 +187,6 @@ export function flick(samples: Sample[]) {
   const dy = end.y - start.y - fraction * (next.y - start.y)
   const distance = Math.hypot(dx, dy)
   if (dy > -8 || -dy / dt < 0.1) return null
-  const speed = Math.min(1150, 500 + 400 * distance / dt)
+  const speed = Math.min(fastest, slowest + 330 * distance / dt)
   return { vx: speed * dx / distance, vy: speed * dy / distance }
 }

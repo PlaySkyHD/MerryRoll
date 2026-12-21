@@ -80,6 +80,7 @@ Farben stecken als Vertexfarben in der Geometrie. Höchstens 4 Meshes je Figur, 
 - Genau 1 schattenwerfendes Richtungslicht (Shadow Map 2048), 1 Punktlicht (Baum), 1 schattenloses Frontlicht, sonst Hemisphärenlicht.
 - Geteilte Geometrien und Materialien; Platten, Symbole, Häuser, Tannen, Laternen, Stände, Kugeln, Geschenke und Birnen als InstancedMesh; Figurenteile werden je Material zu einem Mesh verschmolzen.
 - Gemessen am 21.12.2026 (SwiftShader, `scripts/boardshots.mjs`, Übersicht, inklusive Schattenpass): vorher 132 Draw Calls / 158 k Dreiecke, nachher 98 Draw Calls / 457 k Dreiecke, je 20 Texturen. **Keine Messung am iPad**; `/board?kind=Trial&debug` zeigt dort Bilder pro Sekunde.
+- Verdeckt eine Vollbildansicht (Reaktionsduell, Spiel am iPad) das Brett, rendert es nicht (`board/covered.ts`).
 - Ruckelt es dauerhaft (unter etwa 26 fps), senkt `quality.ts` die Pixel Ratio schrittweise bis 1.
 - Farbtexturen mit sRGB und Mipmaps. Größte Kachel 256×256 für die Körnung. Markise und Körnung verwenden zweifache Anisotropie, die Würfelseiten vierfache.
 - Schneefall ≤ 600 Partikel (Standard 450).

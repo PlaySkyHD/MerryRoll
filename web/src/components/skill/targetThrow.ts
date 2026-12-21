@@ -104,13 +104,36 @@ export function windLabel(w: number): string {
   return w < 0 ? `Wind ← ${v}` : `Wind ${v} →`
 }
 
-/** Short verdict for a throw. */
+/** Short verdict for a throw (the points are shown next to it). */
 export function throwVerdict(l: Landing): string {
   if (l.points === 10) return 'Volltreffer!'
-  if (l.points > 0) return `${l.points} ${l.points === 1 ? 'Punkt' : 'Punkte'}`
+  if (l.points === 5) return 'Stark!'
+  if (l.points === 3) return 'Gut!'
+  if (l.points === 1) return 'Gerade so!'
+  if (l.distance <= 1.2) return 'Knapp daneben!'
   if (l.y > 1) return 'Zu hoch!'
   if (l.y < -1) return 'Zu kurz!'
   return 'Daneben!'
+}
+
+/** Why the ball landed there: strength, wind or aim; the bigger cause first. */
+export function throwReason(l: Landing, wind: number): string {
+  if (l.points === 10) return Math.abs(wind) >= 0.4 ? 'Den Wind genau ausgeglichen!' : 'Genau richtig!'
+  const causes: { size: number; text: string }[] = []
+  const strength = l.y > 0 ? 'kräftig' : 'sanft'
+  causes.push({ size: Math.abs(l.y), text: Math.abs(l.y) > 0.6 ? `Zu ${strength} gewischt` : `Etwas zu ${strength}` })
+  const side = l.x > 0 ? 'rechts' : 'links'
+  const drift = wind * PHYSICS.windDrift
+  const aimed = l.x - drift
+  let text = `Zu weit nach ${side} gezielt`
+  if (drift * l.x > 0 && Math.abs(drift) >= Math.abs(aimed)) text = `Der Wind trug ihn nach ${side}`
+  else if (drift * l.x < 0 && Math.abs(drift) > 0.2) text = 'Zu weit gegen den Wind gezielt'
+  causes.push({ size: Math.abs(l.x), text })
+  causes.sort((a, b) => b.size - a.size)
+  return causes
+    .filter((c, i) => i === 0 || c.size > 0.35)
+    .map((c) => c.text)
+    .join(' · ')
 }
 
 /** Running result in the shape of the skill contract. */
@@ -118,10 +141,14 @@ export function progressOf(points: readonly number[]): { score: number; attempts
   return { score: points.reduce((a, b) => a + b, 0), attempts: [...points] }
 }
 
+/** Resting this long before the release takes the throw back. */
+export const HOLD_MS = 350
+
 /**
  * Velocity of a swipe from pointer samples (time in ms, position in px): uses the samples of the
  * last `windowMs` of movement so a slow start does not hide a fast flick. The release usually repeats
- * the last position; such a stationary tail is ignored.
+ * the last position; such a stationary tail is ignored – unless the finger rested for `HOLD_MS`, then
+ * the player changed their mind and nothing is thrown.
  */
 export function swipeFromSamples(
   samples: readonly { t: number; x: number; y: number }[],
@@ -132,6 +159,7 @@ export function swipeFromSamples(
   let last = samples.length - 1
   while (last > 0 && samples[last]!.x === samples[last - 1]!.x && samples[last]!.y === samples[last - 1]!.y) last--
   if (last === 0) return { dx: 0, dy: 0, ms: samples[samples.length - 1]!.t - samples[0]!.t }
+  if (samples[samples.length - 1]!.t - samples[last]!.t >= HOLD_MS) return { dx: 0, dy: 0, ms: HOLD_MS }
   samples = samples.slice(0, last + 1)
   const end = samples[samples.length - 1]!
   let start = samples[0]!

@@ -15,6 +15,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Duelle (Reaktion, Schneeball, Tisch): Paarung, Tipps, Wertung, Unentschieden, Schneesturm, Idempotenz, Notausgang, Geheimhaltung | ✅ | `DuelTests`, `ViewTests.T09_snowball_…`, `ViewTests.Pending_reaction_…` |
 | Siegerehrung: Duellsiege getrennt von Minispielsiegen, Tipps richtig; Abendverlauf (append-only `GameState.Timeline`, nur Öffentliches, erst in `Finished`, alte Snapshots ladbar) – Change `add-results-timeline` | ✅ | `ResultsTimelineTests` (12), `SimulationTests` (Verlauf vollständig, Sterne = Ledger) |
 | Geschicklichkeitsduelle (Change `add-skill-duels`): neue Reihenfolge, alte Spielstände, Seed/Versuche je Runde, Zwischenstände, Endergebnis einmalig, Host-Eingabe/-Korrektur, Unentschieden, Korrigieren, Ohne Wertung, Anderes Duell | ✅ | `SkillDuelTests`, `SimulationTests` (inkl. zufälligem Wechsel) |
+| Duellspiele, zweite Fassung (Change `duel-games-next-level`): neue Szenen, Physik-Feinschliff, gemeinsame Kopfzeile, Figuren in Reaktions-/Schneeballduell und Live-Stand | 🟡 Vitest (373 gesamt), Playwright komplett, Screenshots SE 375×667 und iPad 1366×1024 angesehen. 🔒 Wischgefühl, Schwierigkeit und Bildrate am echten iPhone/iPad offen |
 | Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)

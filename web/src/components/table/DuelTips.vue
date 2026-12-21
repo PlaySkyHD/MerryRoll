@@ -6,7 +6,7 @@
     </h3>
     <ul class="t-list" aria-label="Tipps">
       <li v-for="tip in duel.tips" :key="tip.seat" class="t-row" :data-seat="tip.seat" :data-name="player(tip.seat).name">
-        <FigureToken :figure="player(tip.seat).figure" :name="player(tip.seat).name" />
+        <FigureHead class="head" :figure="player(tip.seat).figure" :mood="correct?.includes(tip.seat) ? 'happy' : 'neutral'" />
         <span class="t-grow" role="status">{{ tipText(view, tip) }}</span>
         <template v-if="!locked">
           <button
@@ -19,7 +19,7 @@
             :disabled="disabled"
             @click="act({ type: 'SubmitDuelTip', taskId, seat: tip.seat, tipSeat: tip.tipSeat === d ? null : d })"
           >
-            <FigureToken :figure="player(d).figure" :name="player(d).name" />{{ player(d).name }}
+            <FigureHead class="head" :figure="player(d).figure" />{{ player(d).name }}
           </button>
         </template>
         <span v-else-if="correct" class="t-badge" :class="correct.includes(tip.seat) ? 'gold' : ''">
@@ -34,7 +34,7 @@
 import { computed } from 'vue'
 import type { GameCommand } from '../../net/commands'
 import type { BoardView, DuelBlock, PlayerSummary } from '../../types/views'
-import FigureToken from './FigureToken.vue'
+import FigureHead from '../duel/FigureHead.vue'
 import { tipText } from './duel'
 
 const props = defineProps<{
@@ -82,9 +82,7 @@ const stars = (seat: number) => props.points?.find((p) => p.seat === seat)?.amou
   padding-left: 0.4rem;
   max-width: 14rem;
 }
-.pick :deep(.token) {
-  width: 30px;
-  height: 30px;
-  font-size: 0.85rem;
+.head {
+  height: 42px;
 }
 </style>

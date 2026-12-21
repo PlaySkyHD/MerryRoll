@@ -7,7 +7,8 @@
       <span v-if="leftText" class="t-badge">{{ leftText }}</span>
     </div>
 
-    <DuelVersus :view="view" :seats="duel.seats" :score="mg.format === 'ReactionDuel' ? scoreText(duel) : null" :status="versusStatus" />
+    <!-- The live score of a skill duel shows both figures itself. -->
+    <DuelVersus v-if="!skill || duel.stage === 'Tipping'" :view="view" :seats="duel.seats" :score="mg.format === 'ReactionDuel' ? scoreText(duel) : null" :status="versusStatus" />
     <p class="t-text status" role="status">{{ duelStatusText(view, mg.format, duel) }}</p>
 
     <!-- Tischduell: the card, big -->
@@ -25,7 +26,7 @@
         :disabled="disabled"
         @click="act({ type: 'DecideTableDuel', taskId: mg.taskId, winnerSeat: s })"
       >
-        <FigureToken :figure="player(s).figure" :name="player(s).name" />{{ player(s).name }} gewinnt
+        <FigureHead class="row-head" :figure="player(s).figure" mood="happy" />{{ player(s).name }} gewinnt
       </button>
       <button type="button" class="t-btn" :disabled="disabled" @click="act({ type: 'DecideTableDuel', taskId: mg.taskId, winnerSeat: null })">
         Unentschieden
@@ -44,7 +45,7 @@
     />
     <ul v-if="mg.format === 'SnowballDuel' && duel.stage === 'RoundOpen'" class="t-list" aria-label="Wahlen">
       <li v-for="(s, i) in duel.seats" :key="s" class="t-row">
-        <FigureToken :figure="player(s).figure" :name="player(s).name" />
+        <FigureHead class="row-head" :figure="player(s).figure" :mood="duel.submitted[i] ? 'happy' : 'neutral'" />
         <span class="t-grow">{{ player(s).name }}</span>
         <span v-if="duel.submitted[i]" class="t-badge ok">hat gewählt ✓</span>
         <template v-else>
@@ -148,6 +149,8 @@
     :key="`${duel.round}-${entrySeat}`"
     :name="player(entrySeat).name"
     :opponent="player(duel.seats.find((s) => s !== entrySeat)!).name"
+    :figure="player(entrySeat).figure"
+    :opponent-figure="player(duel.seats.find((s) => s !== entrySeat)!).figure"
     :disabled="disabled"
     :submit="submitSnowball"
     @close="entrySeat = null"
@@ -174,6 +177,7 @@
     :seat="handoverSeat"
     :opponent-name="player(duel.seats.find((s) => s !== handoverSeat)!).name"
     :player-name="player(handoverSeat).name"
+    :figure="player(handoverSeat).figure"
     handover
     :send="submit"
     @close="handoverSeat = null"
@@ -214,7 +218,7 @@ import SkillDuelPlay from '../skill/SkillDuelPlay.vue'
 import { attemptsText, SKILL_GAMES, SKILL_MAX_POINTS_PER_ATTEMPT } from '../skill/registry'
 import DuelTips from './DuelTips.vue'
 import DuelVersus from './DuelVersus.vue'
-import FigureToken from './FigureToken.vue'
+import FigureHead from '../duel/FigureHead.vue'
 import ReactionSplit from './ReactionSplit.vue'
 import SnowballHandover from './SnowballHandover.vue'
 import SnowballScene from './SnowballScene.vue'
@@ -361,6 +365,9 @@ async function cancelDuel() {
   border-radius: 16px;
   font-size: 1.2rem;
   white-space: normal;
+}
+.row-head {
+  height: 48px;
 }
 .last {
   text-align: center;

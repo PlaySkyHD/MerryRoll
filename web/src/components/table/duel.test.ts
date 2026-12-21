@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import type { DuelBlock, DuelEntry, DuelRound } from '../../types/views'
+import type { DuelBlock, DuelEntry, DuelRound, SkillDuel } from '../../types/views'
 import {
   correctTipSeats,
   duelHeadline,
   duelStatusText,
   lastPlayedRound,
+  leadText,
   measureReaction,
   phonelessDuelists,
+  raceShares,
+  reactionBars,
   reactionNeedsIpad,
   reactionText,
   roundsLeftText,
@@ -191,5 +194,56 @@ describe('snowball scene', () => {
     expect(snowballSounds(hit, true)).toEqual([{ sound: 'fieldSnow', at: 1.4 }])
     expect(snowballSounds(miss, false)).toEqual([{ sound: 'hop', at: 0 }])
     expect(snowballSounds(round(2, 'Aborted', null, []), true)).toEqual([])
+  })
+})
+
+describe('reaction comparison bars', () => {
+  it('scales both times to the slower one, a false start has no bar', () => {
+    const r = round(1, 'Win', 0, [entry(0, { reactionMs: 300 }), entry(1, { reactionMs: 600 })])
+    expect(reactionBars([0, 1], r)).toEqual([
+      { seat: 0, text: '300 ms', share: 0.5, win: true },
+      { seat: 1, text: '600 ms', share: 1, win: false },
+    ])
+    const early = round(2, 'Win', 1, [entry(0, { falseStart: true }), entry(1, { reactionMs: 250 })])
+    expect(reactionBars([0, 1], early).map((b) => b.share)).toEqual([null, 1])
+  })
+  it('keeps very short bars visible', () => {
+    const r = round(1, 'Win', 0, [entry(0, { reactionMs: 0 }), entry(1, { reactionMs: 60_000 })])
+    expect(reactionBars([0, 1], r)[0]!.share).toBeGreaterThan(0)
+  })
+})
+
+describe('skill duel race', () => {
+  const skill = (a: number, b: number, extra: Partial<SkillDuel> = {}): SkillDuel => ({
+    game: 'baublePong',
+    seed: 1,
+    attempts: 6,
+    lanes: [
+      { seat: 0, score: a, attemptPoints: a ? [a] : [], finished: false },
+      { seat: 1, score: b, attemptPoints: b ? [b] : [], finished: false },
+    ],
+    ...extra,
+  })
+  it('fills the bars against a fixed scale, so both can grow', () => {
+    expect(raceShares(skill(0, 0))).toEqual([0, 0])
+    expect(raceShares(skill(3, 6))).toEqual([0.5, 1])
+    // More than expected (host-entered totals): the leader fills the bar.
+    expect(raceShares(skill(24, 12))).toEqual([1, 0.5])
+  })
+  it('names the leader', () => {
+    expect(leadText(v, skill(0, 0))).toBe('Gleich geht’s los!')
+    expect(leadText(v, skill(2, 2))).toBe('Gleichstand!')
+    expect(leadText(v, skill(3, 2))).toBe('Papa führt mit 1 Punkt')
+    expect(leadText(v, skill(1, 4))).toBe('Mama führt mit 3 Punkten')
+  })
+  it('states the final lead once both are done', () => {
+    const s = skill(18, 13)
+    s.lanes.forEach((l) => (l.finished = true))
+    expect(leadText(v, s)).toBe('Papa: 5 Punkte Vorsprung')
+  })
+  it('counts a finished 0 as played', () => {
+    const s = skill(0, 0)
+    s.lanes[0]!.finished = true
+    expect(leadText(v, s)).toBe('Gleichstand!')
   })
 })

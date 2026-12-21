@@ -38,6 +38,10 @@ Das iPad erklärt das Spiel, dann **Eingabe starten** (bei Duellen **Weiter zu d
 - **Duelle** (Schneeballduell, Schneeball-Zielwurf, Plätzchen-Schnippen, Kugel-Pong, Rodel-Golf; als Ersatz über „Anderes Duell“ jedes andere Duell außer dem Tischduell): Zwei treten gegeneinander an, die anderen drei tippen vorher, wer gewinnt (Handy oder am iPad). Sieg 2 Sterne, richtiger Tipp 1 Stern, Unentschieden je 1 Stern für die beiden. Jede Person ist am Abend zweimal im Duell.
   - *Geschicklichkeitsduelle* (Schneeball-Zielwurf, Plätzchen-Schnippen, Kugel-Pong, Rodel-Golf): Beide spielen gleichzeitig auf dem eigenen Handy, gleiche Bedingungen für beide, rund 30 Sekunden. Die Punkte aller Versuche werden zusammengezählt; mehr Punkte gewinnt, gleich viele = Unentschieden.
   - *Schneeball-Zielwurf*: Mit dem Finger vom Schneemann nach oben wischen – schneller = weiter, schräg = zur Seite. Der Wind (Pfeil oben) treibt den Schneeball ab. 3 Würfe, Mitte 10, dann 5, 3, 1 Punkte.
+    Finger kurz still halten und loslassen nimmt den Wurf zurück. Danach zeigt „Schwung“, ob er zu sanft oder zu kräftig war.
+  - *Plätzchen-Schnippen*: Plätzchen nach vorn schnippen. Zucker ist rutschig, über die Kante gibt’s 0 Punkte.
+  - *Kugel-Pong*: Kugel nach oben in die Tassen wischen; Schnee und Schild zeigen den Wind.
+  - *Rodel-Golf*: Schlitten zurückziehen und loslassen. Sanft ins Loch, zu schnell rauscht er drüber; Glocken federn ihn zurück.
   - *Reaktionsduell*: Nach „JETZT!“ so schnell wie möglich tippen – zu früh ist ein Fehlstart. Zwei Rundensiege gewinnen.
   - *Schneeballduell*: Geheim wählen, wo du hinter dem Fass rauskommst (Links, Oben, Rechts) und worauf du wirfst – rate, wo das Gegenüber rauskommt. Wer als Einzige(r) trifft, gewinnt.
 

@@ -1,7 +1,7 @@
 <template>
   <div class="versus" :class="size" role="group" :aria-label="`${nameA} gegen ${nameB}`">
     <div v-for="(p, i) in fighters" :key="p.seat" class="fighter" :class="[i === 0 ? 'left' : 'right', { win: winnerSeat === p.seat }]">
-      <span class="token" :style="{ background: FIGURE_META[p.figure].color }" aria-hidden="true">{{ initial(p.name) }}</span>
+      <span class="stand"><span class="edge"><FigureHead class="head" :figure="p.figure" :mood="mood(p.seat, i)" /></span></span>
       <span class="name">{{ p.name }}</span>
       <span v-if="status?.[i]" class="t-badge" :class="status[i]!.ok ? 'ok' : ''">{{ status[i]!.text }}</span>
     </div>
@@ -15,8 +15,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { FIGURE_META } from '../../board/figures'
 import type { BoardView, PlayerSummary } from '../../types/views'
+import FigureHead, { type FigureMood } from '../duel/FigureHead.vue'
 import { nameOf } from './logic'
 
 const props = defineProps<{
@@ -38,7 +38,11 @@ const fighters = computed<PlayerSummary[]>(() =>
 )
 const nameA = computed(() => fighters.value[0]?.name ?? '')
 const nameB = computed(() => fighters.value[1]?.name ?? '')
-const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?'
+
+function mood(seat: number, i: number): FigureMood {
+  if (props.winnerSeat != null) return props.winnerSeat === seat ? 'happy' : 'sad'
+  return props.status?.[i]?.ok ? 'happy' : 'ready'
+}
 </script>
 
 <style scoped>
@@ -79,25 +83,38 @@ const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?'
   align-items: center;
   gap: 0.1rem;
 }
-.token {
+/* Snowy plinth in the side's colour, the figure looks over its edge. */
+.stand {
   flex: none;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-weight: 800;
-  font-size: 1.7rem;
-  border: 3px solid rgba(255, 255, 255, 0.9);
+  position: relative;
+  width: 84px;
+  height: 84px;
+  border-radius: 24px;
+  background: radial-gradient(circle at 50% 30%, #e2606a, #8f1922);
+  border: 3px solid rgba(255, 255, 255, 0.85);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
 }
-/* The two tokens lean towards each other. */
-.left .token {
-  transform: rotate(8deg);
+.right .stand {
+  background: radial-gradient(circle at 50% 30%, #6fa3dd, #1f4f8a);
 }
-.right .token {
-  transform: rotate(-8deg);
+.edge {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  /* Hats and antlers may stick out at the top, the bust ends at the bottom edge. */
+  clip-path: inset(-40% -20% 0 -20% round 0 0 20px 20px);
+}
+.head {
+  width: 78px;
+  transform-origin: 50% 100%;
+}
+/* The two lean towards each other. */
+.left .head {
+  transform: rotate(5deg);
+}
+.right .head {
+  transform: rotate(-5deg);
 }
 .name {
   font-family: var(--font-display);
@@ -110,7 +127,8 @@ const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?'
 .fighter .t-badge {
   flex: none;
 }
-.win .token {
+.win .stand {
+  border-color: var(--gold-light);
   box-shadow:
     0 0 0 4px var(--gold),
     0 0 24px rgba(255, 200, 116, 0.8);
@@ -136,11 +154,17 @@ const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?'
 .big {
   padding: 1rem 1.25rem;
 }
-.big .token {
-  width: 96px;
-  height: 96px;
-  font-size: 2.6rem;
+.big .stand {
+  width: 150px;
+  height: 150px;
   border-width: 4px;
+  border-radius: 36px;
+}
+.big .edge {
+  clip-path: inset(-40% -20% 0 -20% round 0 0 31px 31px);
+}
+.big .head {
+  width: 140px;
 }
 .big .name {
   font-size: 2rem;
@@ -152,10 +176,10 @@ const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?'
   .big .vs-text {
     animation: vs-pulse 1.6s ease-in-out infinite;
   }
-  .big .left .token {
+  .big .left .head {
     animation: lean-left 1.6s ease-in-out infinite;
   }
-  .big .right .token {
+  .big .right .head {
     animation: lean-right 1.6s ease-in-out infinite;
   }
 }
@@ -166,12 +190,12 @@ const initial = (n: string) => n.trim().slice(0, 1).toUpperCase() || '?'
 }
 @keyframes lean-left {
   50% {
-    transform: rotate(14deg) translateX(6px);
+    transform: rotate(10deg) translateX(5px);
   }
 }
 @keyframes lean-right {
   50% {
-    transform: rotate(-14deg) translateX(-6px);
+    transform: rotate(-10deg) translateX(-5px);
   }
 }
 .sr-only {
