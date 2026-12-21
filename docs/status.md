@@ -58,30 +58,12 @@ Stand: 21.12.2026 (Duell-Regeln ohne Duell-UI). Legende: ✅ implementiert und a
 - T11 Etappe am echten iPad mit fünf Personen: Zeit, Lesbarkeit, FPS
 - QR-Beitritt im Heim-WLAN
 
-## Letzter Gesamtlauf (20.12., nach Texturen Runde 2 und .NET 11 GA, ohne Parallel-Last)
+## Letzter Gesamtlauf (21.12., nach den drei Duellen, ohne Parallel-Last)
 
-- `dotnet test` (SDK 11.0.101): Domain 56/56, Server 9/9
-- `npm run typecheck`: ok · `npm test`: 166/166 (inkl. Ton)
-- `npm run e2e` (iPad 1366×1024): 10/10 in 10,1 min (nach Ton, Erzähl-mal-Karten, Rahmen-Fixes). Davor einmal 9/10: „Wer würde eher …? mit Papierstimmen" rot (Text „je +2 Sterne" fehlte nach dem Auflösen); einzeln danach 10/10 grün (2 + 8 Wiederholungen). Der Test prüft jetzt jedes Gewinner-Antippen einzeln.
-- Docker-Image (ARM64, 508 MB) mit .NET 11.0.1-Runtime gebaut; Container auf Testport: healthy, `/` 200. Seit 20.12. läuft `docker compose up -d` auf dem Pi (Port 8080, `restart: unless-stopped`), erreichbar unter http://192.168.178.134:8080.
-
-## Lauf Duell-UI am iPad `add-duel-minigames` Aufgabe 5 (21.12.)
-
-- `npm run typecheck` ok · `npm test` 214/214 · `npm run build` ok
-- Playwright (E2E_PORT=5198, Chromium/SwiftShader, 2D-Brett): `table.spec.ts` + `evening.spec.ts` + `smoke.spec.ts` 8/8 in 12,3 min (Abend 4,7 min mit allen 5 Duellen am iPad, Tischduell unentschieden)
-- Nicht geprüft: echtes iPad (Touch-Latenz, gleichzeitiges Tippen beider Hälften, `prefers-reduced-motion`, Klänge hörbar)
-
-## Lauf Duell-Regeln `add-duel-minigames` (21.12., Phase 1 ohne UI)
-
-- `dotnet test`: Domain 96/96, Server 10/10 · `python3 content/validate.py` ok (10 Tischduelle)
-- `npm run typecheck` ok · `npm test` 171/171 · `npm run build` ok · Playwright `e2e/smoke.spec.ts` 1/1 (E2E_PORT=5197) · `openspec validate --all --strict` ok
-- **Nicht gelaufen:** `e2e/evening.spec.ts` und weitere Abend-/Proberunden-Tests – sie scheitern erwartungsgemäß, bis die Duell-UI existiert (Proberunde beginnt jetzt mit einem Schneeballduell).
-
-## Lauf Ton-Change `add-board-sounds` (20.12.)
-
-- `npm run typecheck` ok · `npm test` 166/166 (davon 79 neu für Ton) · `npm run build` ok · `openspec validate --all --strict` ok
-- Playwright `table.spec.ts` + `phone.spec.ts` (E2E_PORT=5196): Lauf 1 7/7 (5,8 min, Build vor dem Nachhall-Fix, der nur echtes Web Audio betrifft); Lauf 2 nach dem Fix 6/7 – rot nur der bekannte Papier-Abstimmungstest, einzeln danach 3/3 grün
-- Ton selbst nicht gehört; kein Test auf iPad/iPhone
+- `dotnet test`: Domain 98/98, Server 10/10 (Server einmal 9/10, danach 3× grün – Einzelfall unter Last)
+- `npm run typecheck`: ok · `npm test`: 214/214 · `npm run build`: ok · `openspec validate --all --strict`: ok
+- `npm run e2e` (iPad 1366×1024 + Handys): 13/13 in 14,4 min, inkl. komplettem Hauptabend mit allen fünf Duellen am iPad, Schneeballduell und Reaktionsduell mit zwei Handys, Reaktionsduell auf geteiltem iPad.
+- Duelle: Reaktionszeit, Touch-Latenz und gleichzeitiges Tippen auf echten iPhones/iPad **nicht geprüft** (Generalprobe).
 
 ## Bekannte Einschränkungen
 
