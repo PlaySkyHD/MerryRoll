@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BoardView, FieldKind, MinigameBlock, Phase, PlayerDuelView, PlayerView } from '../types/views'
+import type { BoardView, DuelBlock, FieldKind, MinigameBlock, Phase, PlayerDuelView, PlayerView } from '../types/views'
 import { boardCues, countdownCue, phoneCues, ROLL_TIMING_3D, ROLL_TIMING_SHORT, type Cue } from './cues'
 
 const NAMES = ['Papa', 'Mama', 'Nic', 'Bruder', 'Schwester']
@@ -269,6 +269,71 @@ describe('boardCues – no secrets (TU-09)', () => {
     const [prev, next] = rolled('Question', 2)
     const withAnswer = { ...next, fieldCard: { ...next.fieldCard!, answer: 'Berlin', text: 'Hauptstadt?' } }
     expect(boardCues(prev, withAnswer, ROLL_TIMING_3D)).toEqual(boardCues(prev, next, ROLL_TIMING_3D))
+  })
+})
+
+function duelBlock(extra: Partial<DuelBlock> = {}): DuelBlock {
+  return {
+    seats: [0, 1],
+    stage: 'Tipping',
+    tips: [2, 3, 4].map((seat) => ({ seat, tipSeat: null })),
+    tipsLocked: false,
+    round: 0,
+    submitted: [false, false],
+    goDelayMs: null,
+    roundWins: [0, 0],
+    winsNeeded: 2,
+    roundLimit: null,
+    noWinnerRounds: 0,
+    rounds: [],
+    card: null,
+    outcome: null,
+    winnerSeat: null,
+    ...extra,
+  }
+}
+
+describe('boardCues – duels', () => {
+  const duelView = (format: MinigameBlock['format'], d: Partial<DuelBlock>, phase: Phase = 'GroupInput') =>
+    view(phase, { turnId: null, activeSeat: null, minigame: minigame({ format, duel: duelBlock(d) }) })
+  const reactionWin = {
+    round: 1,
+    outcome: 'Win' as const,
+    winnerSeat: 0,
+    entries: [
+      { seat: 0, reactionMs: 300, falseStart: false, peek: null, throw: null, hitOpponent: false },
+      { seat: 1, reactionMs: 400, falseStart: false, peek: null, throw: null, hitOpponent: false },
+    ],
+  }
+
+  it('rings a new round', () => {
+    const prev = duelView('ReactionDuel', {})
+    const next = after(prev, { minigame: minigame({ format: 'ReactionDuel', duel: duelBlock({ stage: 'RoundOpen', round: 1, goDelayMs: 3000 }) }) })
+    expect(sounds(boardCues(prev, next, ROLL_TIMING_3D))).toEqual(['turn'])
+  })
+
+  it('sounds a resolved reaction round and the duel winner', () => {
+    const prev = duelView('ReactionDuel', { stage: 'RoundOpen', round: 1, submitted: [true, false] })
+    const between = after(prev, {
+      minigame: minigame({ format: 'ReactionDuel', duel: duelBlock({ stage: 'BetweenRounds', round: 1, rounds: [reactionWin], roundWins: [1, 0] }) }),
+    })
+    expect(sounds(boardCues(prev, between, ROLL_TIMING_3D))).toEqual(['fieldStar'])
+    const decided = after(prev, {
+      phase: 'GroupReveal',
+      minigame: minigame({
+        format: 'ReactionDuel',
+        duel: duelBlock({ stage: 'Decided', round: 1, rounds: [reactionWin], outcome: 'Winner', winnerSeat: 0 }),
+      }),
+    })
+    expect(sounds(boardCues(prev, decided, ROLL_TIMING_3D))).toEqual(['reveal', 'fieldStar', 'sixBonus'])
+  })
+
+  it('never depends on what a duelist entered in the open round (MG-16)', () => {
+    const prev = duelView('SnowballDuel', { stage: 'RoundOpen', round: 1 })
+    const a = after(prev, { minigame: minigame({ format: 'SnowballDuel', submitted: [true, false, false, false, false], duel: duelBlock({ stage: 'RoundOpen', round: 1, submitted: [true, false] }) }) })
+    const b = after(prev, { minigame: minigame({ format: 'SnowballDuel', submitted: [false, true, false, false, false], duel: duelBlock({ stage: 'RoundOpen', round: 1, submitted: [false, true] }) }) })
+    expect(boardCues(prev, a, ROLL_TIMING_3D)).toEqual(boardCues(prev, b, ROLL_TIMING_3D))
+    expect(sounds(boardCues(prev, a, ROLL_TIMING_3D))).toEqual(['submitted'])
   })
 })
 

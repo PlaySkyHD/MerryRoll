@@ -3,12 +3,15 @@
  * 5 Bescherungen, Missionen, Abschlussquiz, Siegerehrung) driven at the iPad (`/` → „Neues Spiel“),
  * with two phones (seats 1 and 3) joined via QR link / code. Seats 0, 2, 4 play on paper (iPad input).
  * Midway the iPad reloads and continues via „Fortsetzen“; one phone goes offline for a while.
+ * All five duels are played at the iPad (tips by the host, snowball hand-over, split iPad for the
+ * reaction duel, host decision for the table duel – including a draw).
  *
  * Uses the 2D board (`?fallback=1`) for speed – SwiftShader renders the 3D scene too slowly on the Pi.
  * Step timings are automation timings (how long the clicks took), not a real-time claim for the evening.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { confirmDuel, playDuel, type DuelInfo, type DuelPlan } from './duelDriver'
 
 const SHOTS = 'screenshots'
 mkdirSync(SHOTS, { recursive: true })
@@ -16,7 +19,36 @@ mkdirSync(SHOTS, { recursive: true })
 const GIFTS = [5, 6, 5, 6, 5] as const
 const PHONE_SEATS = [1, 3] as const
 const PAPER_SEATS = [0, 2, 4] as const
-const FORMATS = ['Estimate', 'WouldRather', 'Pantomime'] as const
+/** Fixed minigame order (MG-07): one group game and one duel per stage. */
+const ORDER = [
+  'Estimate',
+  'SnowballDuel',
+  'WouldRather',
+  'ReactionDuel',
+  'Pantomime',
+  'TableDuel',
+  'Estimate',
+  'SnowballDuel',
+  'Pantomime',
+  'ReactionDuel',
+] as const
+const isDuel = (f: string) => f.endsWith('Duel')
+/** Pantomime performer = PantomimesPlayed mod 5: minigame 5 → seat 0, minigame 9 → seat 1. */
+const PERFORMER: Record<number, number> = { 5: 0, 9: 1 }
+/** How each duel is played at the iPad (minigame number → plan). Minigame 6 (table duel) ends in a draw. */
+const DUEL_PLANS: Record<number, DuelPlan> = {
+  2: {
+    tips: [0, 0, 1],
+    snowball: [
+      [{ peek: 'Links', throw: 'Oben' }, { peek: 'Links', throw: 'Rechts' }],
+      [{ peek: 'Oben', throw: 'Links' }, { peek: 'Links', throw: 'Rechts' }],
+    ],
+  },
+  4: { tips: [1, 1, 0], reaction: ['leftFaster', 'rightEarly'] },
+  6: { tips: [0, 1, 1], table: 'draw' },
+  8: { tips: [1, 0, 0], snowball: [[{ peek: 'Links', throw: 'Links' }, { peek: 'Oben', throw: 'Links' }]] },
+  10: { tips: [0, 1, 0], reaction: ['rightFaster', 'leftFaster', 'rightFaster'] },
+}
 
 const board = (page: Page) => page.locator('.board-page')
 const phase = (page: Page) => board(page).getAttribute('data-phase')
@@ -231,6 +263,8 @@ test.describe('Heiligabend', () => {
     const later = (p: Promise<unknown>) => p.then(() => null, (e: unknown) => e)
     const onlinePhones = () => phones.filter((ph) => !(ph.seat === 3 && offline))
     let missionsSeen = 0
+    let duelInfo: DuelInfo | null = null
+    const duelResults: string[] = []
 
     const estimateValue = (seat: number) => String(50 + ((minigame * 37 + seat * 211) % 4000))
 
@@ -330,10 +364,11 @@ test.describe('Heiligabend', () => {
 
         case 'MinigameIntro': {
           minigame++
-          const format = FORMATS[(minigame - 1) % 3]!
+          const format = ORDER[minigame - 1]!
           await expect(page.locator('.t-kicker').first()).toContainText(`Minispiel ${minigame}`)
-          for (const ph of onlinePhones()) {
-            if (format === 'Pantomime' && ph.seat === Math.floor(minigame / 3) - 1) continue
+          // Duels: the phone screens belong to the phone UI (CO-05 … CO-07) and are not checked here.
+          for (const ph of isDuel(format) ? [] : onlinePhones()) {
+            if (format === 'Pantomime' && ph.seat === PERFORMER[minigame]) continue
             await expect(ph.page.getByTestId('waiting-title')).toHaveText('Minispiel!')
           }
           // Minigame 4: seat 3's phone comes back.
@@ -342,20 +377,19 @@ test.describe('Heiligabend', () => {
             await p3.page.screenshot({ path: `${SHOTS}/evening-phone-offline.png` })
             await p3.context.setOffline(false)
             await expect(p3.page.getByTestId('offline-banner')).toBeHidden({ timeout: 60_000 })
-            await expect(p3.page.getByTestId('waiting-title')).toHaveText('Minispiel!')
             await expect(chip(3).getByRole('img', { name: 'Handy verbunden' })).toHaveCount(1, { timeout: 30_000 })
             offline = null
             timer.stop('Handy offline (Etappe 2 bis Minispiel 4)')
           }
-          // Minigame 6: seat 1 performs the pantomime with the term on the own phone.
-          if (minigame === 6) {
+          // Minigame 9: seat 1 performs the pantomime with the term on the own phone.
+          if (minigame === 9) {
             const perf = p1.page.getByTestId('pantomime')
             await expect(perf).toContainText('Du bist dran mit Pantomime!')
             await perf.getByTestId('hold-toggle').click()
             await expect(perf.getByTestId('pantomime-term')).not.toBeEmpty()
           }
           await shot(page, `intro-${format.toLowerCase()}`)
-          await act(page, 'Eingabe starten')
+          await act(page, isDuel(format) ? 'Weiter zu den Tipps' : 'Eingabe starten')
           break
         }
 
@@ -380,8 +414,11 @@ test.describe('Heiligabend', () => {
             break
           }
 
-          const format = FORMATS[(minigame - 1) % 3]!
-          if (format === 'Estimate') {
+          const format = ORDER[minigame - 1]!
+          if (isDuel(format)) {
+            await expect(page.locator('.duel')).toHaveAttribute('data-format', format)
+            duelInfo = await playDuel(page, { ...DUEL_PLANS[minigame], shot: (n) => shot(page, `duel-${n}`) })
+          } else if (format === 'Estimate') {
             for (const ph of phones) {
               if (minigame === 1) {
                 await expect(ph.page.getByTestId('estimate')).toBeVisible()
@@ -389,8 +426,8 @@ test.describe('Heiligabend', () => {
               }
               await phoneAnswer(ph, { number: estimateValue(ph.seat) })
             }
-            // Minigame 10: one paper player is missing – „Trotzdem auflösen“.
-            const paper = minigame === 10 ? PAPER_SEATS.slice(0, 2) : PAPER_SEATS
+            // Minigame 7 (the last estimate): one paper player is missing – „Trotzdem auflösen“.
+            const paper = minigame === 7 ? PAPER_SEATS.slice(0, 2) : PAPER_SEATS
             for (const seat of paper) {
               await enterOnIpad(page, name(seat), async (d) => {
                 for (const digit of estimateValue(seat)) await btn(d, digit).click()
@@ -399,7 +436,7 @@ test.describe('Heiligabend', () => {
             const submitted = page.getByRole('list', { name: 'Abgaben' }).getByText('abgegeben ✓')
             await expect(submitted).toHaveCount(paper.length + phones.length)
             await shot(page, 'estimate-input')
-            if (minigame === 10) {
+            if (minigame === 7) {
               await btn(page, 'Auflösen').click()
               await expect(page.getByRole('alertdialog')).toContainText('Erst 4 von 5 haben abgegeben.')
               await act(page, 'Trotzdem auflösen')
@@ -407,17 +444,17 @@ test.describe('Heiligabend', () => {
               await act(page, 'Auflösen')
             }
             await expect(page.getByRole('list', { name: 'Tipps' }).getByRole('listitem')).toHaveCount(paper.length + phones.length)
-          } else if (format === 'WouldRather' && minigame === 5) {
-            await playPaperWouldRather(page, names)
           } else if (format === 'WouldRather') {
-            for (const ph of phones) {
-              if (minigame === 2) {
-                await expect(ph.page.getByTestId('choice-0')).toBeVisible()
-                await phoneShot(ph, 'wouldrather')
-              }
+            // (Paper votes with correction are covered in table.spec.ts.)
+            // Minigame 3 falls into seat 3's offline time: the iPad enters that vote as well.
+            const online = onlinePhones()
+            for (const ph of online) {
+              await expect(ph.page.getByTestId('choice-0')).toBeVisible()
+              await phoneShot(ph, 'wouldrather')
               await phoneAnswer(ph, { choice: 2 })
             }
-            for (const seat of PAPER_SEATS) {
+            const offlineSeats = phones.filter((ph) => !online.includes(ph)).map((ph) => ph.seat)
+            for (const seat of [...PAPER_SEATS, ...offlineSeats]) {
               await enterOnIpad(page, name(seat), (d) => btn(d, name(seat === 2 ? 4 : 2)).click())
             }
             await expect(page.getByText('5 von 5 abgegeben')).toBeVisible()
@@ -430,7 +467,7 @@ test.describe('Heiligabend', () => {
               `${name(0)}, ${name(1)}, ${name(3)} und ${name(4)}`,
             )
           } else {
-            await playPantomime(page, onlinePhones(), names, minigame)
+            await playPantomime(page, onlinePhones(), names, minigame, PERFORMER[minigame]!)
           }
           break
         }
@@ -453,7 +490,13 @@ test.describe('Heiligabend', () => {
             }
             for (const ph of phones) await expect(ph.page.getByTestId('waiting-title')).toHaveText('Auflösung')
           }
-          await shot(page, isQuiz ? 'quiz-reveal' : `reveal-${FORMATS[(minigame - 1) % 3]!.toLowerCase()}`)
+          await shot(page, isQuiz ? 'quiz-reveal' : `reveal-${ORDER[minigame - 1]!.toLowerCase()}`)
+          if (!isQuiz && duelInfo) {
+            duelResults.push((await page.locator('.reveal .headline').textContent())!.trim())
+            await confirmDuel(page, duelInfo, DUEL_PLANS[minigame]!.tips)
+            duelInfo = null
+            break
+          }
           await act(page, 'Sterne vergeben')
           break
         }
@@ -567,6 +610,10 @@ test.describe('Heiligabend', () => {
     expect(giftsConfirmed).toBe(27)
     expect(giftsPerStage).toEqual([5, 5, 5, 5, 7])
     expect(missionsSeen).toBe(5)
+    // Five duels, one of them (the table duel) a draw.
+    expect(duelResults).toHaveLength(5)
+    expect(duelResults[2]).toBe('Unentschieden!')
+    expect(duelResults.filter((r) => r.endsWith('gewinnt das Duell!'))).toHaveLength(4)
     expect(undone && reloaded && paused).toBe(true)
 
     await expect(page.getByText('Siegerehrung')).toBeVisible()
@@ -618,50 +665,10 @@ async function enterOnIpad(page: Page, who: string, fill: (dialog: Locator) => P
 }
 
 /**
- * Minigame 5 in paper mode: totals per person, winners by hand, then „Zurück zur Eingabe“ –
- * the iPad must keep the entered totals and winners.
+ * Pantomime 5 / 9 with performer seat 0 / 1. Seat 0 uses the protected hand-over at the iPad, seat 1 has
+ * the term on the phone (checked against the hand-over). Minigame 9 is not guessed.
  */
-async function playPaperWouldRather(page: Page, names: string[]) {
-  await btn(page, 'Stimmen auf Papier').click()
-  const more = (seat: number) => btn(page, `Eine Stimme mehr für ${names[seat]}`)
-  for (const seat of [3, 3, 3, 0, 0]) await more(seat).click()
-  await act(page, 'Stimmen speichern')
-  await expect(page.getByText(/Jetzt die Gewinner antippen/)).toBeVisible()
-  const winner = (seat: number) => btn(page, `${names[seat]} gewinnt`)
-  await winner(1).click()
-  await winner(4).click()
-  await expect(winner(1)).toHaveAttribute('aria-pressed', 'true')
-  await act(page, 'Auflösen')
-  const totals = page.getByRole('list', { name: 'Stimmen' }).getByRole('listitem')
-  await expect(totals).toHaveCount(2)
-  await expect(totals.filter({ hasText: names[3] })).toContainText('3 Stimmen')
-  await expect(totals.filter({ hasText: names[0] })).toContainText('2 Stimmen')
-  const stars = page.getByRole('status').filter({ hasText: 'Sterne:' })
-  await expect(stars).toContainText(`${names[1]} und ${names[4]}`)
-
-  // Correction: back to the input – totals and winners are still there.
-  await act(page, 'Zurück zur Eingabe')
-  await expect(page.locator('.board-page')).toHaveAttribute('data-phase', 'GroupInput')
-  await expect(winner(1)).toHaveAttribute('aria-pressed', 'true')
-  await expect(winner(4)).toHaveAttribute('aria-pressed', 'true')
-  await expect(winner(0)).toHaveAttribute('aria-pressed', 'false')
-  // Paper mode has no per-person submissions – no misleading „0 von 5 abgegeben“.
-  await expect(page.getByText(/von 5 abgegeben/)).toHaveCount(0)
-  await expect(page.locator('.t-row').filter({ hasText: names[3] }).locator('.votes')).toContainText('3')
-  await shot(page, 'wouldrather-paper-reopen')
-  // Change one winner, then resolve again.
-  await winner(4).click()
-  await winner(2).click()
-  await act(page, 'Auflösen')
-  await expect(stars).toContainText(`${names[1]} und ${names[2]}`)
-}
-
-/**
- * Pantomime 3 / 6 / 9 with performer seat 0 / 1 / 2. Seats 0 and 2 use the protected hand-over at the
- * iPad, seat 1 has the term on the phone (checked against the hand-over). Minigame 9 is not guessed.
- */
-async function playPantomime(page: Page, phones: readonly Phone[], names: string[], minigame: number) {
-  const performer = minigame / 3 - 1
+async function playPantomime(page: Page, phones: readonly Phone[], names: string[], minigame: number, performer: number) {
   await expect(page.getByRole('heading', { name: `Pantomime: ${names[performer]} stellt dar` })).toBeVisible()
   const phone = phones.find((p) => p.seat === performer)
   for (const p of phones) {
@@ -694,7 +701,7 @@ async function playPantomime(page: Page, phones: readonly Phone[], names: string
   await expect(btn(page, 'Timer fortsetzen')).toBeVisible()
 
   const chooser = page.getByRole('group', { name: 'Wer hat es erraten?' })
-  const guesser = minigame === 3 ? 3 : minigame === 6 ? 2 : null
+  const guesser = minigame === 5 ? 3 : null
   if (guesser === null) await btn(chooser, 'Nicht erraten').click()
   else await btn(chooser, names[guesser]!).click()
   await act(page, 'Auflösen')

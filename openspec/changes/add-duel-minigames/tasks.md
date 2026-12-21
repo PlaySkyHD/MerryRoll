@@ -26,8 +26,8 @@
 
 ## 5. iPad-UI (Folge-Session)
 
-- [ ] 5.1 Einleitung und Tipps (TU-11)
-- [ ] 5.2 Reaktionsduell inkl. geteilter iPad-Ansicht (TU-12)
-- [ ] 5.3 Schneeballduell mit Übergabe und Animation (TU-13)
-- [ ] 5.4 Tischduell (TU-14), Auflösung und Notausgang (TU-15)
-- [ ] 5.5 `e2e/evening.spec.ts` um Duelle erweitern und wieder grün
+- [x] 5.1 Einleitung und Tipps (TU-11)
+- [x] 5.2 Reaktionsduell inkl. geteilter iPad-Ansicht (TU-12)
+- [x] 5.3 Schneeballduell mit Übergabe und Animation (TU-13)
+- [x] 5.4 Tischduell (TU-14), Auflösung und Notausgang (TU-15)
+- [x] 5.5 `e2e/evening.spec.ts` um Duelle erweitern und wieder grün

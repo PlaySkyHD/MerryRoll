@@ -28,7 +28,7 @@
 
 ## Minispiele (nach jeder Runde)
 
-Das iPad erklärt das Spiel, dann **Eingabe starten**.
+Das iPad erklärt das Spiel, dann **Eingabe starten** (bei Duellen **Weiter zu den Tipps**).
 
 - **Schätzfrage**: Alle tippen geheim eine Zahl (Handy oder am iPad bei **Für … eintragen**). Am iPad sieht man nur, wer schon abgegeben hat. **Auflösen** zeigt alle Tipps; wer am nächsten dran ist, bekommt 2 Sterne (bei Gleichstand alle).
 - **Wer würde eher …?**: Alle stimmen geheim ab. Gezeigt wird nur, wie viele Stimmen jemand bekommen hat – nie, wer wen gewählt hat. Wer mit der Mehrheit gestimmt hat, bekommt 2 Sterne (die gewählte Person nicht).
@@ -37,7 +37,7 @@ Das iPad erklärt das Spiel, dann **Eingabe starten**.
 
 - **Duelle** (Schneeballduell, Reaktionsduell, Tischduell): Zwei treten gegeneinander an, die anderen drei tippen vorher, wer gewinnt (Handy oder am iPad). Sieg 2 Sterne, richtiger Tipp 1 Stern, Unentschieden je 1 Stern für die beiden. Jede Person ist am Abend zweimal im Duell.
   - *Reaktionsduell*: Nach „JETZT!“ so schnell wie möglich tippen – zu früh ist ein Fehlstart. Zwei Rundensiege gewinnen.
-  - *Schneeballduell*: Geheim wählen, wo du hinter dem Fass auftauchst und wohin du wirfst. Wer als Einzige(r) trifft, gewinnt.
+  - *Schneeballduell*: Geheim wählen, wo du hinter dem Fass rauskommst (Links, Oben, Rechts) und worauf du wirfst – rate, wo das Gegenüber rauskommt. Wer als Einzige(r) trifft, gewinnt.
   - *Tischduell*: Das iPad zeigt eine Aufgabe für den Tisch; die Spielleitung tippt den Sieger an.
 
 ### Duelle am Handy
@@ -46,9 +46,19 @@ Das iPad erklärt das Spiel, dann **Eingabe starten**.
 - **Reaktionsduell**: Beim Rundenstart wird das ganze Handy blau – „Warte …“. Nicht tippen! Wenn es gelb „JETZT!“ zeigt, irgendwo auf den Bildschirm tippen. Das Handy zeigt deine Zeit (z. B. „312 ms“) oder „Zu früh!“ und wartet auf das Gegenüber. Handy in der Hand halten, nicht wegsperren: Wer die App verlässt oder neu lädt, sieht „Diese Runde läuft schon – warte auf die nächste“; die Spielleitung startet die Runde dann am iPad neu.
 - **Schneeballduell**: Erst „Wo kommst du raus?“ (Links, Oben, Rechts hinter deinem Fass), dann „Wohin wirfst du?“ (rate, wo das Gegenüber rauskommt: wählt es „Links“ und du wirfst „Links“, ist es ein Treffer), dann **Werfen!**. Die Wahl sieht nur dein Handy; das Gegenüber sieht nur „… hat gewählt“. Nach der Runde stehen beide Wahlen und Treffer auf allen Handys.
 - **Tischduell**: Das Handy zeigt die Karte und „Spielt es am Tisch aus – das iPad entscheidet“.
-- **Auflösung**: Jedes Handy zeigt Sieger oder Unentschieden, die eigenen Sterne („+2 ★ für dich“) und ob der Tipp richtig war. Gebucht wird erst mit **Sterne vergeben** am iPad.
+- **Auflösung**: Jedes Handy zeigt Sieger oder Unentschieden, die eigenen Sterne („+2 ★ für dich“) und ob der Tipp richtig war. Gebucht wird erst mit **Wertung bestätigen** am iPad.
 
-Nach der Auflösung **Sterne vergeben**. Vertippt? **Zurück zur Eingabe**.
+### Duelle am iPad (Spielleitung)
+
+- **Einleitung**: Beide Duellanten stehen sich mit großer Figur gegenüber („VS“), darunter die Regeln. Beim Tischduell steht hier schon, was bereitliegen muss. **Weiter zu den Tipps**.
+- **Tipps**: Die drei Zuschauenden stehen untereinander, jeweils mit zwei Knöpfen für die Duellanten. Tipps vom Handy erscheinen sofort („Bruder tippt auf Papa“); wer kein Handy hat, sagt seinen Tipp an und die Spielleitung tippt ihn ein. Nochmal auf denselben Namen tippen löscht den Tipp. **Duell starten** sperrt alle Tipps.
+- **Reaktionsduell**: Haben beide ein Handy, spielen sie dort; das iPad zeigt „hat getippt ✓“ und nach jeder Runde beide Zeiten. **Fehlt einem Duellanten das Handy** (oder die Spielleitung tippt **Am iPad spielen**), teilt sich das iPad: linke Hälfte für die erstgenannte Person, rechte Hälfte für die zweite. iPad flach zwischen beide legen, Finger bereit – erst „Warte …“, dann gleichzeitig „JETZT!“ auf beiden Hälften. Jede Person tippt auf ihre Hälfte; zu früh = „Zu früh!“ (Fehlstart). Nach der Runde stehen beide Zeiten auf den Hälften. Oben in der Mitte: **Runde neu starten** (z. B. wenn jemand abgelenkt war), danach **Nächste Runde** oder **Übersicht**. Zwei Rundensiege gewinnen.
+- **Schneeballduell**: **Duell starten**, dann wählen beide geheim – am Handy oder am iPad über **Für <Name> wählen**: „Gib das iPad an <Name>“, alle anderen schauen weg, **Ich bin <Name> – wählen**, „Wo kommst du raus?“ und „Wohin wirfst du?“ antippen, **Festlegen**. Danach ist das iPad sofort wieder verdeckt und zeigt nur „<Name> hat gewählt ✓“. Sobald beide gewählt haben, zeigt das iPad kurz zwei Fässer: wer wo rauskommt, wohin die Schneebälle fliegen, „Treffer!“ oder „Daneben!“ (**Überspringen** möglich). Dann **Nächste Runde**. Trifft genau eine Person, ist das Duell entschieden; nach fünf Runden ohne Entscheidung: Unentschieden.
+- **Tischduell**: Das iPad zeigt die Karte groß. **Duell starten**, am Tisch spielen, dann **<Name> gewinnt** oder **Unentschieden** tippen.
+- **Auflösung**: Sieger oder „Unentschieden!“, alle Runden (Reaktionszeiten bzw. Würfe), wer richtig getippt hat und alle Sterne („+2 ★ Papa, +1 ★ Nic (Tipp)“). **Wertung bestätigen** bucht; **Korrigieren** nimmt die letzte Runde bzw. die Tischentscheidung zurück.
+- **Notausgang**: Hängt ein Duell (Handy weg, Streit, keine Zeit), unten **Ohne Wertung beenden** → Rückfrage bestätigen. Niemand bekommt Sterne, **Weiter** geht es mit dem Spiel; **Korrigieren** holt das Duell zurück.
+
+Nach der Auflösung **Sterne vergeben** (Duelle: **Wertung bestätigen**). Vertippt? **Zurück zur Eingabe** (Duelle: **Korrigieren**).
 
 Ein **Schneesturm** (Schneefeld) verdoppelt die Sterne des nächsten Minispiels einmal.
 
@@ -71,7 +81,7 @@ In der letzten Etappe öffnen alle mit sechs Geschenken ihr sechstes nach der er
 
 ## Ton
 
-- Das Brett spielt kurze Weihnachtsklänge: Würfel, Hüpfer, Feld, Sterne, Minispiel, Countdown der Pantomime, Bescherung, Lichterkette und am Ende eine Fanfare.
+- Das Brett spielt kurze Weihnachtsklänge: Würfel, Hüpfer, Feld, Sterne, Minispiel, Countdown der Pantomime, Bescherung, Lichterkette, im Duell Rundenstart, „JETZT!“ (nur auf dem geteilten iPad), Rundensieg, Treffer/Daneben und Duellsieg – alles erst, wenn es ohnehin zu sehen ist – und am Ende eine Fanfare.
 - Der Ton startet erst mit der ersten Berührung (z. B. **Fortsetzen** oder **Würfeln**). Vorher bleibt das iPad still – das ist Absicht von Safari, kein Fehler.
 - Oben rechts der **Lautsprecher-Knopf** („Ton an“/„Ton aus“): darin **Ton an** / **Ton aus**, **Lautstärke** und **Kaminknistern** (leises Feuer im Hintergrund, standardmäßig aus). Das iPad merkt sich die Einstellung.
 - Handys geben höchstens kurze, leise Hinweise (du bist dran, Eingabe offen, Abgabe angekommen) – erst nachdem man einmal aufs Handy getippt hat. Abschalten im Handy-Menü **⋮** → **Töne aus**.

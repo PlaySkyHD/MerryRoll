@@ -35,7 +35,7 @@ Stand: 21.12.2026 (Duell-Regeln ohne Duell-UI). Legende: ✅ implementiert und a
 | 3D-Brett, 2D-Fallback (Vorschau mit Testdaten) | ✅ 30 Vitest, Screenshots |
 | Verbindungsschicht (Reconnect, Retry gleiche commandId) | ✅ 4 Vitest |
 | Spielablauf am iPad (Lobby bis Siegerehrung) | ✅ Playwright: komplette Proberunde, Neues-Spiel-Bestätigung, Reload/Fortsetzen, 3D-Brett, Papierabstimmung |
-| Duelle am iPad und iPhone | ⬜ Vertrag steht (`types/views.ts`, `net/commands.ts`); UI folgt (Change `add-duel-minigames`, Aufgaben 4–5). Bis dahin nur Platzhalter „Duell – Anzeige folgt“ mit „Ohne Wertung beenden“ |
+| Duelle am iPad (Change `add-duel-minigames`, Aufgabe 5): Einleitung mit „VS“, Tipps, geteiltes iPad fürs Reaktionsduell, Schneeball-Übergabe mit Animation, Tischduell, Auflösung, Notausgang | 🟡 Vitest `duel.test.ts` (15), Duell-Klänge in `cues.test.ts`; Playwright: Proberunde mit Schneeballduell nur am iPad (3 Runden, Sterne geprüft), Reaktionsduell auf dem geteilten iPad (Fehlstart, Neustart, Notausgang + Korrigieren), kompletter Abend mit allen 5 Duellen (inkl. Tischduell-Unentschieden). 🔒 Touch-Timing und gleichzeitiges Tippen auf dem echten iPad nicht geprüft (Tests tippen nacheinander per CDP-Touch) |
 | Controller am iPhone | ✅ Playwright: Beitritt, Abgabe/Ändern, offline/online, belegter Platz, Freigabe, Pantomime nur für Darsteller |
 | Kompletter Hauptabend (5 Etappen) über iPad-UI + 2 Handys (SE, 16 Pro Max), Geschenke 5/6/5/6/5, Missionen, Reload, Offline, Pause | ✅ `e2e/evening.spec.ts` (2D-Brett) |
 | Handy-Layout auf SE 375×667, 320×568, 15 Pro, 16 Pro Max | ✅ `e2e/phone-sizes.spec.ts` |
@@ -64,6 +64,12 @@ Stand: 21.12.2026 (Duell-Regeln ohne Duell-UI). Legende: ✅ implementiert und a
 - `npm run typecheck`: ok · `npm test`: 166/166 (inkl. Ton)
 - `npm run e2e` (iPad 1366×1024): 10/10 in 10,1 min (nach Ton, Erzähl-mal-Karten, Rahmen-Fixes). Davor einmal 9/10: „Wer würde eher …? mit Papierstimmen" rot (Text „je +2 Sterne" fehlte nach dem Auflösen); einzeln danach 10/10 grün (2 + 8 Wiederholungen). Der Test prüft jetzt jedes Gewinner-Antippen einzeln.
 - Docker-Image (ARM64, 508 MB) mit .NET 11.0.1-Runtime gebaut; Container auf Testport: healthy, `/` 200. Seit 20.12. läuft `docker compose up -d` auf dem Pi (Port 8080, `restart: unless-stopped`), erreichbar unter http://192.168.178.134:8080.
+
+## Lauf Duell-UI am iPad `add-duel-minigames` Aufgabe 5 (21.12.)
+
+- `npm run typecheck` ok · `npm test` 214/214 · `npm run build` ok
+- Playwright (E2E_PORT=5198, Chromium/SwiftShader, 2D-Brett): `table.spec.ts` + `evening.spec.ts` + `smoke.spec.ts` 8/8 in 12,3 min (Abend 4,7 min mit allen 5 Duellen am iPad, Tischduell unentschieden)
+- Nicht geprüft: echtes iPad (Touch-Latenz, gleichzeitiges Tippen beider Hälften, `prefers-reduced-motion`, Klänge hörbar)
 
 ## Lauf Duell-Regeln `add-duel-minigames` (21.12., Phase 1 ohne UI)
 

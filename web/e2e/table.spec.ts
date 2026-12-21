@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { confirmDuel, playDuel, type DuelPlan } from './duelDriver'
 
 /**
  * iPad-only flows against the real server. The full run uses the 2D board (`?fallback=1`) because
@@ -16,7 +17,7 @@ const SIZES = [
 
 const board = (page: Page) => page.locator('.board-page')
 const phase = (page: Page) => board(page).getAttribute('data-phase')
-const btn = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
+const btn = (page: Page | Locator, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
 
 /** Waits until the board shows a new server version and no command is in flight. */
 async function settled(page: Page, previousVersion?: string | null) {
@@ -62,10 +63,10 @@ async function expectLayoutOk(page: Page, label: string) {
   expect(problems, label).toEqual([])
 }
 
-/** Screenshot at both iPad sizes, checking layout at each. */
-async function shoot(page: Page, name: string) {
+/** Screenshot at both iPad sizes (plus the family iPad 1366×1024 with `ipad`), checking layout at each. */
+async function shoot(page: Page, name: string, ipad = false) {
   const original = page.viewportSize()
-  for (const s of SIZES) {
+  for (const s of ipad ? [{ width: 1366, height: 1024 }, ...SIZES] : SIZES) {
     await page.setViewportSize(s)
     await page.waitForTimeout(150)
     await expectLayoutOk(page, `${name} ${s.width}x${s.height}`)
@@ -129,7 +130,7 @@ async function enterForEveryone(page: Page, name: string, enter: (i: number) => 
  * Plays the game at the iPad by always taking the primary path, until `Finished` or until `stop`
  * returns true. Takes screenshots of each kind of panel on the way.
  */
-async function drive(page: Page, stop: () => Promise<boolean> = async () => false) {
+async function drive(page: Page, stop: () => Promise<boolean> = async () => false, duelPlan: (n: number) => DuelPlan = () => ({})) {
   const fieldShots = new Set<string>()
   let rolls = 0
   let minigames = 0
@@ -138,6 +139,9 @@ async function drive(page: Page, stop: () => Promise<boolean> = async () => fals
   let shotReveal = false
   let undone = false
   let phaseSeen: string | null = null
+  let duels = 0
+  let duelInfo: Awaited<ReturnType<typeof playDuel>> | null = null
+  let duelTips: DuelPlan['tips'] = undefined
 
   for (let guard = 0; guard < 200; guard++) {
     await settled(page)
@@ -159,13 +163,26 @@ async function drive(page: Page, stop: () => Promise<boolean> = async () => fals
       case 'ResolveField':
         await resolveField(page, fieldShots)
         break
-      case 'MinigameIntro':
+      case 'MinigameIntro': {
         minigames++
-        await shoot(page, `minigame${minigames}-intro`)
-        await act(page, 'Eingabe starten')
+        const duel = await btn(page, 'Weiter zu den Tipps').isVisible()
+        await shoot(page, `minigame${minigames}-intro`, duel)
+        await act(page, duel ? 'Weiter zu den Tipps' : 'Eingabe starten')
         break
+      }
       case 'GroupInput': {
-        if (await btn(page, 'Begriff geheim zeigen').isVisible()) {
+        if (await page.locator('.duel').isVisible()) {
+          duels++
+          const plan = duelPlan(duels)
+          duelTips = plan.tips
+          duelInfo = await playDuel(page, { shot: (n) => shoot(page, `duel${duels}-${n}`, true), ...plan })
+        } else if (await btn(page, 'Stimmen auf Papier').isVisible()) {
+          // Wer würde eher …?: everybody votes for the next seat at the iPad.
+          await enterForEveryone(page, 'wouldrather', async (i) => {
+            await page.getByRole('dialog').locator('.t-chooser button').nth((i + 1) % 5).click()
+          })
+          await act(page, 'Auflösen')
+        } else if (await btn(page, 'Begriff geheim zeigen').isVisible()) {
           // Pantomime: protected hand-over, timer, first correct guesser.
           await shoot(page, 'pantomime')
           await btn(page, 'Begriff geheim zeigen').click()
@@ -199,6 +216,12 @@ async function drive(page: Page, stop: () => Promise<boolean> = async () => fals
         break
       }
       case 'GroupReveal':
+        if (duelInfo) {
+          await shoot(page, `duel${duels}-reveal`, true)
+          await confirmDuel(page, duelInfo, duelTips)
+          duelInfo = null
+          break
+        }
         if (!shotReveal || (await page.getByText('Richtige Antwort:').count()) > 0) {
           shotReveal = true
           await shoot(page, `reveal-${minigames}-${rolls}`)
@@ -219,7 +242,7 @@ async function drive(page: Page, stop: () => Promise<boolean> = async () => fals
           gifts++
         } else {
           await shoot(page, 'gift-done')
-          await act(page, 'Weiter zum Finale')
+          await act(page, (await btn(page, 'Weiter zum Finale').isVisible()) ? 'Weiter zum Finale' : 'Weiter zur nächsten Etappe')
         }
         break
       case 'MissionReveal':
@@ -233,7 +256,7 @@ async function drive(page: Page, stop: () => Promise<boolean> = async () => fals
         throw new Error(`unexpected phase ${p}`)
     }
   }
-  return { phaseSeen, rolls, minigames, gifts }
+  return { phaseSeen, rolls, minigames, gifts, duels }
 }
 
 test.describe('iPad table', () => {
@@ -244,11 +267,21 @@ test.describe('iPad table', () => {
     await expect(page).toHaveURL(/\/board\?kind=Trial/)
     await expect(page.getByText('Proberunde', { exact: true })).toBeVisible()
 
-    const { phaseSeen, rolls, minigames, gifts } = await drive(page)
+    // The trial starts with a snowball duel, played at the iPad only (hand-over for both duelists):
+    // two rounds without a winner, then the left duelist hits.
+    const { phaseSeen, rolls, minigames, gifts, duels } = await drive(page, undefined, () => ({
+      tips: [0, 0, 1],
+      snowball: [
+        [{ peek: 'Links', throw: 'Oben' }, { peek: 'Links', throw: 'Rechts' }],
+        [{ peek: 'Links', throw: 'Links' }, { peek: 'Oben', throw: 'Oben' }],
+        [{ peek: 'Rechts', throw: 'Oben' }, { peek: 'Oben', throw: 'Links' }],
+      ],
+    }))
 
     expect(phaseSeen).toBe('Finished')
     expect(rolls).toBe(10)
     expect(minigames).toBe(2)
+    expect(duels).toBe(1)
     expect(gifts).toBe(5)
     await expect(page.getByText('Siegerehrung')).toBeVisible()
     await expect(page.getByRole('list', { name: 'Rangliste' }).getByRole('listitem')).toHaveCount(5)
@@ -380,7 +413,7 @@ test.describe('iPad table', () => {
     test.setTimeout(300_000)
     await newMainGame(page)
     await act(page, "Los geht's!")
-    // Main game: minigame 1 = Schätzfrage, minigame 2 = Wer würde eher …? (after round 2).
+    // Main game: minigame 1 = Schätzfrage, 2 = Schneeballduell, 3 = Wer würde eher …? (stage 2, round 1).
     const atWouldRather = async () => (await phase(page)) === 'GroupInput' && (await btn(page, 'Stimmen auf Papier').isVisible())
     await drive(page, atWouldRather)
     expect(await atWouldRather()).toBe(true)
@@ -433,7 +466,76 @@ test.describe('iPad table', () => {
     await act(page, 'Auflösen')
     await expect(page.getByText(/je \+2 Sterne/)).toHaveCount(0)
     await act(page, 'Sterne vergeben')
-    await expect(board(page)).toHaveAttribute('data-phase', 'GiftOpening')
-    await expect(page.getByText(/öffnet ein Geschenk$/)).toBeVisible()
+    // Stage 2 continues with round 2.
+    await expect(board(page)).toHaveAttribute('data-phase', 'AwaitRoll')
+  })
+
+  test('Reaktionsduell on the split iPad, with escape hatch and correction', async ({ page }) => {
+    test.setTimeout(420_000)
+    await newMainGame(page)
+    await act(page, "Los geht's!")
+    // Minigame 4 is the first reaction duel (stage 2, round 2).
+    const atReaction = async () =>
+      (await phase(page)) === 'MinigameIntro' && (await page.getByRole('heading', { name: 'Reaktionsduell' }).isVisible())
+    const before = await drive(page, atReaction)
+    expect(before.minigames).toBe(3)
+    expect(await atReaction()).toBe(true)
+    await shoot(page, 'reaction-intro', true)
+    await act(page, 'Weiter zu den Tipps')
+
+    // Nobody has a phone: the iPad splits without asking.
+    await expect(page.getByText(/kein Handy – beide spielen am iPad/)).toBeVisible()
+    await expect(btn(page, 'Am iPad spielen')).toHaveCount(0)
+    const info = await playDuel(page, { tips: [1, 0, 1], reaction: ['leftEarly'], partial: true, shot: (n) => shoot(page, n, true) })
+    expect(await phase(page)).toBe('GroupInput')
+    // Round 1: the left half tapped too early, the right half wins.
+    const split = page.getByRole('region', { name: 'Reaktionsduell am iPad' })
+    await expect(page.getByTestId('reaction-half-0')).toContainText('Fehlstart')
+    await expect(page.getByTestId('reaction-half-1')).toContainText(/\d+ ms/)
+    await expect(split).toContainText('Stand 0 : 1')
+
+    // Escape hatch: end without stars – then take it back.
+    await btn(split, 'Übersicht').click()
+    await expect(split).toBeHidden()
+    await expect(page.getByRole('list', { name: 'Runden' })).toContainText(`${info.duelists[0]} Fehlstart`)
+    await btn(page, 'Ohne Wertung beenden').click()
+    await act(page, 'Ja, ohne Wertung beenden')
+    await expect(page.getByText('Duell ohne Wertung beendet.').first()).toBeVisible()
+    await shoot(page, 'duel-cancelled')
+    await act(page, 'Korrigieren')
+    await expect(page.locator('.duel')).toHaveAttribute('data-stage', 'BetweenRounds')
+
+    // Round 2 is restarted once, then the left half is faster twice: 2 : 1.
+    const v = await board(page).getAttribute('data-version')
+    // After the correction the halves show the last result again; start the next round there.
+    await expect(split).toBeVisible()
+    await btn(split, 'Nächste Runde').click()
+    await settled(page, v)
+    await expect(split).toHaveAttribute('data-stage', 'RoundOpen')
+    const roundBefore = Number(await split.getAttribute('data-round'))
+    await btn(split, 'Runde neu starten').click()
+    await expect(split).toHaveAttribute('data-round', String(roundBefore + 1))
+    await expect(page.getByTestId('reaction-half-1').locator('.big')).toHaveText('JETZT!', { timeout: 8000 })
+    await page.getByTestId('reaction-half-0').tap()
+    await page.waitForTimeout(200)
+    await page.getByTestId('reaction-half-1').tap()
+    await expect(split).toHaveAttribute('data-stage', 'BetweenRounds')
+    await expect(split).toContainText('Stand 1 : 1')
+    await btn(split, 'Nächste Runde').click()
+    await expect(split).toHaveAttribute('data-stage', 'RoundOpen')
+    await expect(page.getByTestId('reaction-half-0').locator('.big')).toHaveText('JETZT!', { timeout: 8000 })
+    await page.getByTestId('reaction-half-0').tap()
+    await page.waitForTimeout(200)
+    await page.getByTestId('reaction-half-1').tap()
+
+    await expect(board(page)).toHaveAttribute('data-phase', 'GroupReveal')
+    await expect(page.locator('.reveal .headline')).toHaveText(`${info.duelists[0]} gewinnt das Duell!`)
+    const rounds = page.getByRole('list', { name: 'Runden' })
+    await expect(rounds).toContainText('Fehlstart')
+    await expect(rounds).toContainText('wurde neu gestartet')
+    await expect(rounds.getByText(/ms – /)).toHaveCount(3)
+    await shoot(page, 'reaction-reveal', true)
+    // Tips [1, 0, 1]: only the second spectator was right.
+    await confirmDuel(page, info, [1, 0, 1])
   })
 })

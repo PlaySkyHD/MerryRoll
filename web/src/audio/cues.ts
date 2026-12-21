@@ -2,12 +2,13 @@
  * Pure mapping "view transition -> sound cues" for the iPad board and the
  * phone controller (no DOM, no Web Audio) – unit tested in cues.test.ts.
  *
- * Secrecy (TU-09 / CO-04): only public, already visible data is read here –
- * phase, last roll, field kind, star totals, number of submissions, opened
- * gifts, lit garlands, turn id. Solutions, reveal contents, pantomime terms
- * and missions are never inspected, so no sound can depend on them.
+ * Secrecy (TU-09 / CO-04 / MG-16): only public, already visible data is read
+ * here – phase, last roll, field kind, star totals, number of submissions,
+ * opened gifts, lit garlands, turn id, duel round number and resolved duel
+ * rounds. Solutions, reveal contents, pantomime terms, missions and the inputs
+ * of an open duel round are never inspected, so no sound can depend on them.
  */
-import type { BoardView, FieldKind, Phase, PlayerView } from '../types/views'
+import type { BoardView, DuelBlock, FieldKind, MinigameBlock, Phase, PlayerView } from '../types/views'
 import { stepsBetween } from '../board/layout'
 import { DIE_BOUNCES, TIMING } from '../board3d/config'
 
@@ -157,11 +158,31 @@ export function boardCues(prev: BoardView | null, next: BoardView, timing: RollT
     if (count(nm.submitted) > count(pm.submitted)) push('submitted')
   }
 
+  if (pm?.duel && nm?.duel && pm.taskId === nm.taskId) for (const sound of duelCues(nm.format, pm.duel, nm.duel, next.phase)) push(sound)
+
   const pg = prev.gifts
   const ng = next.gifts
   if (pg && ng && pg.stage === ng.stage && ng.openedCount > pg.openedCount) push('giftOpened')
 
   return cues
+}
+
+/**
+ * Duel cues between two views of the same duel: a new round starts (all formats), a reaction
+ * round was resolved (win / no winner) and a duel winner on top of the reveal sound. Snowball
+ * hits and misses sound inside the round animation (components/table/duel.ts `snowballSounds`),
+ * the „JETZT!“ of the split iPad in its own component – both only for public data.
+ */
+export function duelCues(format: MinigameBlock['format'], prev: DuelBlock, next: DuelBlock, phase: Phase): BoardSound[] {
+  const out: BoardSound[] = []
+  if (next.round > prev.round && next.stage === 'RoundOpen') out.push('turn')
+  const played = (d: DuelBlock) => d.rounds.filter((r) => r.outcome !== 'Aborted')
+  const last = played(next)[played(next).length - 1]
+  if (format === 'ReactionDuel' && last && played(next).length > played(prev).length) {
+    out.push(last.outcome === 'Win' ? 'fieldStar' : 'hop')
+  }
+  if (phase === 'GroupReveal' && next.outcome === 'Winner' && prev.outcome !== 'Winner') out.push('sixBonus')
+  return out
 }
 
 /** Countdown cues: a soft tick for each of the last ten seconds, a bell when the time is up. */

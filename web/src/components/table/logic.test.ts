@@ -225,19 +225,50 @@ describe('panelCover', () => {
   })
 })
 
-describe('duelResultText (Fallback bis zur Duell-UI)', () => {
+describe('duelResultText (TU-15)', () => {
   const v = { players: view('GroupReveal').players }
-  it('nennt Sieger und alle Punkte', () => {
+  it('nennt Sieger und alle Punkte, Tipps markiert', () => {
     expect(
-      duelResultText(v, { outcome: 'Winner', winnerSeat: 0 }, { points: [{ seat: 0, amount: 2 }, { seat: 2, amount: 1 }] }),
-    ).toBe('Papa gewinnt das Duell. Papa +2 ★, Nic +1 ★')
+      duelResultText(v, { outcome: 'Winner', winnerSeat: 0, seats: [0, 1] }, { points: [{ seat: 0, amount: 2 }, { seat: 2, amount: 1 }] }),
+    ).toBe('Papa gewinnt das Duell. +2 ★ Papa, +1 ★ Nic (Tipp)')
   })
   it('zeigt Unentschieden mit Punkten statt „keine Sterne“', () => {
-    expect(duelResultText(v, { outcome: 'Draw', winnerSeat: null }, { points: [{ seat: 1, amount: 1 }] })).toBe(
-      'Unentschieden. Mama +1 ★',
-    )
+    expect(duelResultText(v, { outcome: 'Draw', winnerSeat: null }, { points: [{ seat: 1, amount: 1 }] })).toBe('Unentschieden. +1 ★ Mama')
   })
   it('meldet den Notausgang', () => {
-    expect(duelResultText(v, { outcome: 'Cancelled', winnerSeat: null }, { points: [] })).toBe('Duell ohne Wertung beendet.')
+    expect(duelResultText(v, { outcome: 'Cancelled', winnerSeat: null }, { points: [] })).toBe(
+      'Duell ohne Wertung beendet. Niemand bekommt Sterne.',
+    )
+  })
+})
+
+describe('primaryAction in duels', () => {
+  const duel = (stage: 'Tipping' | 'RoundOpen' | 'BetweenRounds' | 'Decided', outcome: 'Winner' | 'Cancelled' | null = null) => ({
+    ...mg('SnowballDuel'),
+    duel: {
+      seats: [0, 1],
+      stage,
+      tips: [],
+      tipsLocked: stage !== 'Tipping',
+      round: 1,
+      submitted: [false, false],
+      goDelayMs: null,
+      roundWins: [0, 0],
+      winsNeeded: null,
+      roundLimit: 5,
+      noWinnerRounds: 0,
+      rounds: [],
+      card: null,
+      outcome,
+      winnerSeat: null,
+    },
+  })
+  it('starts rounds and confirms the duel', () => {
+    expect(primaryAction(view('MinigameIntro', { minigame: duel('Tipping') }))?.label).toBe('Weiter zu den Tipps')
+    expect(primaryAction(view('GroupInput', { minigame: duel('Tipping') }))?.command).toEqual({ type: 'StartDuelRound', taskId: 'mg1' })
+    expect(primaryAction(view('GroupInput', { minigame: duel('BetweenRounds') }))?.label).toBe('Nächste Runde')
+    expect(primaryAction(view('GroupInput', { minigame: duel('RoundOpen') }))).toBeNull()
+    expect(primaryAction(view('GroupReveal', { minigame: duel('Decided', 'Winner') }))?.label).toBe('Wertung bestätigen')
+    expect(primaryAction(view('GroupReveal', { minigame: duel('Decided', 'Cancelled') }))?.label).toBe('Weiter')
   })
 })

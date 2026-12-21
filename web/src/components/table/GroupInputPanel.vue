@@ -1,5 +1,5 @@
 <template>
-  <section v-if="mg" class="t-panel enter input" aria-labelledby="input-title">
+  <section v-if="mg" class="t-panel enter input" :class="{ wide: !!mg.duel }" aria-labelledby="input-title">
     <div class="head">
       <p class="t-kicker">{{ kicker }}</p>
       <p v-if="mg.doubled" class="t-badge gold">Doppelte Sterne</p>
@@ -10,20 +10,8 @@
       <PantomimeInput :view="view" :disabled="disabled" :act="act" @secret="emit('secret', $event)" />
     </template>
 
-    <!-- Duels: the real duel UI follows in a later change; until then only the escape hatch. -->
-    <template v-else-if="mg.duel">
-      <div class="t-panel-body">
-        <h2 id="input-title" class="t-title">{{ FORMAT_INFO[mg.format].title }}</h2>
-        <p class="t-text">
-          {{ nameOf(view, mg.duel.seats[0]) }} gegen {{ nameOf(view, mg.duel.seats[1]) }} – Duell – Anzeige folgt.
-        </p>
-      </div>
-      <div class="t-actions">
-        <button type="button" class="t-btn primary" :disabled="disabled" @click="act({ type: 'CloseInput', taskId: mg.taskId })">
-          Ohne Wertung beenden
-        </button>
-      </div>
-    </template>
+    <!-- Duels: tips, rounds, iPad fallbacks (TU-11 … TU-15) -->
+    <DuelPanel v-else-if="duelMg" :view="view" :mg="duelMg" :disabled="disabled" :act="act" :submit="submit ?? act" />
 
     <template v-else>
       <div class="t-panel-body">
@@ -170,8 +158,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { GameCommand } from '../../net/commands'
-import type { BoardView } from '../../types/views'
+import type { BoardView, DuelBlock, MinigameBlock } from '../../types/views'
 import ConfirmDialog from './ConfirmDialog.vue'
+import DuelPanel from './DuelPanel.vue'
 import FigureToken from './FigureToken.vue'
 import PantomimeInput from './PantomimeInput.vue'
 import { FORMAT_INFO, groupDigits, keypad, nameOf } from './logic'
@@ -181,6 +170,8 @@ const props = defineProps<{
   view: BoardView
   disabled: boolean
   act: (cmd: GameCommand) => Promise<boolean>
+  /** Sends without the busy gate (duel inputs that may arrive at the same moment). */
+  submit?: (cmd: GameCommand) => Promise<boolean>
 }>()
 const emit = defineEmits<{ secret: [seat: number] }>()
 
@@ -193,8 +184,11 @@ const KEYS = [
 ]
 
 const mg = computed(() => props.view.minigame)
+const duelMg = computed(() => (mg.value?.duel ? (mg.value as MinigameBlock & { duel: DuelBlock }) : null))
 const kicker = computed(() =>
-  mg.value?.format === 'FinalQuiz' ? `Abschlussquiz · Frage ${mg.value.number}` : `Minispiel ${mg.value?.number} · Eingabe`,
+  mg.value?.format === 'FinalQuiz'
+    ? `Abschlussquiz · Frage ${mg.value.number}`
+    : `Minispiel ${mg.value?.number} · ${mg.value?.duel ? 'Duell' : 'Eingabe'}`,
 )
 const submittedCount = computed(() => mg.value?.submitted.filter(Boolean).length ?? 0)
 
