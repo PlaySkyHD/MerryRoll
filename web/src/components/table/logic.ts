@@ -156,7 +156,7 @@ export const FORMAT_INFO: Record<MinigameFormat, { title: string; explanation: s
   },
   SledGolf: {
     title: 'Rodel-Golf',
-    explanation: 'Beide schubsen am eigenen Handy den Schlitten über 3 Bahnen ins Ziel – wenige Stöße bringen viele Punkte. Gleiche Bedingungen für beide, mehr Punkte gewinnt. Sieg 2 Sterne, richtiger Tipp 1 Stern, Gleichstand je 1 Stern.',
+    explanation: 'Beide schubsen am eigenen Handy den Schlitten über 2 Bahnen ins Ziel – wenige Stöße bringen viele Punkte. Gleiche Bedingungen für beide, mehr Punkte gewinnt. Sieg 2 Sterne, richtiger Tipp 1 Stern, Gleichstand je 1 Stern.',
   },
 }
 

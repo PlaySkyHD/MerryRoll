@@ -66,7 +66,7 @@ public sealed class GameSessionService(
             if (running.Count > 0 && !replaceExisting)
                 throw new SessionException(nameof(ErrorCode.ActiveGameExists), "Es läuft bereits ein Spiel.");
             foreach (var r in active) r.ArchivedAt = DateTime.UtcNow;
-            var created = NewRow(SessionKind.Main, GameState.NewLobby(GameRules.Default), out var token);
+            var created = NewRow(SessionKind.Main, GameState.NewLobby(GameRules.Default, missions: true), out var token);
             db.Sessions.Add(created);
             await db.SaveChangesAsync(ct);
             logger.LogInformation("Main session {SessionId} created (archived {Count})", created.Id, active.Count);

@@ -284,13 +284,15 @@ public sealed class GameState
 
     public static readonly string[] DefaultNames = ["Papa", "Mama", "Nic", "Bruder", "Schwester"];
 
-    public static GameState NewLobby(GameRules rules)
+    /// <param name="missions">Secret missions preset in the lobby (on for the evening, off for the trial).</param>
+    public static GameState NewLobby(GameRules rules, bool missions = false)
     {
         var figures = Enum.GetValues<Figure>();
         var gifts = rules.MaxGifts == rules.MinGifts ? rules.MinGifts : 5;
         return new GameState
         {
             Rules = rules,
+            MissionsEnabled = missions,
             Players = Enumerable.Range(0, rules.SeatCount).Select(i => new Player
             {
                 Seat = i,

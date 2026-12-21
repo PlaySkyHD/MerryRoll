@@ -61,7 +61,7 @@ Nach Runde 1 und Runde 2 jeder Etappe genau ein Minispiel: je Etappe ein Gruppen
 |---|---|---|---|---|---|---|---|---|---|---|
 | Format | Schätzen | Schneeballduell | Wer würde eher | Schneeball-Zielwurf | Pantomime | Plätzchen-Schnippen | Schätzen | Kugel-Pong | Pantomime | Rodel-Golf |
 
-Proberunde: Schneeball-Zielwurf, Schätzen. Geändert am 21.12. (Change `add-skill-duels`): Die Duell-Plätze 4, 6, 8, 10 sind jetzt Geschicklichkeitsduelle; Reaktionsduell und Tischduell bleiben als Ersatz über „Anderes Duell“. Alte Spielstände behalten ihre gespeicherte Reihenfolge.
+Proberunde: Schneeball-Zielwurf, Schätzen. Geändert am 21.12. (Change `add-skill-duels`): Die Duell-Plätze 4, 6, 8, 10 sind jetzt Geschicklichkeitsduelle; Reaktionsduell und die übrigen Duelle bleiben als Ersatz über „Anderes Duell“ (Tischduell seit 21.12. nicht mehr angeboten). Alte Spielstände behalten ihre gespeicherte Reihenfolge.
 
 Jedes Format: Einleitung → Eingabe → Auflösung → Wertung bestätigen → zurück ins Spiel.
 
@@ -81,8 +81,8 @@ Zwei Personen treten gegeneinander an, die anderen drei schauen zu und tippen.
 - **Reaktionsduell:** Best of 3 (2 Rundensiege). Je Runde zieht der Server eine Wartezeit 2–5 s; das Gerät zeigt „Warte …“, dann „JETZT!“ und misst lokal. Ein Fehlstart → die andere Person gewinnt die Runde; zwei Fehlstarts oder gleiche Zeit → Runde ohne Sieger. Ohne Handy: zwei Hälften am iPad.
 - **Schneeballduell hinter dem Fass:** Je Runde wählen beide verdeckt, wo sie auftauchen (Links/Rechts/Oben) und wohin sie werfen (Links/Rechts/Oben aus eigener Sicht). A trifft B, wenn As Wurf = Bs Auftauchen. Genau ein Treffer entscheidet; sonst neue Runde; nach 5 Runden ohne Entscheidung Unentschieden. Ohne Handy: geschützte Übergabe am iPad.
 - **Geschicklichkeitsduelle** (GamePigeon-artig, je ~30 s, Wischen auf dem eigenen iPhone): Schneeball-Zielwurf (3 Würfe auf eine Zielscheibe, Ringe 10/5/3/1/0, Wind je Wurf als Pfeil), Plätzchen-Schnippen (3 Plätzchen, Zonen 1/2/3/5), Kugel-Pong (6 Würfe auf 6 Tassen), Rodel-Golf (2 Bahnen, je höchstens 4 Stöße; nur ein langsamer Schlitten fällt ins Loch, ein zu schneller rauscht drüber; die Zielhilfe zeigt nur die Richtung). Je Runde zieht der Server einen Seed (beide spielen dieselbe Bahn/denselben Wind) und die Versuchszahl; jeder Versuch bringt 0–100 Punkte. Beide spielen gleichzeitig; das iPad zeigt den Live-Stand (Zwischenstände `SubmitSkillProgress`). Das Endergebnis (`SubmitSkillResult`, Summe der Versuche) zählt einmal; höhere Summe gewinnt, gleiche Summe = Unentschieden. Ohne Handy: Übergabe „Am iPad spielen“; der Host kann Punkte eintragen oder ändern. **Korrigieren** öffnet die Runde wieder mit den bisherigen Ergebnissen.
-- **Anderes Duell:** Vor Duellbeginn (oder solange ein Geschicklichkeitsduell nicht entschieden ist) kann der Host auf Reaktionsduell oder Tischduell wechseln; Paarung und Tipps bleiben.
-- **Tischduell:** Karte aus `content/default/tableDuels.json` (z. B. Walnuss-Becherwurf, Plätzchen-Turm), gespielt am Tisch; der Host wählt Sieger oder „Unentschieden“.
+- **Anderes Duell:** Vor Duellbeginn (oder solange ein Geschicklichkeitsduell nicht entschieden ist) kann der Host auf ein anderes Duell wechseln (Reaktionsduell, die Geschicklichkeitsduelle, Schneeballduell); Paarung und Tipps bleiben. Das Tischduell wird nicht mehr angeboten.
+- **Tischduell** (nur noch für alte Spielstände): Karte aus `content/default/tableDuels.json` (z. B. Walnuss-Becherwurf, Plätzchen-Turm), gespielt am Tisch; der Host wählt Sieger oder „Unentschieden“.
 - **Notausgang:** Der Host kann eine Runde neu starten oder das Duell ohne Wertung beenden.
 
 ## Bescherung

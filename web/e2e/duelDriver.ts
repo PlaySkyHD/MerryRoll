@@ -28,7 +28,7 @@ export interface DuelPlan {
    */
   skill?: [SkillSide, SkillSide]
   /** „Anderes Duell“ in the tipping stage before playing (then the plan for the new format applies). */
-  swapTo?: 'ReactionDuel' | 'TableDuel'
+  swapTo?: 'ReactionDuel' | 'TableDuel' | 'TargetThrow' | 'CookieFlick' | 'BaublePong' | 'SledGolf' | 'SnowballDuel'
   /** Stop after the planned rounds even if the duel is not decided yet. */
   partial?: boolean
   /** Called at interesting moments (intro is the caller's job). */

@@ -176,11 +176,11 @@ Während eines Geschicklichkeitsduells MUST das iPad je Duellant den Live-Stand 
 - **THEN** zeigt das iPad Papas neue Punkte ohne Neuladen
 
 ### Requirement: TU-19 Anderes Duell am iPad
-In Einleitung, Tippzeit und während eines noch nicht entschiedenen Geschicklichkeitsduells MUST das iPad den Knopf „Anderes Duell“ zeigen, der nach Rückfrage das Duell gegen das Reaktionsduell oder das Tischduell tauscht (`SwapDuel`).
+In Einleitung, Tippzeit und während eines noch nicht entschiedenen Geschicklichkeitsduells MUST das iPad den Knopf „Anderes Duell“ zeigen, der nach Rückfrage das Duell gegen ein anderes Duell tauscht (`SwapDuel`): Reaktionsduell, Schneeball-Zielwurf, Plätzchen-Schnippen, Kugel-Pong, Rodel-Golf oder Schneeballduell, ohne das laufende. Das Tischduell MUST NOT angeboten werden.
 
 #### Scenario: Ersatz wählen
-- **WHEN** der Host „Anderes Duell“ und dann „Tischduell“ tippt
-- **THEN** zeigt das iPad die Tischduell-Karte mit denselben Duellanten
+- **WHEN** der Host „Anderes Duell“ und dann „Reaktionsduell“ tippt
+- **THEN** zeigt das iPad das Reaktionsduell mit denselben Duellanten und Tipps
 
 ### Requirement: TU-20 Duelle üben
 Die Startseite MUST einen Link „Duelle üben“ zur Seite `/ueben` zeigen. Dort MUST man jedes Geschicklichkeitsspiel allein mit derselben Versuchszahl wie am Abend spielen können, mit „Nochmal“ und „Anderes Spiel“. Die Seite MUST rein lokal laufen: keine Sitzung, keine Befehle an den Server, kein Einfluss auf Spielstand oder Punkte.

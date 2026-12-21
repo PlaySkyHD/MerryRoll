@@ -51,11 +51,15 @@ Die Proberunde MUST in einer getrennten Sitzung mit festen Beispieldaten, genau 
 - **THEN** ist die Hauptpartie unverändert (gleiche Version)
 
 ### Requirement: FR-06 Missionen
-Ist die Missionsfunktion aktiv, MUST jede Person eine geheime Mission erhalten, die nur ihr gezeigt wird; vor dem Quiz können Missionen freiwillig aufgedeckt werden, ohne Wertung.
+Ist die Missionsfunktion aktiv, MUST jede Person eine geheime Mission erhalten, die nur ihr gezeigt wird; vor dem Quiz können Missionen freiwillig aufgedeckt werden, ohne Wertung. Ein neuer Hauptabend MUST mit eingeschalteter Missionsfunktion beginnen, die in der Lobby abschaltbar ist; die Proberunde MUST ohne Missionen laufen.
 
 #### Scenario: Mission geheim
 - **WHEN** die Brettansicht erzeugt wird
 - **THEN** enthält sie keine Missionstexte
+
+#### Scenario: Neuer Abend
+- **WHEN** der Host „Neues Spiel“ tippt
+- **THEN** ist in der Lobby „Geheime Missionen“ eingeschaltet
 
 ### Requirement: FR-07 Abendverlauf
 Der Server MUST während des Spiels ein nur anhängendes Protokoll der öffentlichen Ereignisse führen und in `Finished` im `ResultsBlock` als chronologischen Verlauf ausliefern. Jeder Eintrag MUST Etappe und Runde und die zugehörigen Sternänderungen (auch negative) aus dem Ledger tragen. Einträge entstehen erst bei endgültigem Ergebnis: je Zug bei `ResolveField`, je Minispiel, Duell und Quizfrage bei `ConfirmMinigame`, je Etappenende die Lichterkette, je Bescherung bei `FinishGifting`.

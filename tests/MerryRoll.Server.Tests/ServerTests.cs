@@ -349,6 +349,8 @@ public class ServerTests
         await using var app = new TestApp();
         var s = await app.NewGameAsync();
         var host = await app.HostAsync(s);
+        // A new evening starts with secret missions switched on (the lobby can still switch them off).
+        Assert.True(host.Board.GetProperty("missionsEnabled").GetBoolean());
         await host.DoAsync(new StartGame());
         var versionBefore = host.Version;
 
@@ -359,6 +361,7 @@ public class ServerTests
         var trial = (await trialRes.Content.ReadFromJsonAsync<CreatedSession>(TestApp.Json))!;
         var trialHost = await app.HostAsync(trial);
         Assert.Equal("Trial", trialHost.Board.GetProperty("sessionKind").GetString());
+        Assert.False(trialHost.Board.GetProperty("missionsEnabled").GetBoolean());
         await PlayTurnAsync(trialHost, 2, app);
 
         var main = await app.CreateClient().GetFromJsonAsync<JsonElement>("/api/sessions/main");

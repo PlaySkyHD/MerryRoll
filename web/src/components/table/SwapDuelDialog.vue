@@ -36,8 +36,12 @@ import { FORMAT_INFO } from './logic'
 const props = defineProps<{ current: MinigameFormat; disabled?: boolean }>()
 const emit = defineEmits<{ choose: [kind: DuelFormat]; cancel: [] }>()
 
-/** Substitutes that need no phone game: reaction duel and table duel. */
-const options = computed(() => (['ReactionDuel', 'TableDuel'] as const).filter((k) => k !== props.current))
+/**
+ * Substitutes: the reaction duel (works without swiping) first, then the phone duels. The table duel is
+ * no longer offered (decided 21.12.: no table materials on the evening); old saves can still play it.
+ */
+const SUBSTITUTES = ['ReactionDuel', 'TargetThrow', 'CookieFlick', 'BaublePong', 'SledGolf', 'SnowballDuel'] as const
+const options = computed(() => SUBSTITUTES.filter((k) => k !== props.current))
 const cancelBtn = ref<HTMLButtonElement | null>(null)
 onMounted(() => cancelBtn.value?.focus())
 </script>
