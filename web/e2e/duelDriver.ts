@@ -245,8 +245,8 @@ export async function flick(field: Locator, slope: number, height: number) {
 /** Aim factor per throw (1 = perfect wind compensation) so the scores differ a bit. */
 const aim = [1, 0.4, 1.6]
 
-export async function playSkillGame(page: Page, attempts: number, from = 0) {
-  const play = page.getByTestId('skill-play')
+export async function playSkillGame(page: Page, attempts: number, from = 0, shell = 'skill-play') {
+  const play = page.getByTestId(shell)
   await expect(play).toBeVisible()
   const game = await play.getAttribute('data-game')
   // The game is an async component: wait until it (or the placeholder) is mounted.

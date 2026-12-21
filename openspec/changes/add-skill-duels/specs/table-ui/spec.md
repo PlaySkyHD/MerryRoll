@@ -17,3 +17,10 @@ In Einleitung, Tippzeit und während eines noch nicht entschiedenen Geschicklich
 #### Scenario: Ersatz wählen
 - **WHEN** der Host „Anderes Duell“ und dann „Tischduell“ tippt
 - **THEN** zeigt das iPad die Tischduell-Karte mit denselben Duellanten
+
+### Requirement: TU-20 Duelle üben
+Die Startseite MUST einen Link „Duelle üben“ zur Seite `/ueben` zeigen. Dort MUST man jedes Geschicklichkeitsspiel allein mit derselben Versuchszahl wie am Abend spielen können, mit „Nochmal“ und „Anderes Spiel“. Die Seite MUST rein lokal laufen: keine Sitzung, keine Befehle an den Server, kein Einfluss auf Spielstand oder Punkte.
+
+#### Scenario: Am iPhone ausprobieren
+- **WHEN** Nic am iPhone auf der Startseite „Duelle üben“ und dann „Rodel-Golf“ tippt
+- **THEN** gibt es zwei Bahnen Rodel-Golf, danach die Punkte, und „Nochmal“ startet eine neue Runde, ohne dass ein Spiel läuft

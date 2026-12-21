@@ -1,6 +1,6 @@
 # Status
 
-Stand: 21.12.2026 (Geschicklichkeitsduelle: Schneeball-Zielwurf fertig, drei Spiele noch Platzhalter). Legende: ✅ implementiert und automatisch geprüft · 🟡 implementiert, nur teilweise geprüft · ⬜ offen · 🔒 nur am echten Gerät prüfbar.
+Stand: 21.12.2026 (Geschicklichkeitsduelle: alle vier Spiele eingebaut, Übungsseite `/ueben`). Legende: ✅ implementiert und automatisch geprüft · 🟡 implementiert, nur teilweise geprüft · ⬜ offen · 🔒 nur am echten Gerät prüfbar.
 
 ## Spiellogik (src/MerryRoll.Domain)
 
@@ -39,7 +39,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle: Schneeball-Zielwurf fertig, drei Spi
 | Verbindungsschicht (Reconnect, Retry gleiche commandId) | ✅ 4 Vitest |
 | Spielablauf am iPad (Lobby bis Siegerehrung) | ✅ Playwright: komplette Proberunde, Neues-Spiel-Bestätigung, Reload/Fortsetzen, 3D-Brett, Papierabstimmung |
 | Duelle am iPad (Change `add-duel-minigames`, Aufgabe 5): Einleitung mit „VS“, Tipps, geteiltes iPad fürs Reaktionsduell, Schneeball-Übergabe mit Animation, Tischduell, Auflösung, Notausgang | 🟡 Vitest `duel.test.ts` (15), Duell-Klänge in `cues.test.ts`; Playwright: Proberunde mit Schneeballduell nur am iPad (3 Runden, Sterne geprüft), Reaktionsduell auf dem geteilten iPad (Fehlstart, Neustart, Notausgang + Korrigieren), kompletter Abend mit allen 5 Duellen (inkl. Tischduell-Unentschieden). 🔒 Touch-Timing und gleichzeitiges Tippen auf dem echten iPad nicht geprüft (Tests tippen nacheinander per CDP-Touch) |
-| Geschicklichkeitsduelle (Change `add-skill-duels`): Hülle am Handy, Live-Stand/Übergabe/Punkte eintragen/„Anderes Duell“ am iPad, Schneeball-Zielwurf | 🟡 Vitest `targetThrow.test.ts`, `registry.test.ts`; Playwright `e2e/skill.spec.ts` (Proberunde, zwei Handys 375×667 + Zuschauer + iPad-Übergabe), Abend mit Geschicklichkeitsduellen und zwei Wechseln. Plätzchen-Schnippen, Kugel-Pong, Rodel-Golf: bis zum Zusammenführen nur **vorläufiger Platzhalter** (Punkte je Versuch eintippen). 🔒 Wisch-Gefühl und Wurfstärke am echten iPhone nicht geprüft (Tests werfen per synthetischen Pointer-Events) |
+| Geschicklichkeitsduelle (Change `add-skill-duels`): Hülle am Handy, Live-Stand/Übergabe/Punkte eintragen/„Anderes Duell“ am iPad, Schneeball-Zielwurf, Plätzchen-Schnippen, Kugel-Pong, Rodel-Golf, Übungsseite `/ueben` | 🟡 Vitest je Spiel und `registry.test.ts`; Playwright `e2e/skill.spec.ts` (Proberunde, zwei Handys 375×667 + Zuschauer + iPad-Übergabe), `evening.spec.ts` (alle Spiele öffnen am iPad), `practice.spec.ts` (Übungsseite 375×667, Zielwurf bis zum Ende, keine API-Aufrufe). 🔒 Wisch-Gefühl, Schwierigkeit und Dauer am echten iPhone nicht geprüft (Tests werfen per synthetischen Pointer-Events) |
 | Controller am iPhone | ✅ Playwright: Beitritt, Abgabe/Ändern, offline/online, belegter Platz, Freigabe, Pantomime nur für Darsteller |
 | Kompletter Hauptabend (5 Etappen) über iPad-UI + 2 Handys (SE, 16 Pro Max), Geschenke 5/6/5/6/5, Missionen, Reload, Offline, Pause | ✅ `e2e/evening.spec.ts` (2D-Brett) |
 | Siegerehrung mit Statistik-Spalten und einblendbarem Abendverlauf (Filter je Person) | 🟡 Vitest `timeline.test.ts` (15); Playwright: kompletter Abend prüft Duellsiege/Tipps, 73 Verlaufseinträge, Gruppen Etappe 1–5 + Finale, Filter, Ausblenden; Screenshots 1366×1024 angesehen. 🔒 Lesbarkeit und Scrollen am echten iPad offen |

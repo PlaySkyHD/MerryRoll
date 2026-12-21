@@ -8,5 +8,7 @@ export const router = createRouter({
     // Lazy: the board chunk (and, inside it, the three.js chunk) loads only on /board.
     { path: '/board', name: 'board', component: () => import('./views/BoardPage.vue') },
     { path: '/play', name: 'play', component: () => import('./views/PlayView.vue') },
+    // Practice the skill games alone (TU-20); local only, no session.
+    { path: '/ueben', name: 'practice', component: () => import('./views/PracticeView.vue') },
   ],
 })

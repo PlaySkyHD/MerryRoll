@@ -11,6 +11,7 @@
         Neues Spiel
       </button>
       <button type="button" class="t-btn big" :disabled="working" @click="trial">Proberunde</button>
+      <RouterLink to="/ueben" class="practice-link" data-testid="practice-link">Duelle üben</RouterLink>
     </div>
 
     <p v-if="loading" class="note" role="status">Spielstand wird geprüft …</p>
@@ -35,7 +36,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, type CreatedSession } from '../net/api'
 import { credentials } from '../net/storage'
 import ConfirmDialog from '../components/table/ConfirmDialog.vue'
@@ -149,6 +150,11 @@ h1 {
   flex-direction: column;
   gap: 0.9rem;
   width: min(380px, 100%);
+}
+.practice-link {
+  color: var(--gold-light);
+  font-size: 1.1rem;
+  padding: 0.4rem;
 }
 .big {
   min-height: 64px;
