@@ -37,6 +37,7 @@ export const ALL_SOUNDS: readonly SoundId[] = [
   'phone.turn',
   'phone.inputOpen',
   'phone.sent',
+  'phone.duelResult',
 ]
 
 const TAU = Math.PI * 2
@@ -413,6 +414,12 @@ export function renderSound(id: SoundId, rate: number): Float32Array {
       const t = new Track(rate, 0.18)
       t.bell(0, hz(C7), 0.8, 0.04, [[1, 1, 1]])
       return t.finish(0.3)
+    }
+    case 'phone.duelResult': {
+      const t = new Track(rate, 0.8)
+      t.bell(0, hz(C6), 0.7, 0.2, [[1, 1, 1], [2, 0.2, 0.5]])
+      t.bell(0.12, hz(G5), 0.8, 0.3, [[1, 1, 1], [2, 0.2, 0.5]])
+      return t.finish(0.5)
     }
   }
 }

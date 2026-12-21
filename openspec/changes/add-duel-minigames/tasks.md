@@ -18,9 +18,11 @@
 
 ## 4. Handy-UI (Folge-Session)
 
-- [ ] 4.1 Tippen am Handy (CO-05)
-- [ ] 4.2 Reaktionsduell am Handy (CO-06) inkl. Vitest für Messung/Fehlstart
-- [ ] 4.3 Schneeballduell am Handy (CO-07)
+- [x] 4.1 Tippen am Handy (CO-05)
+- [x] 4.2 Reaktionsduell am Handy (CO-06) inkl. Vitest für Messung/Fehlstart
+- [x] 4.3 Schneeballduell am Handy (CO-07)
+- [x] 4.4 Tischduell und Auflösung am Handy; `PlayerDuelView` um `figures`, `opponentSubmitted`, `card`, `doubled`, `myAward` ergänzt (ViewTests)
+- [x] 4.5 Playwright: `e2e/phone.spec.ts` (Schneeballduell mit Tipp, Reaktionsduell mit Fehlstart und veralteter Runde), `e2e/phone-sizes.spec.ts` (Duell-Ansichten auf 375×667, 320×568, 393×852)
 
 ## 5. iPad-UI (Folge-Session)
 

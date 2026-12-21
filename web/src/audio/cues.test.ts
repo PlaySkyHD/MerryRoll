@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BoardView, FieldKind, MinigameBlock, Phase, PlayerView } from '../types/views'
+import type { BoardView, FieldKind, MinigameBlock, Phase, PlayerDuelView, PlayerView } from '../types/views'
 import { boardCues, countdownCue, phoneCues, ROLL_TIMING_3D, ROLL_TIMING_SHORT, type Cue } from './cues'
 
 const NAMES = ['Papa', 'Mama', 'Nic', 'Bruder', 'Schwester']
@@ -339,6 +339,35 @@ describe('phoneCues (CO-04)', () => {
     expect(phoneCues(open, sent)).toEqual(['sent'])
     const changed = { ...sent, version: 8, mySubmission: { taskId: 'mg1', value: '13' } }
     expect(phoneCues(sent, changed)).toEqual(['sent'])
+  })
+
+  it('duels: round start for duelists, tip and snowball pick confirmed, one neutral result sound', () => {
+    const d: PlayerDuelView = {
+      taskId: 'mg2', format: 'SnowballDuel', seats: [0, 1], role: 'Duelist', opponentSeat: 1, stage: 'Tipping',
+      round: 0, roundOpen: false, tipsLocked: false, canTip: false, myTip: null, canSubmit: false, goDelayMs: null,
+      mySubmission: null, roundWins: [0, 0], rounds: [], outcome: null, winnerSeat: null, figures: ['santa', 'elf'],
+      opponentSubmitted: false, card: null, doubled: false, myAward: null,
+    }
+    const base = player({ phase: 'GroupInput', activeSeat: null, seat: 0, duel: d })
+    const at = (v: number, duel: Partial<PlayerDuelView>) => ({ ...base, version: v, duel: { ...d, ...duel } })
+    const open = at(6, { stage: 'RoundOpen', round: 1, roundOpen: true, canSubmit: true, tipsLocked: true })
+    expect(phoneCues(base, open)).toEqual(['inputOpen'])
+    // Opponent locked in: silent (no hint by sound).
+    expect(phoneCues(open, at(7, { ...open.duel, opponentSubmitted: true }))).toEqual([])
+    const picked = at(7, { ...open.duel, canSubmit: false, mySubmission: { round: 1, reactionMs: null, falseStart: false, peek: 'Left', throw: 'Top' } })
+    expect(phoneCues(open, picked)).toEqual(['sent'])
+    const resolved = at(8, {
+      stage: 'BetweenRounds', round: 1, roundOpen: false, tipsLocked: true,
+      rounds: [{ round: 1, outcome: 'NoWinner', winnerSeat: null, entries: [] }],
+    })
+    expect(phoneCues(picked, resolved)).toEqual(['duelResult'])
+    // Reaction: the own tap stays silent.
+    const r = (v: number, x: Partial<PlayerDuelView>) => at(v, { format: 'ReactionDuel', ...x })
+    const rOpen = r(9, { stage: 'RoundOpen', round: 2, roundOpen: true, canSubmit: true, goDelayMs: 3000 })
+    expect(phoneCues(rOpen, r(10, { ...rOpen.duel, canSubmit: false, mySubmission: { round: 2, reactionMs: 300, falseStart: false, peek: null, throw: null } }))).toEqual([])
+    // Spectator tip.
+    const s0 = { ...base, seat: 2, duel: { ...d, role: 'Spectator' as const, opponentSeat: null, canTip: true } }
+    expect(phoneCues(s0, { ...s0, version: 6, duel: { ...s0.duel, myTip: 1 } })).toEqual(['sent'])
   })
 
   it('never sounds for a pantomime term or a mission', () => {
