@@ -18,6 +18,7 @@
  * terms of other seats, duel inputs of an open round) must never appear in
  * `BoardView`.
  */
+import type { FieldOutcome } from '../net/commands'
 
 /** Game phases, see docs/architecture.md "Phasen". */
 export type Phase =
@@ -330,9 +331,72 @@ export interface Standing {
   /** 1 = winner; ties share a rank. */
   rank: number
   sixes: number
+  /** Wins in group minigames only (Estimate, WouldRather, Pantomime). */
   minigameWins: number
+  /** Won duels; draws do not count. */
+  duelWins: number
+  /** Correct spectator tips in duels. */
+  duelTipsCorrect: number
   elfStarsGiven: number
   quizCorrect: number
+}
+
+/** Ledger reason of a star booking. */
+export type ScoreReason = 'Six' | 'Field' | 'Elf' | 'Snow' | 'Minigame' | 'Quiz' | 'DuelTip' | 'DuelDraw'
+
+export type SnowEffect = 'StarsAll' | 'StarsSelf' | 'StarsLowest' | 'Blizzard' | 'StealFromLeader' | 'None'
+
+/** One star booking of a timeline entry; negative when a snowball took a star (`fromSeat` = who took it). */
+export interface StarChange {
+  seat: number
+  amount: number
+  reason: ScoreReason
+  /** Elf: giver. Snowball: the other side of the steal. */
+  fromSeat: number | null
+}
+
+export type TimelineKind = 'Turn' | 'Minigame' | 'Lights' | 'Gifts' | 'Quiz'
+
+/**
+ * One public event of the evening (FR-07), in chronological order. Only public data: no missions,
+ * single votes or answers, field solutions or duel inputs. Fields not used by a kind are null.
+ */
+export interface TimelineEntry {
+  kind: TimelineKind
+  stage: number
+  /** 1..2 for turns and minigames; 0 for lights, gifts and quiz. */
+  round: number
+  /** Turn: rolling seat. Pantomime: performer. */
+  seat: number | null
+  roll: number | null
+  from: number | null
+  to: number | null
+  field: FieldKind | null
+  outcome: FieldOutcome | null
+  /** Question field: false = tell question („Erzähl …“), so `Correct` means told. */
+  hasSolution: boolean | null
+  /** Elf field: who got the star. */
+  targetSeat: number | null
+  /** Card text (question, action, snow), minigame prompt / table duel title, quiz question. */
+  text: string | null
+  snow: SnowEffect | null
+  number: number | null
+  format: MinigameFormat | null
+  /** Public solution: estimate answer, pantomime term, correct quiz option. */
+  solution: string | null
+  guesser: number | null
+  duelists: number[] | null
+  /** Round wins per duelist (reaction/snowball duel), ordered like `duelists`. */
+  roundWins: number[] | null
+  duelOutcome: DuelOutcome | null
+  winners: number[]
+  /** WouldRather: the most voted seat(s). */
+  chosen: number[] | null
+  /** Snowstorm doubled the stars. */
+  doubled: boolean
+  lights: number | null
+  gifts: { seat: number; number: number }[] | null
+  stars: StarChange[]
 }
 
 export interface ResultsBlock {
@@ -340,6 +404,8 @@ export interface ResultsBlock {
   standings: Standing[]
   /** All seats with the highest star count (shared winners on ties). */
   winners: number[]
+  /** The whole evening in order. */
+  timeline: TimelineEntry[]
 }
 
 /** Host-only hand-over view, requested via hub `RequestSecret(seat)`. */

@@ -98,6 +98,19 @@ public class SimulationTests
         Assert.All(f.Players, p => Assert.Equal(2, p.DuelsPlayed));
         Assert.True(f.Ledger.Count(e => e.Reason == ScoreReason.DuelDraw) % 2 == 0);
         Assert.True(rejected >= 0);
+
+        // Timeline (FR-07): complete, chronological and in line with the ledger.
+        var timeline = ViewProjector.Results(f).Timeline;
+        Assert.Equal(50, timeline.Count(e => e.Kind == TimelineKind.Turn));
+        Assert.Equal(10, timeline.Count(e => e.Kind == TimelineKind.Minigame));
+        Assert.Equal(5, timeline.Count(e => e.Kind == TimelineKind.Lights));
+        Assert.Equal(gifts.Sum(), timeline.Where(e => e.Kind == TimelineKind.Gifts).Sum(e => e.Gifts!.Count));
+        Assert.Equal(3, timeline.Count(e => e.Kind == TimelineKind.Quiz));
+        Assert.All(timeline.Where(e => e.Format is "ReactionDuel" or "SnowballDuel" or "TableDuel"), e => Assert.Equal(2, e.Duelists!.Count));
+        Assert.Equal(f.Ledger.Sum(e => e.Amount), timeline.Sum(e => e.Stars.Sum(x => x.Amount)));
+        var standings = ViewProjector.Results(f).Standings;
+        Assert.Equal(f.Ledger.Count(e => e.Reason == ScoreReason.Minigame), standings.Sum(x => x.MinigameWins + x.DuelWins));
+        Assert.Equal(timeline.Count(e => e.DuelOutcome == DuelOutcome.Winner), standings.Sum(x => x.DuelWins));
     }
 
     /// <summary>One random step of a duel: tips, round starts, random inputs (incl. retries), replays and the escape hatch.</summary>

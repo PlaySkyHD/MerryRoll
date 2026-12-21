@@ -14,6 +14,7 @@ import { expect, test, type Browser, type BrowserContext, type Locator, type Pag
 import { confirmDuel, playDuel, type DuelInfo, type DuelPlan } from './duelDriver'
 
 const SHOTS = 'screenshots'
+const TIMELINE_SHOTS = process.env.TIMELINE_SHOTS ?? '/tmp/merryroll-timeline'
 mkdirSync(SHOTS, { recursive: true })
 
 const GIFTS = [5, 6, 5, 6, 5] as const
@@ -255,6 +256,10 @@ test.describe('Heiligabend', () => {
     const sixes = [0, 0, 0, 0, 0]
     const elfGiven = [0, 0, 0, 0, 0]
     const quizCorrect = [0, 0, 0, 0, 0]
+    const duelWins = [0, 0, 0, 0, 0]
+    const tipsCorrect = [0, 0, 0, 0, 0]
+    /** Expected timeline sentence per duel, e.g. „Papa gegen Mama: Papa gewinnt 1:0.“ (without the score). */
+    const duelLines: string[] = []
     const outcomes: Record<string, number> = {}
     const count = (k: string) => (outcomes[k] = (outcomes[k] ?? 0) + 1)
     let expectedFinalStars: number[] | null = null
@@ -492,7 +497,21 @@ test.describe('Heiligabend', () => {
           }
           await shot(page, isQuiz ? 'quiz-reveal' : `reveal-${ORDER[minigame - 1]!.toLowerCase()}`)
           if (!isQuiz && duelInfo) {
-            duelResults.push((await page.locator('.reveal .headline').textContent())!.trim())
+            const headline = (await page.locator('.reveal .headline').textContent())!.trim()
+            duelResults.push(headline)
+            const versus = `${duelInfo.duelists[0]} gegen ${duelInfo.duelists[1]}`
+            const won = headline.match(/^(.+) gewinnt das Duell!$/)?.[1]
+            if (won) {
+              const wi = duelInfo.duelists.indexOf(won)
+              duelWins[names.indexOf(won)]!++
+              const tips = DUEL_PLANS[minigame]!.tips ?? []
+              duelInfo.spectators.forEach((spectator, i) => {
+                if (tips[i] === wi) tipsCorrect[names.indexOf(spectator)]!++
+              })
+              duelLines.push(`${versus}: ${won} gewinnt`)
+            } else {
+              duelLines.push(`${versus}: Unentschieden.`)
+            }
             await confirmDuel(page, duelInfo, DUEL_PLANS[minigame]!.tips)
             duelInfo = null
             break
@@ -625,6 +644,8 @@ test.describe('Heiligabend', () => {
       await expect(row).toContainText(`Sechsen: ${sixes[seat]}`)
       await expect(row).toContainText(`Wichtelsterne verschenkt: ${elfGiven[seat]}`)
       await expect(row).toContainText(`Quiz richtig: ${quizCorrect[seat]}`)
+      await expect(row).toContainText(`Duellsiege: ${duelWins[seat]}`)
+      await expect(row).toContainText(`Tipps richtig: ${tipsCorrect[seat]}`)
       await expect(row.locator('.stars')).toHaveText(`${expectedFinalStars![seat]} ★`)
     }
     const best = Math.max(...expectedFinalStars!)
@@ -632,8 +653,54 @@ test.describe('Heiligabend', () => {
     await expect(page.locator('.results .headline')).toContainText(winners.length > 1 ? 'Gemeinsame Sieger' : 'Gewonnen hat')
     for (const w of winners) await expect(page.locator('.results .headline')).toContainText(name(w))
     for (const ph of phones) await expect(ph.page.getByTestId('waiting-title')).toHaveText('Siegerehrung')
+    // TU-16: five duels, four with a winner; the compact rows do not wrap at 1366×1024.
+    expect(duelWins.reduce((a, b) => a + b, 0)).toBe(4)
+    for (const h of await ranking.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h).toBeLessThan(64)
+    await expect(page.locator('.timeline')).toHaveCount(0)
     await shot(page, 'results')
     for (const p of phones) await phoneShot(p, 'results')
+
+    // ---------- Abendverlauf (TU-17, FR-07) ----------
+    await btn(page, 'Ganzen Abend anzeigen').click()
+    const timeline = page.locator('section.timeline')
+    await expect(timeline.getByRole('heading', { name: 'Der ganze Abend' })).toBeVisible()
+    await expect(timeline.locator('h4')).toHaveText(['Etappe 1', 'Etappe 2', 'Etappe 3', 'Etappe 4', 'Etappe 5', 'Finale'])
+    const items = timeline.locator('li.item')
+    // 50 turns + 10 minigames + 5 lights + 5 Bescherungen + 3 quiz questions.
+    await expect(items).toHaveCount(73)
+    await expect(items.first()).toContainText(`${name(0)} würfelt eine`)
+    await expect(items.first()).toContainText('Start → Feld')
+    await expect(timeline.locator('.ititle', { hasText: /^Bescherung$/ })).toHaveCount(5)
+    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 6: Tischduell$/ })).toHaveCount(1)
+    for (const line of new Set(duelLines)) {
+      await expect(timeline.locator('.itext', { hasText: line })).toHaveCount(duelLines.filter((l) => l === line).length)
+    }
+    await expect(timeline.locator('.itext', { hasText: 'Die 5. Lichterkette am Baum leuchtet.' })).toHaveCount(1)
+    await expect(timeline.locator('.ititle', { hasText: /^Quizfrage \d$/ })).toHaveCount(3)
+    // Every sixer shows its bonus star chip.
+    expect(await timeline.locator('.itext', { hasText: 'Sechser-Bonus' }).count()).toBe(sixes.reduce((a, b) => a + b, 0))
+    await expectLayoutOk(page, 'timeline')
+    mkdirSync(TIMELINE_SHOTS, { recursive: true })
+    await page.waitForTimeout(600) // smooth scroll into view
+    await page.screenshot({ path: `${TIMELINE_SHOTS}/timeline-top.png` })
+    await timeline.locator('h4', { hasText: 'Etappe 5' }).scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${TIMELINE_SHOTS}/timeline-stage5.png` })
+
+    // Filter per person: only entries with Mama (seat 1); lights involve nobody in particular.
+    const filter = timeline.getByRole('group', { name: 'Verlauf filtern' })
+    await btn(filter, name(1)).click()
+    await expect(btn(filter, name(1))).toHaveAttribute('aria-pressed', 'true')
+    const filtered = await items.count()
+    expect(filtered).toBeGreaterThan(10)
+    expect(filtered).toBeLessThan(73)
+    await expect(timeline.locator('.itext', { hasText: 'Lichterkette am Baum' })).toHaveCount(0)
+    await timeline.locator('h4').first().scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${TIMELINE_SHOTS}/timeline-filter-${name(1)}.png` })
+    await btn(filter, 'Alle').click()
+    await expect(items).toHaveCount(73)
+
+    await btn(page, 'Verlauf ausblenden').click()
+    await expect(timeline).toHaveCount(0)
 
     await btn(page, 'Zur Startseite').click()
     await expect(page).toHaveURL(/\/(\?.*)?$/)
@@ -641,7 +708,7 @@ test.describe('Heiligabend', () => {
     await expect(btn(page, 'Neues Spiel')).toBeVisible()
     timer.stop('Gesamt')
 
-    const report = { rolls, fields, outcomes, sixes, elfGiven, quizCorrect, finalStars: expectedFinalStars, timings: timer.done }
+    const report = { rolls, fields, outcomes, sixes, elfGiven, quizCorrect, duelWins, tipsCorrect, finalStars: expectedFinalStars, timings: timer.done }
     writeFileSync(`${SHOTS}/evening-timings.json`, JSON.stringify(report, null, 2))
     console.log('Abend-Automation (Sekunden):')
     for (const t of timer.done) console.log(`  ${t.step.padEnd(42)} ${t.seconds.toFixed(1)} s`)

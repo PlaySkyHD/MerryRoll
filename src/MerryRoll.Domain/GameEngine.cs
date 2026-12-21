@@ -246,6 +246,7 @@ public sealed class GameEngine(ContentLibrary content)
                     }
                     break;
             }
+            LogTurn(s.Field, c);
             s.Field = null;
             s.TurnsPlayed++;
             s.TurnInRound++;
@@ -260,12 +261,35 @@ public sealed class GameEngine(ContentLibrary content)
             return null;
         }
 
+        private void LogTurn(PendingField field, ResolveField c)
+        {
+            var roll = s.LastRoll!;
+            s.Timeline.Add(new TimelineEvent
+            {
+                Kind = TimelineKind.Turn,
+                Stage = s.Stage,
+                Round = s.Round,
+                SourceId = c.TurnId,
+                Seat = roll.Seat,
+                Roll = roll.Value,
+                From = roll.From,
+                To = roll.To,
+                Field = field.Kind,
+                Outcome = c.Outcome,
+                HasSolution = field.Kind == FieldKind.Question ? field.Answer is not null : null,
+                TargetSeat = field.Kind == FieldKind.Elf && c.Outcome != FieldOutcome.Skip ? c.TargetSeat : null,
+                // Public card texts only – the question's solution (field.Answer) is deliberately not logged.
+                Text = field.Kind is FieldKind.Question or FieldKind.Action or FieldKind.Snow ? field.Text : null,
+                Snow = field.SnowEffect,
+            });
+        }
+
         // ---------- Minigames ----------
 
         private void StartMinigame()
         {
             var number = s.MinigamesPlayed + 1;
-            var kind = R.MinigameOrder[(number - 1) % R.MinigameOrder.Length];
+            var kind = R.MinigameKind(number);
             var task = new TaskState { TaskId = $"mg{number}", Kind = kind, Number = number };
             switch (kind)
             {
@@ -523,6 +547,7 @@ public sealed class GameEngine(ContentLibrary content)
             if ((RequireHost() ?? RequirePhase(Phase.GroupReveal) ?? RequireTask(c.TaskId)) is { } e) return e;
             var t = s.Task!;
             foreach (var a in t.Result!.Awards) Book(a.Seat, a.Amount, ReasonFor(t, a.Seat), t.TaskId);
+            LogMinigame(t);
 
             if (t.Kind == TaskKind.Quiz)
             {
@@ -548,9 +573,57 @@ public sealed class GameEngine(ContentLibrary content)
             else
             {
                 s.LightsLit = s.Stage;
+                s.Timeline.Add(new TimelineEvent { Kind = TimelineKind.Lights, Stage = s.Stage, Lights = s.LightsLit });
                 StartGifting();
             }
             return null;
+        }
+
+        /// <summary>Logs a confirmed minigame, duel or quiz question with its public result only (FR-07/FR-08).</summary>
+        private void LogMinigame(TaskState t)
+        {
+            var r = t.Result!;
+            var quiz = t.Kind == TaskKind.Quiz;
+            var e = new TimelineEvent
+            {
+                Kind = quiz ? TimelineKind.Quiz : TimelineKind.Minigame,
+                Stage = s.Stage,
+                Round = quiz ? 0 : s.Round,
+                SourceId = t.TaskId,
+                Number = t.Number,
+                Format = t.Kind,
+                Winners = r.Winners.ToList(),
+                Doubled = t.Multiplier > 1,
+            };
+            switch (t.Kind)
+            {
+                case TaskKind.Estimate:
+                    e.Text = t.Prompt;
+                    e.Solution = ViewProjector.EstimateSolution(t);
+                    break;
+                case TaskKind.WouldRather:
+                    e.Text = t.Prompt;
+                    var max = r.VoteTotals.Values.DefaultIfEmpty(0).Max();
+                    e.Chosen = max > 0 ? r.VoteTotals.Where(kv => kv.Value == max).Select(kv => kv.Key).Order().ToList() : [];
+                    break;
+                case TaskKind.Pantomime:
+                    e.Seat = t.Performer;
+                    e.Guesser = r.Guesser;
+                    e.Solution = t.SecretTerm; // revealed on the iPad when the pantomime is resolved
+                    break;
+                case TaskKind.Quiz:
+                    e.Text = t.Prompt;
+                    e.Solution = t.Options![t.CorrectIndex!.Value];
+                    break;
+            }
+            if (t.Duel is { } d)
+            {
+                e.Duelists = d.Seats.ToArray();
+                e.DuelOutcome = d.Outcome;
+                if (t.Kind == TaskKind.TableDuel) e.Text = t.Prompt;
+                else e.RoundWins = d.Seats.Select(d.WinsOf).ToArray();
+            }
+            s.Timeline.Add(e);
         }
 
         private static ScoreReason ReasonFor(TaskState t, int seat) => t switch
@@ -816,6 +889,8 @@ public sealed class GameEngine(ContentLibrary content)
             if ((RequireHost() ?? RequirePhase(Phase.GiftOpening)) is { } e) return e;
             var g = s.Gifting!;
             if (g.Index < g.Queue.Count) return Fail(ErrorCode.GiftsPending, "Es sind noch Geschenke offen.");
+            // Logged only now, so undone confirmations never show up in the timeline.
+            s.Timeline.Add(new TimelineEvent { Kind = TimelineKind.Gifts, Stage = g.Stage, Gifts = g.Queue.ToList() });
             s.Gifting = null;
             s.GiftingsCompleted++;
             if (s.Stage < R.Stages)

@@ -9,7 +9,8 @@ public enum Phase
     GiftOpening, MissionReveal, FinalQuiz, Finished, Paused,
 }
 
-/// <summary>Minigame = won a minigame or duel (counts as „Minispielsieg“); DuelTip = correct tip; DuelDraw = duel draw.</summary>
+/// <summary>Minigame = won a minigame or duel (the results split it into „Minispielsiege“ and „Duellsiege“ by task kind);
+/// DuelTip = correct tip; DuelDraw = duel draw.</summary>
 public enum ScoreReason { Six, Field, Elf, Snow, Minigame, Quiz, DuelTip, DuelDraw }
 
 /// <summary>A single star booking. (Reason, SourceId, Seat) is unique, which rules out double bookings.</summary>
@@ -139,6 +140,58 @@ public sealed class DuelState
 
 public sealed record GiftSlot(string GiftId, int Seat, int Number);
 
+public enum TimelineKind { Turn, Minigame, Lights, Gifts, Quiz }
+
+/// <summary>
+/// One finished, public event of the evening (FR-07). Appended by the engine once a result is final, never changed.
+/// Holds only what the iPad already showed publicly – no missions, single votes or answers, field solutions or duel inputs.
+/// Stars are not copied here: the results projection joins the ledger via <see cref="SourceId"/>.
+/// </summary>
+public sealed class TimelineEvent
+{
+    public TimelineKind Kind { get; set; }
+    public int Stage { get; set; }
+    /// <summary>Round within the stage for turns and minigames; 0 for lights, gifts and quiz.</summary>
+    public int Round { get; set; }
+    /// <summary>Ledger source of this event's stars (turn id or task id); null for lights and gifts.</summary>
+    public string? SourceId { get; set; }
+    /// <summary>Turn: rolling seat. Pantomime: performer.</summary>
+    public int? Seat { get; set; }
+
+    // Turn
+    public int? Roll { get; set; }
+    public int? From { get; set; }
+    public int? To { get; set; }
+    public FieldKind? Field { get; set; }
+    public FieldOutcome? Outcome { get; set; }
+    /// <summary>Question field: the card had a solution (false = tell question „Erzähl …“).</summary>
+    public bool? HasSolution { get; set; }
+    /// <summary>Elf field: who got the star.</summary>
+    public int? TargetSeat { get; set; }
+    /// <summary>Public card text (question, action, snow), minigame prompt or table duel title, quiz question.</summary>
+    public string? Text { get; set; }
+    public SnowEffectType? Snow { get; set; }
+
+    // Minigame / quiz
+    public int? Number { get; set; }
+    public TaskKind? Format { get; set; }
+    /// <summary>Publicly revealed solution: estimate answer, pantomime term, correct quiz option.</summary>
+    public string? Solution { get; set; }
+    public int? Guesser { get; set; }
+    public int[]? Duelists { get; set; }
+    /// <summary>Round wins per duelist (ordered like <see cref="Duelists"/>).</summary>
+    public int[]? RoundWins { get; set; }
+    public DuelOutcome? DuelOutcome { get; set; }
+    public List<int> Winners { get; set; } = [];
+    /// <summary>Would-rather: the most voted seat(s) (vote totals are public, single votes are not).</summary>
+    public List<int>? Chosen { get; set; }
+    public bool Doubled { get; set; }
+
+    // Stage end
+    public int? Lights { get; set; }
+    public List<GiftSlot>? Gifts { get; set; }
+}
+
 public sealed class GiftingState
 {
     public int Stage { get; set; }
@@ -195,6 +248,8 @@ public sealed class GameState
     public Decks Decks { get; set; } = new();
     public List<ScoreEntry> Ledger { get; set; } = [];
     public List<RollInfo> Rolls { get; set; } = [];
+    /// <summary>Append-only public event log for the results timeline. Missing in older snapshots → empty.</summary>
+    public List<TimelineEvent> Timeline { get; set; } = [];
 
     [JsonIgnore] public int ActiveSeat => TurnInRound;
     [JsonIgnore] public string CurrentTurnId => $"s{Stage}-r{Round}-p{TurnInRound}";
