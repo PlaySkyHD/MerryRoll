@@ -70,7 +70,7 @@ function laneStatus(lane: SkillLane): string {
   if (lane.finished) return 'fertig ✓'
   if (!props.controls) return lane.attemptPoints.length ? `${lane.attemptPoints.length}/${props.skill.attempts}` : 'wartet'
   if (lane.attemptPoints.length === 0) return player(lane.seat).connected ? 'spielt am Handy …' : 'kein Handy'
-  return `${info.value.attempt[0]} ${lane.attemptPoints.length}/${props.skill.attempts}`
+  return `${lane.attemptPoints.length} von ${props.skill.attempts} gespielt`
 }
 </script>
 

@@ -150,8 +150,11 @@ test('phone layout on the family devices', async ({ browser, request, baseURL })
   await host.send({ type: 'CloseInput', taskId: 'mg3' })
   await host.send({ type: 'ConfirmMinigame', taskId: 'mg3' })
 
-  // mg4 reaction duel: full-screen wait/GO/result. Round 1 on SE (and 320 px), round 2 on 15 Pro.
-  const react = await host.playRoundToMinigame()
+  // mg4 is the Schneeball-Zielwurf (its layout: e2e/skill.spec.ts); swapped for the reaction duel
+  // („Anderes Duell“) to keep checking its full-screen wait/GO/result. Round 1 on SE (and 320 px), round 2 on 15 Pro.
+  expect((await host.playRoundToMinigame()).minigame?.format).toBe('TargetThrow')
+  await host.send({ type: 'SwapDuel', taskId: 'mg4', kind: 'ReactionDuel' })
+  const react = host.view
   expect(react.minigame?.format).toBe('ReactionDuel')
   const [ra, rb] = react.minigame!.duel!.seats.map(pageOf) as [Page, Page]
   await host.send({ type: 'OpenMinigameInput', taskId: 'mg4' })

@@ -267,15 +267,12 @@ test.describe('iPad table', () => {
     await expect(page).toHaveURL(/\/board\?kind=Trial/)
     await expect(page.getByText('Proberunde', { exact: true })).toBeVisible()
 
-    // The trial starts with a snowball duel, played at the iPad only (hand-over for both duelists):
-    // two rounds without a winner, then the left duelist hits.
+    // The trial starts with the Schneeball-Zielwurf, played at the iPad only: both duelists play the
+    // real game one after the other (hand-over, TU-18).
     const { phaseSeen, rolls, minigames, gifts, duels } = await drive(page, undefined, () => ({
       tips: [0, 0, 1],
-      snowball: [
-        [{ peek: 'Links', throw: 'Oben' }, { peek: 'Links', throw: 'Rechts' }],
-        [{ peek: 'Links', throw: 'Links' }, { peek: 'Oben', throw: 'Oben' }],
-        [{ peek: 'Rechts', throw: 'Oben' }, { peek: 'Oben', throw: 'Links' }],
-      ],
+      skill: ['ipad', 'ipad'],
+      shot: (n) => shoot(page, `trial-${n}`, true),
     }))
 
     expect(phaseSeen).toBe('Finished')
@@ -474,12 +471,18 @@ test.describe('iPad table', () => {
     test.setTimeout(420_000)
     await newMainGame(page)
     await act(page, "Los geht's!")
-    // Minigame 4 is the first reaction duel (stage 2, round 2).
-    const atReaction = async () =>
-      (await phase(page)) === 'MinigameIntro' && (await page.getByRole('heading', { name: 'Reaktionsduell' }).isVisible())
-    const before = await drive(page, atReaction)
+    // Minigame 4 is the Schneeball-Zielwurf; „Anderes Duell“ in the intro swaps it for the reaction duel (TU-19).
+    const atTargetThrow = async () =>
+      (await phase(page)) === 'MinigameIntro' && (await page.getByRole('heading', { name: 'Schneeball-Zielwurf' }).isVisible())
+    const before = await drive(page, atTargetThrow)
     expect(before.minigames).toBe(3)
-    expect(await atReaction()).toBe(true)
+    expect(await atTargetThrow()).toBe(true)
+    await btn(page, 'Anderes Duell').click()
+    await shoot(page, 'swap-duel-dialog', true)
+    const vSwap = await board(page).getAttribute('data-version')
+    await page.getByTestId('swap-to-ReactionDuel').click()
+    await settled(page, vSwap)
+    await expect(page.getByRole('heading', { name: 'Reaktionsduell' })).toBeVisible()
     await shoot(page, 'reaction-intro', true)
     await act(page, 'Weiter zu den Tipps')
 

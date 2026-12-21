@@ -106,6 +106,21 @@ describe('targetThrow samples and progress', () => {
     expect(swipeFromSamples([{ t: 0, x: 0, y: 0 }], 800)).toBeNull()
   })
 
+  it('ignores the release repeating the last position (slow event delivery)', () => {
+    const s = swipeFromSamples(
+      [
+        { t: 0, x: 100, y: 600 },
+        { t: 150, x: 100, y: 450 },
+        { t: 300, x: 100, y: 300 },
+        { t: 450, x: 100, y: 300 }, // pointerup, same place
+      ],
+      800,
+    )!
+    expect(s.ms).toBe(150)
+    expect(s.dy).toBeCloseTo(-150 / 800)
+    expect(swipeFromSamples([{ t: 0, x: 5, y: 5 }, { t: 90, x: 5, y: 5 }], 800)).toEqual({ dx: 0, dy: 0, ms: 90 })
+  })
+
   it('sums the attempts', () => {
     expect(progressOf([10, 5, 3])).toEqual({ score: 18, attempts: [10, 5, 3] })
     expect(progressOf([])).toEqual({ score: 0, attempts: [] })

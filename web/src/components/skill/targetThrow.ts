@@ -120,7 +120,8 @@ export function progressOf(points: readonly number[]): { score: number; attempts
 
 /**
  * Velocity of a swipe from pointer samples (time in ms, position in px): uses the samples of the
- * last `windowMs` before release so a slow start does not hide a fast flick.
+ * last `windowMs` of movement so a slow start does not hide a fast flick. The release usually repeats
+ * the last position; such a stationary tail is ignored.
  */
 export function swipeFromSamples(
   samples: readonly { t: number; x: number; y: number }[],
@@ -128,6 +129,10 @@ export function swipeFromSamples(
   windowMs = 90,
 ): Swipe | null {
   if (samples.length < 2 || fieldHeightPx <= 0) return null
+  let last = samples.length - 1
+  while (last > 0 && samples[last]!.x === samples[last - 1]!.x && samples[last]!.y === samples[last - 1]!.y) last--
+  if (last === 0) return { dx: 0, dy: 0, ms: samples[samples.length - 1]!.t - samples[0]!.t }
+  samples = samples.slice(0, last + 1)
   const end = samples[samples.length - 1]!
   let start = samples[0]!
   for (let i = samples.length - 2; i >= 0; i--) {

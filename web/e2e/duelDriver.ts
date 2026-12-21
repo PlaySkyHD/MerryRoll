@@ -22,14 +22,23 @@ export interface DuelPlan {
   reaction?: ReactionRound[]
   /** Table duel: winner index or 'draw'. */
   table?: 0 | 1 | 'draw'
+  /**
+   * Skill duel per side (0 = left): a number = the host enters that total („Punkte eintragen“),
+   * 'ipad' = the duelist plays the real game at the iPad (hand-over). Default: [18, 13].
+   */
+  skill?: [SkillSide, SkillSide]
+  /** „Anderes Duell“ in the tipping stage before playing (then the plan for the new format applies). */
+  swapTo?: 'ReactionDuel' | 'TableDuel'
   /** Stop after the planned rounds even if the duel is not decided yet. */
   partial?: boolean
   /** Called at interesting moments (intro is the caller's job). */
   shot?: (name: string) => Promise<void>
 }
 
+export type SkillSide = number | 'ipad'
+
 export interface DuelInfo {
-  format: 'ReactionDuel' | 'SnowballDuel' | 'TableDuel'
+  format: 'ReactionDuel' | 'SnowballDuel' | 'TableDuel' | 'TargetThrow' | 'CookieFlick' | 'BaublePong' | 'SledGolf'
   duelists: [string, string]
   spectators: string[]
 }
@@ -187,6 +196,117 @@ async function playReaction(page: Page, rounds: ReactionRound[], shot?: (n: stri
   }
 }
 
+const skillLane = (page: Page, name: string) => page.locator('[data-testid^="skill-lane-"]').filter({ hasText: name })
+
+/** Host enters a skill duel total for one duelist (TU-18 „Punkte eintragen“). */
+export async function enterSkillPoints(page: Page, name: string, points: number) {
+  await skillLane(page, name).getByRole('button', { name: /^Punkte (eintragen|ändern)$/ }).click()
+  const dialog = page.getByTestId('skill-score-dialog')
+  await dialog.getByTestId('skill-score-input').fill(String(points))
+  await act(page, dialog.getByTestId('skill-score-save'))
+  await expect(dialog).toBeHidden()
+}
+
+/**
+ * Plays the shown skill game until it reports the result: Schneeball-Zielwurf by swiping up
+ * (slowly enough to count as a throw), any other game through the temporary placeholder.
+ */
+/**
+ * A realistic flick on the field: pointer events dispatched inside the page every 15 ms over 150 ms
+ * (Playwright's mouse moves arrive ~150 ms apart on the Pi, far slower than a finger).
+ * `slope` = dx/dy, `height` = upward distance in field heights.
+ */
+export async function flick(field: Locator, slope: number, height: number) {
+  await field.evaluate(
+    async (el, { slope, height }) => {
+      const r = el.getBoundingClientRect()
+      const x0 = r.left + r.width / 2
+      const y0 = r.top + r.height * 0.86
+      const opts = (x: number, y: number) => ({ clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true })
+      el.dispatchEvent(new PointerEvent('pointerdown', opts(x0, y0)))
+      for (let k = 1; k <= 10; k++) {
+        // Busy-wait instead of setTimeout: on the Pi, canvas frames delay timers so much that
+        // the flick would read as far too slow. Holding the main thread keeps the 15 ms spacing.
+        const until = performance.now() + 15
+        while (performance.now() < until) {
+          /* spin */
+        }
+        const dy = r.height * height * (k / 10)
+        el.dispatchEvent(new PointerEvent('pointermove', opts(x0 + slope * dy, y0 - dy)))
+      }
+      const dy = r.height * height
+      el.dispatchEvent(new PointerEvent('pointerup', opts(x0 + slope * dy, y0 - dy)))
+    },
+    { slope, height },
+  )
+}
+
+/** Aim factor per throw (1 = perfect wind compensation) so the scores differ a bit. */
+const aim = [1, 0.4, 1.6]
+
+export async function playSkillGame(page: Page, attempts: number, from = 0) {
+  const play = page.getByTestId('skill-play')
+  await expect(play).toBeVisible()
+  const game = await play.getAttribute('data-game')
+  // The game is an async component: wait until it (or the placeholder) is mounted.
+  await expect(play.getByTestId('target-throw').or(play.getByTestId('skill-placeholder-points'))).toBeVisible()
+  for (let i = from; i < attempts; i++) {
+    if ((await play.getByTestId('target-throw').count()) > 0 && game === 'targetThrow') {
+      const field = play.getByTestId('target-throw')
+      await expect(field).toHaveAttribute('data-phase', 'aim', { timeout: 8000 })
+      // Aim against the wind like a person would (slope = −wind·drift/side, see targetThrow.ts PHYSICS).
+      const label = (await play.getByTestId('target-throw-wind').textContent()) ?? ''
+      const w = Number(label.match(/\d+,\d/)?.[0]?.replace(',', '.') ?? 0) * (label.includes('←') ? -1 : 1)
+      // A busy Pi can stretch the in-page timers so much that the flick reads as too slow
+      // („Etwas kräftiger …“, the game stays in aim) – then flick again like a person would.
+      for (let tries = 0; ; tries++) {
+        await flick(field, (-(w * 0.7) / 2.6) * (aim[i % aim.length] ?? 1), 0.36)
+        try {
+          await expect(field).toHaveAttribute('data-throw', String(i + 1), { timeout: 3000 })
+          break
+        } catch (e) {
+          if ((await field.getAttribute('data-phase')) !== 'aim') {
+            await expect(field).toHaveAttribute('data-throw', String(i + 1), { timeout: 8000 })
+            break
+          }
+          if (tries >= 3) throw e
+        }
+      }
+    } else {
+      await play.getByTestId('skill-placeholder-points').fill(String(3 + i))
+      await play.getByTestId('skill-placeholder-next').click()
+    }
+  }
+}
+
+async function playSkill(page: Page, info: DuelInfo, sides: [SkillSide, SkillSide], shot?: (n: string) => Promise<void>) {
+  await nextRound(page)
+  await expect(page.locator('.duel')).toHaveAttribute('data-stage', 'RoundOpen')
+  await expect(page.getByTestId('skill-live')).toBeVisible()
+  await shot?.('skill-live')
+  const attempts = Number((await page.locator('.duel .title-row .t-badge').last().textContent())!.match(/\d+/)![0])
+  for (const [i, side] of sides.entries()) {
+    const name = info.duelists[i]!
+    if (side === 'ipad') {
+      await skillLane(page, name).getByRole('button', { name: 'Am iPad spielen' }).click()
+      await btn(page, `${name} spielt jetzt`).click()
+      await expect(page.getByTestId('skill-play-who')).toHaveText(`Es spielt: ${name}`)
+      await playSkillGame(page, attempts)
+      // The second result decides the duel: the reveal replaces the panel (and the overlay), so the
+      // „fertig“ overlay may only flash – wait for it on the first player only.
+      if (i === 0) {
+        await expect(page.getByTestId('skill-play-done')).toBeVisible()
+        await shot?.(`skill-handover-done-${i}`)
+        await page.getByTestId('skill-play-close').click()
+        await expect(page.getByTestId('skill-play')).toHaveCount(0)
+        await expect(skillLane(page, name)).toContainText('fertig ✓')
+      }
+    } else {
+      await enterSkillPoints(page, name, side)
+    }
+  }
+}
+
 /**
  * Plays the current duel from GroupInput (Tipping) to the reveal at the iPad only.
  * Returns the duel info for the caller's checks.
@@ -197,8 +317,21 @@ export async function playDuel(page: Page, plan: DuelPlan = {}): Promise<DuelInf
   await setTips(page, info, plan.tips ?? [0, 0, 1])
   await plan.shot?.(`${info.format.toLowerCase()}-tips`)
 
+  if (plan.swapTo) {
+    await btn(page, 'Anderes Duell').click()
+    await act(page, page.getByTestId(`swap-to-${plan.swapTo}`))
+    await expect(page.locator('.duel')).toHaveAttribute('data-format', plan.swapTo)
+    await expect(page.locator('.duel')).toHaveAttribute('data-stage', 'Tipping')
+    info.format = plan.swapTo
+    // Pairing and tips stay.
+    for (const [i, spectator] of info.spectators.entries())
+      await expect(btn(page, `${spectator} tippt auf ${info.duelists[(plan.tips ?? [0, 0, 1])[i] ?? 0]}`)).toHaveAttribute('aria-pressed', 'true')
+  }
+
   if (info.format === 'SnowballDuel') {
     await playSnowball(page, info, plan.snowball ?? [[{ peek: 'Links', throw: 'Oben' }, { peek: 'Oben', throw: 'Rechts' }]], plan.shot)
+  } else if (['TargetThrow', 'CookieFlick', 'BaublePong', 'SledGolf'].includes(info.format)) {
+    await playSkill(page, info, plan.skill ?? [18, 13], plan.shot)
   } else if (info.format === 'ReactionDuel') {
     // Phones for both duelists: play on the iPad anyway.
     if (await btn(page, 'Am iPad spielen').isVisible()) await btn(page, 'Am iPad spielen').click()

@@ -95,7 +95,11 @@ function onDown(e: PointerEvent) {
   if (props.disabled || phase.value !== 'aim' || drag) return
   const p = localPoint(e)
   if (p.y < H * 0.45) return // start the swipe in the lower part (at the snowball)
-  root.value?.setPointerCapture?.(e.pointerId)
+  try {
+    root.value?.setPointerCapture?.(e.pointerId)
+  } catch {
+    // Synthetic or already released pointers cannot be captured; moves still bubble to the field.
+  }
   drag = { id: e.pointerId, samples: [{ t: e.timeStamp, ...p }], offX: 0, offY: 0 }
   dragging.value = true
   softHint.value = false

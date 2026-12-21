@@ -3,8 +3,9 @@
  * 5 Bescherungen, Missionen, Abschlussquiz, Siegerehrung) driven at the iPad (`/` → „Neues Spiel“),
  * with two phones (seats 1 and 3) joined via QR link / code. Seats 0, 2, 4 play on paper (iPad input).
  * Midway the iPad reloads and continues via „Fortsetzen“; one phone goes offline for a while.
- * All five duels are played at the iPad (tips by the host, snowball hand-over, split iPad for the
- * reaction duel, host decision for the table duel – including a draw).
+ * All five duels are played at the iPad (tips by the host, snowball hand-over, skill duel points
+ * entered by the host – one of them a draw –, and two skill duels swapped via „Anderes Duell“ for the
+ * split-iPad reaction duel and the table duel).
  *
  * Uses the 2D board (`?fallback=1`) for speed – SwiftShader renders the 3D scene too slowly on the Pi.
  * Step timings are automation timings (how long the clicks took), not a real-time claim for the evening.
@@ -25,18 +26,21 @@ const ORDER = [
   'Estimate',
   'SnowballDuel',
   'WouldRather',
-  'ReactionDuel',
+  'TargetThrow',
   'Pantomime',
-  'TableDuel',
+  'CookieFlick',
   'Estimate',
-  'SnowballDuel',
+  'BaublePong',
   'Pantomime',
-  'ReactionDuel',
+  'SledGolf',
 ] as const
-const isDuel = (f: string) => f.endsWith('Duel')
+const isDuel = (f: string) => f.endsWith('Duel') || ['TargetThrow', 'CookieFlick', 'BaublePong', 'SledGolf'].includes(f)
 /** Pantomime performer = PantomimesPlayed mod 5: minigame 5 → seat 0, minigame 9 → seat 1. */
 const PERFORMER: Record<number, number> = { 5: 0, 9: 1 }
-/** How each duel is played at the iPad (minigame number → plan). Minigame 6 (table duel) ends in a draw. */
+/**
+ * How each duel is played at the iPad (minigame number → plan). Minigame 6 ends in a draw (equal points);
+ * minigames 8 and 10 are swapped via „Anderes Duell“ for the reaction duel and the table duel.
+ */
 const DUEL_PLANS: Record<number, DuelPlan> = {
   2: {
     tips: [0, 0, 1],
@@ -45,10 +49,10 @@ const DUEL_PLANS: Record<number, DuelPlan> = {
       [{ peek: 'Oben', throw: 'Links' }, { peek: 'Links', throw: 'Rechts' }],
     ],
   },
-  4: { tips: [1, 1, 0], reaction: ['leftFaster', 'rightEarly'] },
-  6: { tips: [0, 1, 1], table: 'draw' },
-  8: { tips: [1, 0, 0], snowball: [[{ peek: 'Links', throw: 'Links' }, { peek: 'Oben', throw: 'Links' }]] },
-  10: { tips: [0, 1, 0], reaction: ['rightFaster', 'leftFaster', 'rightFaster'] },
+  4: { tips: [1, 1, 0], skill: [18, 13] },
+  6: { tips: [0, 1, 1], skill: [7, 7] },
+  8: { tips: [1, 0, 0], swapTo: 'ReactionDuel', reaction: ['leftFaster', 'rightEarly'] },
+  10: { tips: [0, 1, 0], swapTo: 'TableDuel', table: 1 },
 }
 
 const board = (page: Page) => page.locator('.board-page')
@@ -421,7 +425,7 @@ test.describe('Heiligabend', () => {
 
           const format = ORDER[minigame - 1]!
           if (isDuel(format)) {
-            await expect(page.locator('.duel')).toHaveAttribute('data-format', format)
+            await expect(page.locator('.duel')).toHaveAttribute('data-format', format) // before a possible swap
             duelInfo = await playDuel(page, { ...DUEL_PLANS[minigame], shot: (n) => shot(page, `duel-${n}`) })
           } else if (format === 'Estimate') {
             for (const ph of phones) {
@@ -629,7 +633,7 @@ test.describe('Heiligabend', () => {
     expect(giftsConfirmed).toBe(27)
     expect(giftsPerStage).toEqual([5, 5, 5, 5, 7])
     expect(missionsSeen).toBe(5)
-    // Five duels, one of them (the table duel) a draw.
+    // Five duels, one of them (Plätzchen-Schnippen, equal points) a draw.
     expect(duelResults).toHaveLength(5)
     expect(duelResults[2]).toBe('Unentschieden!')
     expect(duelResults.filter((r) => r.endsWith('gewinnt das Duell!'))).toHaveLength(4)
@@ -671,7 +675,9 @@ test.describe('Heiligabend', () => {
     await expect(items.first()).toContainText(`${name(0)} würfelt eine`)
     await expect(items.first()).toContainText('Start → Feld')
     await expect(timeline.locator('.ititle', { hasText: /^Bescherung$/ })).toHaveCount(5)
-    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 6: Tischduell$/ })).toHaveCount(1)
+    // Minigame 10 was swapped to the table duel; the timeline shows what was played.
+    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 10: Tischduell$/ })).toHaveCount(1)
+    await expect(timeline.locator('.ititle', { hasText: /^Minispiel 4: Schneeball-Zielwurf$/ })).toHaveCount(1)
     for (const line of new Set(duelLines)) {
       await expect(timeline.locator('.itext', { hasText: line })).toHaveCount(duelLines.filter((l) => l === line).length)
     }
