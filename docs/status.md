@@ -1,6 +1,6 @@
 # Status
 
-Stand: 21.12.2026 (Geschicklichkeitsduelle: alle vier Spiele eingebaut, Übungsseite `/ueben`). Legende: ✅ implementiert und automatisch geprüft · 🟡 implementiert, nur teilweise geprüft · ⬜ offen · 🔒 nur am echten Gerät prüfbar.
+Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Übungsseite `/ueben` abgeschlossen, Change `add-skill-duels` archiviert; Nic hat die Spiele am iPhone ausprobiert und freigegeben). Legende: ✅ implementiert und automatisch geprüft · 🟡 implementiert, nur teilweise geprüft · ⬜ offen · 🔒 nur am echten Gerät prüfbar.
 
 ## Spiellogik (src/MerryRoll.Domain)
 

@@ -27,7 +27,7 @@ Nach Standby oder Netzverlust MUST das Telefon automatisch neu verbinden und den
 - **THEN** zeigt es den aktuellen Stand und die Runde wurde nicht blockiert
 
 ### Requirement: CO-04 Leise Hinweise am Handy
-Das Telefon MUST höchstens drei kurze, leise Hinweisklänge spielen: eigener Zug („du bist dran“), neue Eingabe offen und eigene Abgabe angekommen. Klänge MUST erst nach einer Berührung auf dem Telefon möglich sein und im Menü mit „Töne aus“ dauerhaft abschaltbar sein. Kein Klang MUST verraten, ob eine Eingabe richtig ist, wer darstellt oder wer welche Mission hat.
+Das Telefon MUST höchstens drei kurze, leise Hinweisklänge spielen: eigener Zug („du bist dran“), neue Eingabe offen und eigene Abgabe angekommen. Ausgenommen sind die Spielgeräusche eines Geschicklichkeitsspiels (CO-09). Klänge MUST erst nach einer Berührung auf dem Telefon möglich sein und im Menü mit „Töne aus“ dauerhaft abschaltbar sein. Kein Klang MUST verraten, ob eine Eingabe richtig ist, wer darstellt oder wer welche Mission hat.
 
 #### Scenario: Eigener Zug
 - **WHEN** der Platz des Telefons am Zug ist
@@ -73,3 +73,25 @@ Das Telefon eines Duellanten MUST je offener Runde zwei verdeckte Auswahlen anbi
 #### Scenario: Wahl festlegen
 - **WHEN** Papa Links und Oben wählt und „Werfen!“ tippt
 - **THEN** zeigt sein Telefon die eigene Wahl und „Warte auf Mama …“, Mamas Telefon zeigt nur „Papa hat gewählt“
+
+### Requirement: CO-08 Geschicklichkeitsduell am Handy
+Ist eine Runde eines Geschicklichkeitsduells offen und hat der Duellant noch kein Endergebnis, MUST sein Telefon das Spiel mit Seed und Versuchen aus der `PlayerView` bildschirmfüllend zeigen (ab 375×667). Es MUST nach jedem Versuch `SubmitSkillProgress` und nach dem letzten Versuch `SubmitSkillResult` senden (bei Verbindungsfehlern wiederholt). Zuschauende MUST den Live-Stand beider sehen. Nach Neuladen beginnt das eigene Spiel von vorn.
+
+#### Scenario: Werfen am Handy
+- **WHEN** Papa dreimal wirft und 18 Punkte erreicht
+- **THEN** sendet sein Telefon drei Zwischenstände und ein Endergebnis und zeigt „18 Punkte – warte auf Mama …“
+
+#### Scenario: Zuschauen
+- **WHEN** Nic zuschaut und Papa den ersten Wurf mit 5 Punkten gemacht hat
+- **THEN** zeigt Nics Telefon „Papa: 5 Punkte (1/3)“
+
+### Requirement: CO-09 Geräusche in Geschicklichkeitsspielen
+Die Geschicklichkeitsspiele MUST ihre eigenen Aktionen mit kurzen, selbst erzeugten Geräuschen begleiten (Wurf, Aufprall, Abpraller, Treffer, Fehlwurf, Ende) – am Handy, bei der Übergabe am iPad und auf der Übungsseite. Sie MUST den Toneinstellungen des Geräts folgen („Töne aus“ schaltet sie ab) und dürfen nur das eigene, ohnehin sichtbare Spielgeschehen hörbar machen. Die Übungsseite MUST einen Schalter „Ton an/aus“ zeigen.
+
+#### Scenario: Treffer im Kugel-Pong
+- **WHEN** die Kugel in einen Becher fällt
+- **THEN** erklingt ein Plumps mit Klirren und danach ein Treffer-Klang
+
+#### Scenario: Töne aus
+- **WHEN** am Handy „Töne aus“ gewählt ist
+- **THEN** bleiben auch die Spiele stumm
