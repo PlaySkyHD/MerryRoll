@@ -24,7 +24,7 @@ export class BoardSoundDirector {
     const cues = boardCues(this.prev, view, this.timing())
     this.prev = view
     for (const c of cues) {
-      this.output.play(c.sound, c.at)
+      this.output.play(c.sound, c.at, c.gain)
       if (FIELD_SOUNDS.has(c.sound) && c.at > 0) this.pendingField = { sound: c.sound, dueMs: this.clock() + c.at * 1000 }
     }
   }

@@ -1,133 +1,129 @@
 import * as THREE from 'three'
-import { DIE_BOUNCES, DIE_ROLL_ENDS } from './config'
+import { DIE_SIZE, THROW_RATE, type DieThrow, type Impact, type Quat, type Vec } from '../board/dieThrow'
+import { TIMING } from './config'
 
 /**
- * Path of the 3D die toss, as a pure function of time: it flies in with a
- * modest spin, bounces, then tips over its edges along the ground like a real
- * die and lands on the rolled face. No physics: the path is built backwards
- * from the final orientation, so it always ends exactly on `final`.
+ * Places a simulated throw on the board: the die is snatched up from where it
+ * lies, wound up to the front left and released into the simulated motion.
  *
- * The die sits in a yawed parent group; the travel direction is that group's
- * local -x, so every tumble is a quarter turn about its local z axis and the
- * die lies flat at every ground contact.
+ * Two liberties keep the physics intact: the whole throw is turned about the
+ * resting place so it comes in from the front left and ends in the usual
+ * angle, and the cube is re-labelled by a constant symmetry so that the
+ * server's value ends up on top. Pure function of time, ends exactly on `final`.
  */
 
-const HALF_PI = Math.PI / 2
-const START_HEIGHT = 2.6
-/** Horizontal distance covered in the air before the first contact. */
-const FLIGHT_DISTANCE = 0.9
-/** Quarter turns while flying in (forward) and the sideways twist that settles at the first contact. */
-const FLIGHT_QUARTERS = 2
-const FLIGHT_TWIST = HALF_PI
-/** Horizontal distance per hop, relative to the hop height. */
-const HOP_DISTANCE_PER_HEIGHT = 1.1
-const HOP_MIN_DISTANCE = 0.18
+/** Resting place: open snow between two front fields, so no figure hides the result. */
+export const DIE_HOME = new THREE.Vector3(-0.95, 0, 2.15)
+export const DIE_YAW = 0.45
 
-const LOCAL_TRAVEL = new THREE.Vector3(-1, 0, 0)
-const LOCAL_TUMBLE_AXIS = new THREE.Vector3(0, 0, 1)
-
-type Segment =
-  | { kind: 'flight'; from: number; to: number; start: number; end: number }
-  | { kind: 'hop'; from: number; to: number; start: number; end: number; height: number }
-  | { kind: 'roll'; from: number; to: number; start: number; end: number }
+/** Where throws come from (angle from +x towards +z): the open side by the pond. */
+const COME_FROM = Math.PI - 0.2
+const IDENTITY = new THREE.Quaternion()
+const UP = new THREE.Vector3(0, 1, 0)
 
 export interface DieTossPath {
   /** Seconds until the die lies still on the rolled face. */
   duration: number
-  /** World pose at time `t` (clamped); writes into the given targets. */
+  /** Ground contacts in world coordinates, seconds from the start of the path. */
+  impacts: Impact[]
+  /** World position and orientation in the parent group's frame at time `t` (clamped). */
   pose(t: number, position: THREE.Vector3, quaternion: THREE.Quaternion): void
 }
 
+const vec = (v: Vec) => new THREE.Vector3(v[0], v[1], v[2])
+const quat = (q: Quat) => new THREE.Quaternion(q[0], q[1], q[2], q[3])
+
 /**
- * @param home   world position of the die's resting centre on the ground (y ignored)
- * @param yaw    rotation.y of the parent group the die sits in
- * @param size   edge length of the die
- * @param final  resting orientation of the die in the parent group's frame
+ * @param thrown  simulated throw
+ * @param home    resting place on the ground (y ignored)
+ * @param yaw     rotation.y of the parent group the die sits in
+ * @param from    orientation before the throw, in the parent group's frame
+ * @param final   resting orientation in the parent group's frame
  */
 export function buildDieTossPath(
+  thrown: DieThrow,
   home: THREE.Vector3,
   yaw: number,
-  size: number,
+  from: THREE.Quaternion,
   final: THREE.Quaternion,
 ): DieTossPath {
-  const half = size / 2
-  const travel = LOCAL_TRAVEL.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw)
+  const { positions, rotations } = thrown
+  const last = positions.length - 1
 
-  // Build segments backwards from the resting spot (along = 0).
-  const segments: Segment[] = []
-  let along = 0
-  for (let i = DIE_ROLL_ENDS.length - 1; i >= 0; i--) {
-    const to = DIE_ROLL_ENDS[i]!
-    const from = i === 0 ? DIE_BOUNCES[DIE_BOUNCES.length - 1]!.at : DIE_ROLL_ENDS[i - 1]!
-    segments.unshift({ kind: 'roll', from, to, start: along - size, end: along })
-    along -= size
+  // Resting yaw of the simulated cube, from whichever edge lies most level.
+  const end = quat(rotations[last]!)
+  let level = new THREE.Vector3(0, 1, 0)
+  for (const axis of [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)]) {
+    axis.applyQuaternion(end)
+    if (Math.abs(axis.y) < Math.abs(level.y)) level = axis
   }
-  for (let i = DIE_BOUNCES.length - 2; i >= 0; i--) {
-    const b = DIE_BOUNCES[i]!
-    const dist = Math.max(HOP_MIN_DISTANCE, b.rebound * HOP_DISTANCE_PER_HEIGHT)
-    segments.unshift({ kind: 'hop', from: b.at, to: DIE_BOUNCES[i + 1]!.at, start: along - dist, end: along, height: b.rebound })
-    along -= dist
-  }
-  segments.unshift({ kind: 'flight', from: 0, to: DIE_BOUNCES[0].at, start: along - FLIGHT_DISTANCE, end: along })
+  const endYaw = Math.atan2(-level.z, level.x)
+  // Quarter turns do not change how a cube lies: take the one that comes in from the right side.
+  const start = vec(positions[0]!)
+  const heading = Math.atan2(start.z, start.x)
+  const quarter = Math.PI / 2
+  const base = yaw - endYaw
+  const wanted = heading - COME_FROM
+  const turn = base + Math.round((wanted - base) / quarter) * quarter
+  const turned = new THREE.Quaternion().setFromAxisAngle(UP, turn)
+  const toLocal = new THREE.Quaternion().setFromAxisAngle(UP, -yaw).multiply(turned)
+  const relabel = toLocal.clone().multiply(end).invert().multiply(final)
 
-  // Orientation at the end of each segment, walking back from the final one.
-  const endOrientation: THREE.Quaternion[] = new Array(segments.length)
-  let q = final.clone()
-  for (let i = segments.length - 1; i >= 0; i--) {
-    endOrientation[i] = q.clone()
-    q = segmentOrientation(segments[i]!, 0, q)
-  }
+  const place = (v: Vec, out: THREE.Vector3) => out.set(v[0], v[1], v[2]).applyQuaternion(turned).add(ground)
+  const ground = new THREE.Vector3(home.x, 0, home.z)
 
-  const duration = DIE_ROLL_ENDS[DIE_ROLL_ENDS.length - 1]!
-  const corner = new THREE.Vector3()
+  // Wind-up: a curve from the table to the release that already has the throw's velocity at its end.
+  const T = TIMING.dieWindUp
+  const p0 = new THREE.Vector3(home.x, DIE_SIZE / 2, home.z)
+  const p1 = place(positions[0]!, new THREE.Vector3())
+  const v0 = new THREE.Vector3(0, 5, 0).multiplyScalar(T)
+  const v1 = vec(thrown.velocity).applyQuaternion(turned).multiplyScalar(T)
+  const release = toLocal.clone().multiply(quat(rotations[0]!)).multiply(relabel)
+  const spin = vec(thrown.spin)
+  const spinSpeed = spin.length()
+  // Spin in world axes of the simulation → parent frame.
+  const spinAxis = spin.normalize().applyQuaternion(toLocal)
 
-  function lowestCorner(quat: THREE.Quaternion): number {
-    let min = Infinity
-    for (const x of [-half, half])
-      for (const y of [-half, half])
-        for (const z of [-half, half]) min = Math.min(min, corner.set(x, y, z).applyQuaternion(quat).y)
-    return min
-  }
+  // Accelerating from rest to exactly the throw's spin takes half its angle.
+  const gathered = (spinSpeed * T) / 2
+  const offset = from.clone().multiply(new THREE.Quaternion().setFromAxisAngle(spinAxis, -gathered).multiply(release).invert())
+
+  const qa = new THREE.Quaternion()
+  const qb = new THREE.Quaternion()
+  const pb = new THREE.Vector3()
 
   return {
-    duration,
+    duration: T + thrown.duration,
+    impacts: thrown.impacts.map((i) => {
+      const p = place([i.x, 0, i.z], new THREE.Vector3())
+      return { at: T + i.at, power: i.power, x: p.x, z: p.z }
+    }),
     pose(t, position, quaternion) {
-      const time = Math.min(Math.max(t, 0), duration)
-      const index = Math.max(0, segments.findIndex((s) => time <= s.to))
-      const seg = segments[index]!
-      const u = (time - seg.from) / (seg.to - seg.from)
-      quaternion.copy(segmentOrientation(seg, u, endOrientation[index]!))
-
-      let a: number
-      let y: number
-      if (seg.kind === 'roll') {
-        // Tip over the leading bottom edge: the centre swings on an arc around it.
-        const theta = HALF_PI * u
-        a = seg.start + half - half * Math.cos(theta) + half * Math.sin(theta)
-        y = half * Math.cos(theta) + half * Math.sin(theta)
-      } else {
-        a = seg.start + (seg.end - seg.start) * u
-        y = seg.kind === 'flight' ? START_HEIGHT + (half - START_HEIGHT) * u * u : half + 4 * seg.height * u * (1 - u)
+      if (t < T) {
+        const u = Math.max(0, t / T)
+        const u2 = u * u
+        const u3 = u2 * u
+        position
+          .copy(p0)
+          .multiplyScalar(2 * u3 - 3 * u2 + 1)
+          .addScaledVector(v0, u3 - 2 * u2 + u)
+          .addScaledVector(p1, -2 * u3 + 3 * u2)
+          .addScaledVector(v1, u3 - u2)
+        // The hand gathers the throw's spin; the start's fixed offset fades out (never a moving slerp target).
+        qa.setFromAxisAngle(spinAxis, gathered * (u2 - 1)).multiply(release)
+        quaternion.copy(offset).slerp(IDENTITY, u2 * (3 - 2 * u)).multiply(qa)
+        return
       }
-      // Never sink into the board while tilted.
-      y = Math.max(y, -lowestCorner(quaternion))
-      position.set(home.x + travel.x * a, y, home.z + travel.z * a)
+      const at = (t - T) * THROW_RATE
+      const i = Math.floor(at)
+      if (i >= last) {
+        position.set(home.x, DIE_SIZE / 2, home.z)
+        quaternion.copy(final)
+        return
+      }
+      place(positions[i]!, position).lerp(place(positions[i + 1]!, pb), at - i)
+      qa.fromArray(rotations[i]!).slerp(qb.fromArray(rotations[i + 1]!), at - i)
+      quaternion.copy(toLocal).multiply(qa).multiply(relabel)
     },
   }
-}
-
-const tumble = new THREE.Quaternion()
-const twist = new THREE.Quaternion()
-
-/** Orientation at progress `u` of a segment that ends in `end` (u = 1 → end). */
-function segmentOrientation(seg: Segment, u: number, end: THREE.Quaternion): THREE.Quaternion {
-  const quarters = seg.kind === 'flight' ? FLIGHT_QUARTERS : 1
-  const left = 1 - u
-  tumble.setFromAxisAngle(LOCAL_TUMBLE_AXIS, -quarters * HALF_PI * left)
-  const out = new THREE.Quaternion().multiplyQuaternions(tumble, end)
-  if (seg.kind === 'flight') {
-    twist.setFromAxisAngle(LOCAL_TRAVEL, -FLIGHT_TWIST * left)
-    out.premultiply(twist)
-  }
-  return out
 }

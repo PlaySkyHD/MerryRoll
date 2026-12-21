@@ -101,15 +101,25 @@ describe('boardCues – roll', () => {
   it('plays shake, landing, one hop per field and the field sound in animation order', () => {
     const [prev, next] = rolled('Star', 3)
     const cues = boardCues(prev, next, ROLL_TIMING_3D)
-    expect(sounds(cues)).toEqual(['dieShake', 'dieLand', 'hop', 'hop', 'hop', 'fieldStar'])
+    expect(sounds(cues).filter((s) => s !== 'dieTap')).toEqual(['dieShake', 'dieLand', 'hop', 'hop', 'hop', 'fieldStar'])
     const at = cues.map((c) => c.at)
     expect(at).toEqual([...at].sort((a, b) => a - b))
     expect(cues[0]!.at).toBe(0)
     // hops land at the end of each 0.3 s hop after toss + hold
     const hopStart = ROLL_TIMING_3D.hopStart
-    expect(cues[2]!.at).toBeCloseTo(hopStart + ROLL_TIMING_3D.hop)
-    expect(cues[4]!.at).toBeCloseTo(hopStart + 3 * ROLL_TIMING_3D.hop)
-    expect(cues[5]!.at).toBeGreaterThan(cues[4]!.at)
+    const hops = cues.filter((c) => c.sound === 'hop')
+    expect(hops[0]!.at).toBeCloseTo(hopStart + ROLL_TIMING_3D.hop)
+    expect(hops[2]!.at).toBeCloseTo(hopStart + 3 * ROLL_TIMING_3D.hop)
+    expect(cues.at(-1)!.at).toBeGreaterThan(hops[2]!.at)
+  })
+
+  it('clacks at every ground contact of the die, quieter the softer it hits', () => {
+    const [prev, next] = rolled('Star', 3)
+    const { impacts, restAt } = ROLL_TIMING_3D.die(next.lastRoll!)
+    const clacks = boardCues(prev, next, ROLL_TIMING_3D).filter((c) => c.sound === 'dieLand' || c.sound === 'dieTap')
+    expect(clacks.map((c) => c.at)).toEqual(impacts.map((i) => i.at))
+    expect(clacks.slice(1).every((c) => c.sound === 'dieTap' && c.gain! > 0 && c.gain! <= 1)).toBe(true)
+    expect(restAt).toBeLessThan(ROLL_TIMING_3D.hopStart)
   })
 
   it.each([
@@ -132,12 +142,11 @@ describe('boardCues – roll', () => {
     expect(sounds(boardCues(prev, next, ROLL_TIMING_3D)).filter((s) => s === 'hop')).toHaveLength(2)
   })
 
-  it('adds a bonus sparkle for a six right after the die lands', () => {
+  it('adds a bonus sparkle for a six once the die lies still', () => {
     const [prev, next] = rolled('Question', 6)
     const cues = boardCues(prev, next, ROLL_TIMING_3D)
-    const land = cues.find((c) => c.sound === 'dieLand')!
     const bonus = cues.find((c) => c.sound === 'sixBonus')!
-    expect(bonus.at).toBeGreaterThan(land.at)
+    expect(bonus.at).toBeCloseTo(ROLL_TIMING_3D.die(next.lastRoll!).restAt)
     expect(bonus.at).toBeLessThan(cues.find((c) => c.sound === 'hop')!.at)
   })
 

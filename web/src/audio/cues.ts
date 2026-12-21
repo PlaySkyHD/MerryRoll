@@ -8,13 +8,15 @@
  * rounds. Solutions, reveal contents, pantomime terms, missions and the inputs
  * of an open duel round are never inspected, so no sound can depend on them.
  */
-import type { BoardView, DuelBlock, FieldKind, MinigameBlock, Phase, PlayerView } from '../types/views'
+import type { BoardView, DuelBlock, FieldKind, LastRoll, MinigameBlock, Phase, PlayerView } from '../types/views'
 import { stepsBetween } from '../board/layout'
-import { DIE_BOUNCES, TIMING } from '../board3d/config'
+import { dieThrowFor } from '../board/dieThrow'
+import { TIMING } from '../board3d/config'
 
 export type BoardSound =
   | 'dieShake'
   | 'dieLand'
+  | 'dieTap'
   | 'sixBonus'
   | 'hop'
   | 'fieldStar'
@@ -63,12 +65,14 @@ export type SoundId = BoardSound | `phone.${PhoneSound}` | `skill.${SkillSound}`
 export interface Cue {
   sound: BoardSound
   at: number
+  /** Loudness 0..1 (default 1). */
+  gain?: number
 }
 
 /** When the board's roll animation reaches its beats (seconds from its start). */
 export interface RollTiming {
-  /** First impact of the die. */
-  landAt: number
+  /** Ground contacts of the die (first = landing) and when it lies still. */
+  die(roll: LastRoll): { impacts: readonly { at: number; power: number }[]; restAt: number }
   /** Start of the first hop. */
   hopStart: number
   /** Duration of one hop; 0 = the figure does not hop (no hop sounds). */
@@ -77,9 +81,15 @@ export interface RollTiming {
   settle: number
 }
 
-/** 3D board with normal motion; mirrors `board3d/config` TIMING and DIE_BOUNCES. */
+/** 3D board with normal motion; mirrors `board3d/config` TIMING and the simulated throw. */
 export const ROLL_TIMING_3D: RollTiming = {
-  landAt: DIE_BOUNCES[0].at,
+  die(roll) {
+    const thrown = dieThrowFor(roll.value, roll.from)
+    return {
+      impacts: thrown.impacts.map((i) => ({ at: TIMING.dieWindUp + i.at, power: i.power })),
+      restAt: TIMING.dieWindUp + thrown.duration,
+    }
+  },
   hopStart: TIMING.dieToss + TIMING.dieHold,
   hop: TIMING.hop,
   settle: 0.12,
@@ -87,7 +97,7 @@ export const ROLL_TIMING_3D: RollTiming = {
 
 /** Reduced motion or 2D board: the die shows at once, the figure glides or jumps. */
 export const ROLL_TIMING_SHORT: RollTiming = {
-  landAt: 0.15,
+  die: () => ({ impacts: [{ at: 0.15, power: 1 }], restAt: 0.2 }),
   hopStart: 0.3,
   hop: 0,
   settle: TIMING.reducedMove,
@@ -121,11 +131,10 @@ function starTotal(v: BoardView): number {
 
 function rollCues(next: BoardView, timing: RollTiming): Cue[] {
   const roll = next.lastRoll!
-  const cues: Cue[] = [
-    { sound: 'dieShake', at: 0 },
-    { sound: 'dieLand', at: timing.landAt },
-  ]
-  if (roll.isBonus) cues.push({ sound: 'sixBonus', at: timing.landAt + 0.25 })
+  const { impacts, restAt } = timing.die(roll)
+  const cues: Cue[] = [{ sound: 'dieShake', at: 0 }]
+  impacts.forEach(({ at, power }, i) => cues.push(i === 0 ? { sound: 'dieLand', at } : { sound: 'dieTap', at, gain: Math.max(0.12, power) }))
+  if (roll.isBonus) cues.push({ sound: 'sixBonus', at: restAt })
   const steps = stepsBetween(roll.from, roll.to, next.fields.length || 24)
   let end = timing.hopStart
   if (timing.hop > 0) {

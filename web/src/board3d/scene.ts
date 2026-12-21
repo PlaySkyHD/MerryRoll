@@ -4,11 +4,13 @@ import type { BoardField, BoardView, Figure, PlayerSummary } from '../types/view
 import { defaultFields } from '../board/fields'
 import { DEFAULT_LOOP, hopPath, loopPoints, stepsBetween } from '../board/layout'
 import { dieRestRotation } from '../board/dice'
+import { DIE_SIZE, dieThrowFor } from '../board/dieThrow'
 import { AnimationTracker } from './anim'
-import { DIE_CONTACTS, resolvePixelRatio, TIMING } from './config'
+import { resolvePixelRatio, TIMING } from './config'
 import { createQualityGuard } from './quality'
-import { buildDieTossPath } from './dieToss'
+import { buildDieTossPath, DIE_HOME, DIE_YAW } from './dieToss'
 import { buildDie } from './die'
+import { createDieResult } from './dieResult'
 import { createNightEnvironment } from './environment'
 import { buildFigure, createFigureGeometries } from './figures'
 import { arrangeCrowd, FIGURE_CROWD_RANK } from './crowd'
@@ -75,14 +77,10 @@ const CAMERA_ELEVATION = THREE.MathUtils.degToRad(45)
 /** Share of spare vertical room placed above the board (shows the village behind it). */
 const FRAME_TOP_BIAS = 0.8
 const TREE_Z = 0.4
-const DIE_HOME = new THREE.Vector3(0, 0, 2.45)
-const DIE_SIZE = 0.62
 const HOP_HEIGHT = 0.75
 const MAX_SEATS = 5
 /** Just above the snow rim, so the ring is never cut off by it. */
 const MARKER_Y = TILE_TOP + 0.075
-/** Snow kicked up at each of DIE_CONTACTS. */
-const DIE_PUFFS = [1, 0.6, 0.3, 0.15, 0.3]
 const NIGHT_FOG = 0x16244a
 
 interface Slot {
@@ -180,13 +178,16 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   scene.add(tree.group)
 
   const dieYaw = new THREE.Group()
-  dieYaw.rotation.y = 0.45
+  dieYaw.rotation.y = DIE_YAW
   const die = buildDie(DIE_SIZE)
   dieYaw.add(die)
   dieYaw.position.copy(DIE_HOME).setY(DIE_SIZE / 2)
   const dieRest = dieRestRotation(1)
   die.rotation.set(dieRest.x, dieRest.y, dieRest.z)
   scene.add(dieYaw)
+  const dieResult = createDieResult()
+  dieResult.sprite.position.copy(DIE_HOME).setY(DIE_SIZE + 0.75)
+  scene.add(dieResult.sprite)
 
   const marker = createActiveMarker()
   scene.add(marker.mesh)
@@ -396,6 +397,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     die.rotation.set(r.x, r.y, r.z)
     dieYaw.position.copy(DIE_HOME).setY(DIE_SIZE / 2)
     dieYaw.scale.setScalar(1)
+    dieResult.hide()
   }
 
   // ---------- state ----------
@@ -516,20 +518,25 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
           addRearrange(tl, 0.1, seat)
         }
       } else {
-        // Die toss: fly in, bounce, tip over its edges and land on `value`.
-        const path = buildDieTossPath(DIE_HOME, dieYaw.rotation.y, DIE_SIZE, new THREE.Quaternion().setFromEuler(new THREE.Euler(rest.x, rest.y, rest.z)))
+        // Die toss: picked up, thrown, tumbling to rest on `value` (simulated ahead, see board/dieThrow).
+        const path = buildDieTossPath(dieThrowFor(value, from), DIE_HOME, DIE_YAW, die.quaternion.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(rest.x, rest.y, rest.z)))
         const clock = { t: 0 }
         let contact = 0
         const pose = () => {
           path.pose(clock.t, dieYaw.position, die.quaternion)
-          while (contact < DIE_CONTACTS.length && clock.t >= DIE_CONTACTS[contact]!) {
-            particles.puff(dieYaw.position.x, 0, dieYaw.position.z, DIE_PUFFS[contact] ?? 0)
-            contact++
+          for (; contact < path.impacts.length && clock.t >= path.impacts[contact]!.at; contact++) {
+            const hit = path.impacts[contact]!
+            particles.puff(hit.x, 0, hit.z, hit.power * 0.9)
           }
         }
         pose()
         tl.to(clock, { t: path.duration, duration: path.duration, ease: 'none', onUpdate: pose }, 0)
-        tl.to(dieYaw.scale, { x: 1.15, y: 1.15, z: 1.15, duration: 0.12, yoyo: true, repeat: 1 }, path.duration)
+        // The number pops up over the resting die and fades while the figure sets off.
+        const number = { pop: 0, fade: 1 }
+        const showNumber = () => dieResult.show(value, number.pop, number.fade)
+        tl.to(number, { pop: 1, duration: 0.28, ease: 'back.out(2.2)', onUpdate: showNumber }, path.duration - 0.05)
+        tl.to(number, { fade: 0, duration: 0.3, onUpdate: showNumber }, TIMING.dieToss + TIMING.dieHold + 0.2)
+        if (value === 6) tl.call(() => particles.stars(DIE_HOME.x, DIE_SIZE, DIE_HOME.z), undefined, path.duration)
 
         if (entry) {
           const steps = stepsBetween(from, to, n)

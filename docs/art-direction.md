@@ -67,7 +67,7 @@ Farben stecken als Vertexfarben in der Geometrie. Höchstens 4 Meshes je Figur, 
 
 ## Bewegung
 
-- Würfel: GSAP-Wurf von oben mit Drehung, landet deterministisch auf dem Serverwert (keine Physik), kurzer Puls.
+- Würfel: wird vom Liegeplatz links vor dem Baum aufgenommen, holt über dem Teich aus und rollt aus. Aufprall, Kippen und Reibung stammen aus einer eigenen deterministischen Simulation (`web/src/board/dieThrow.ts`, zwölf geprüfte Würfe). Den Wert liefert der Server; die Simulation wird nur passend beschriftet. Danach steht die Zahl in Gold über dem Würfel.
 - Ruhebewegung (TU-21): Figuren wiegen sich leicht, die aktive freut sich ab und zu; Rauch, Feuer und Lichter bewegen sich. Hüpfer mit Ausholen, Strecken und federnder Landung, Schneewölkchen und kurz nachgebender Platte (`motion.ts`, `particles.ts`), rein dekorativ.
 - Figur hüpft Feld für Feld (0,3 s je Feld), auch über 23 → 0; andere Figuren rücken zusammen.
 - Lichterkette: Birnen gehen nacheinander an (≈ 1,4 s je Kette).

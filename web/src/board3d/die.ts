@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DIE_SIZE } from '../board/dieThrow'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { DIE_FACE_VALUES } from '../board/dice'
 
@@ -65,7 +66,7 @@ function facesTexture(): THREE.CanvasTexture {
 }
 
 /** Rounded ivory die with bordeaux pips. Face order follows DIE_FACE_VALUES (BoxGeometry groups). */
-export function buildDie(size = 0.62): THREE.Mesh {
+export function buildDie(size = DIE_SIZE): THREE.Mesh {
   const geo = new RoundedBoxGeometry(size, size, size, 5, size * 0.2)
   const uv = geo.getAttribute('uv')
   geo.groups.forEach((group, cell) => {

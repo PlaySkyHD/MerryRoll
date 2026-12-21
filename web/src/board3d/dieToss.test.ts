@@ -1,79 +1,75 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { dieRestRotation } from '../board/dice'
-import { DIE_BOUNCES, DIE_CONTACTS, DIE_ROLL_ENDS } from './config'
-import { buildDieTossPath } from './dieToss'
+import { DIE_RADIUS, DIE_SIZE, simulateThrow, THROW_SEEDS } from '../board/dieThrow'
+import { TIMING } from './config'
+import { buildDieTossPath, DIE_HOME as HOME, DIE_YAW as YAW } from './dieToss'
 
-const SIZE = 0.62
-const HOME = new THREE.Vector3(0, 0, 2.45)
-const YAW = 0.45
-
-function restQuaternion(value: number) {
+function rest(value: number) {
   const r = dieRestRotation(value)
   return new THREE.Quaternion().setFromEuler(new THREE.Euler(r.x, r.y, r.z))
 }
 
-function lowestCorner(q: THREE.Quaternion, centreY: number) {
+/** Lowest point of the rounded cube. */
+function lowest(q: THREE.Quaternion, y: number) {
+  const h = DIE_SIZE / 2 - DIE_RADIUS
   let min = Infinity
-  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
-    min = Math.min(min, new THREE.Vector3((x * SIZE) / 2, (y * SIZE) / 2, (z * SIZE) / 2).applyQuaternion(q).y)
+  for (const sx of [-h, h]) for (const sy of [-h, h]) for (const sz of [-h, h]) {
+    min = Math.min(min, new THREE.Vector3(sx, sy, sz).applyQuaternion(q).y)
   }
-  return centreY + min
+  return y + min - DIE_RADIUS
 }
 
-/** True when the cube's faces are axis-aligned in its parent frame. */
-function isFlat(q: THREE.Quaternion) {
-  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q)
-  return Math.max(Math.abs(up.x), Math.abs(up.y), Math.abs(up.z)) > 0.999
-}
+describe.each(THROW_SEEDS)('die toss %i', (seed) => {
+  const thrown = simulateThrow(seed)!
 
-describe('die toss path', () => {
-  for (let value = 1; value <= 6; value++) {
-    it(`ends resting at home on face ${value}`, () => {
-      const final = restQuaternion(value)
-      const path = buildDieTossPath(HOME, YAW, SIZE, final)
-      const p = new THREE.Vector3()
-      const q = new THREE.Quaternion()
-      path.pose(path.duration, p, q)
-      expect(p.x).toBeCloseTo(HOME.x, 6)
-      expect(p.z).toBeCloseTo(HOME.z, 6)
-      expect(p.y).toBeCloseTo(SIZE / 2, 6)
-      expect(Math.abs(q.dot(final))).toBeCloseTo(1, 6)
-    })
-  }
-
-  it('never sinks into the board and lies flat on the ground at every contact', () => {
-    const path = buildDieTossPath(HOME, YAW, SIZE, restQuaternion(4))
+  it('starts where the die lay and ends exactly at home on the rolled value', () => {
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
-    for (let t = 0; t <= path.duration; t += 0.005) {
-      path.pose(t, p, q)
-      expect(lowestCorner(q, p.y)).toBeGreaterThanOrEqual(-1e-6)
+    for (let value = 1; value <= 6; value++) {
+      const path = buildDieTossPath(thrown, HOME, YAW, rest(7 - value), rest(value))
+      path.pose(0, p, q)
+      expect(p.distanceTo(new THREE.Vector3(HOME.x, DIE_SIZE / 2, HOME.z))).toBeLessThan(1e-6)
+      expect(q.angleTo(rest(7 - value))).toBeLessThan(1e-3)
+      path.pose(path.duration, p, q)
+      expect(p.distanceTo(new THREE.Vector3(HOME.x, DIE_SIZE / 2, HOME.z))).toBeLessThan(1e-6)
+      expect(q.angleTo(rest(value))).toBeLessThan(1e-3)
     }
-    for (const at of DIE_CONTACTS) {
-      path.pose(at, p, q)
-      expect(p.y).toBeCloseTo(SIZE / 2, 6)
-      expect(isFlat(q)).toBe(true)
-    }
-    expect(path.duration).toBe(DIE_ROLL_ENDS[DIE_ROLL_ENDS.length - 1])
   })
 
-  it('tips over an edge on the ground instead of spinning in the air', () => {
-    const path = buildDieTossPath(HOME, YAW, SIZE, restQuaternion(2))
+  it('moves without jumps, stays above the ground and tumbles for real', () => {
+    const path = buildDieTossPath(thrown, HOME, YAW, rest(1), rest(4))
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
-    let from: number = DIE_BOUNCES[DIE_BOUNCES.length - 1]!.at
-    for (const to of DIE_ROLL_ENDS) {
-      // Halfway through a tip the die balances on its edge, touching the board.
-      path.pose((from + to) / 2, p, q)
-      expect(lowestCorner(q, p.y)).toBeCloseTo(0, 6)
-      expect(p.y).toBeCloseTo((SIZE / 2) * Math.SQRT2, 6)
-      from = to
+    const lastP = new THREE.Vector3()
+    const lastQ = new THREE.Quaternion()
+    path.pose(0, lastP, lastQ)
+    let turned = 0 // after the release: only what the physics does
+    for (let t = 1 / 120; t <= path.duration + 0.05; t += 1 / 120) {
+      path.pose(t, p, q)
+      expect(lowest(q, p.y)).toBeGreaterThan(-0.03)
+      expect(p.distanceTo(lastP)).toBeLessThan(0.16)
+      expect(q.angleTo(lastQ)).toBeLessThan(0.35)
+      if (t > TIMING.dieWindUp) turned += q.angleTo(lastQ)
+      lastP.copy(p)
+      lastQ.copy(q)
     }
-    // In the air it turns at most about one revolution in total.
-    const start = new THREE.Quaternion()
-    path.pose(0, p, start)
-    path.pose(DIE_BOUNCES[0].at, p, q)
-    expect(start.angleTo(q)).toBeLessThanOrEqual(Math.PI + 1e-6)
+    expect(turned).toBeGreaterThan(2 * 2 * Math.PI)
+  })
+
+  it('lies still before the hold and keeps clear of tree, stall and fields', () => {
+    const path = buildDieTossPath(thrown, HOME, YAW, rest(1), rest(4))
+    expect(path.duration).toBeLessThanOrEqual(TIMING.dieToss)
+    expect(path.impacts[0]!.at).toBeGreaterThan(TIMING.dieWindUp)
+    const p = new THREE.Vector3()
+    const q = new THREE.Quaternion()
+    for (let t = 0; t <= path.duration; t += 1 / 60) {
+      path.pose(t, p, q)
+      if (p.y > 1.1) continue
+      expect(Math.hypot(p.x - HOME.x, p.z - HOME.z)).toBeLessThan(4)
+      expect(Math.hypot(p.x, p.z - 0.4)).toBeGreaterThan(1.8) // tree and presents
+      expect(Math.hypot(p.x + 3.75, p.z - 0.25)).toBeGreaterThan(1.4) // market stall
+      expect(p.z).toBeLessThan(3.35) // front fields
+    }
   })
 })

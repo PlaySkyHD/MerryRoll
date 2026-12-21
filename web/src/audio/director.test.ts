@@ -43,7 +43,7 @@ describe('BoardSoundDirector', () => {
     d.onView(v)
     expect(out.played).toEqual([])
     d.onView(rolled(v))
-    expect(out.played.map((p) => p.sound)).toEqual(['dieShake', 'dieLand', 'hop', 'hop', 'fieldSnow'])
+    expect(out.played.map((p) => p.sound).filter((s) => s !== 'dieTap')).toEqual(['dieShake', 'dieLand', 'hop', 'hop', 'fieldSnow'])
   })
 
   it('uses the current timing profile', () => {
