@@ -33,6 +33,9 @@ public sealed class GameEngine(ContentLibrary content)
             SubmitSnowball c => ctx.SubmitSnowball(c),
             ReplayDuelRound c => ctx.ReplayDuelRound(c),
             DecideTableDuel c => ctx.DecideTableDuel(c),
+            SubmitSkillProgress c => ctx.SubmitSkillProgress(c),
+            SubmitSkillResult c => ctx.SubmitSkillResult(c),
+            SwapDuel c => ctx.SwapDuel(c),
             ConfirmGift c => ctx.ConfirmGift(c),
             UndoGift c => ctx.UndoGift(c),
             FinishGifting => ctx.FinishGifting(),
@@ -309,19 +312,9 @@ public sealed class GameEngine(ContentLibrary content)
                     task.Performer = s.PantomimesPlayed % R.SeatCount;
                     task.Prompt = "Pantomime";
                     break;
-                case TaskKind.ReactionDuel:
-                    task.Prompt = "Reaktionsduell";
+                case var duelKind when GameRules.IsDuel(duelKind):
                     task.Duel = NewDuel();
-                    break;
-                case TaskKind.SnowballDuel:
-                    task.Prompt = "Schneeballduell";
-                    task.Duel = NewDuel();
-                    break;
-                case TaskKind.TableDuel:
-                    var td = Draw(s.Decks.TableDuels, ContentLibrary.FallbackTableDuel);
-                    (task.CardId, task.Prompt) = (td.Id, td.Title);
-                    task.Duel = NewDuel();
-                    (task.Duel.CardText, task.Duel.CardMaterial) = (td.Text, td.Material);
+                    SetDuelFormat(task, duelKind);
                     break;
             }
             if (s.BlizzardAnnounced)
@@ -342,6 +335,31 @@ public sealed class GameEngine(ContentLibrary content)
             var pair = seats.OrderBy(x => s.Players[x].DuelsPlayed).ThenBy(x => s.StarsOf(x)).Take(2).Order().ToArray();
             foreach (var x in pair) s.Players[x].DuelsPlayed++;
             return new DuelState { Seats = pair, Stage = DuelStage.Tipping };
+        }
+
+        /// <summary>Sets kind, title and (table duel) card of a duel task.</summary>
+        private void SetDuelFormat(TaskState task, TaskKind kind)
+        {
+            task.Kind = kind;
+            task.CardId = "";
+            task.Duel!.CardText = null;
+            task.Duel.CardMaterial = null;
+            task.Prompt = kind switch
+            {
+                TaskKind.ReactionDuel => "Reaktionsduell",
+                TaskKind.SnowballDuel => "Schneeballduell",
+                TaskKind.TargetThrow => "Schneeball-Zielwurf",
+                TaskKind.CookieFlick => "Plätzchen-Schnippen",
+                TaskKind.BaublePong => "Kugel-Pong",
+                TaskKind.SledGolf => "Rodel-Golf",
+                _ => "",
+            };
+            if (kind == TaskKind.TableDuel)
+            {
+                var td = Draw(s.Decks.TableDuels, ContentLibrary.FallbackTableDuel);
+                (task.CardId, task.Prompt) = (td.Id, td.Title);
+                (task.Duel.CardText, task.Duel.CardMaterial) = (td.Text, td.Material);
+            }
         }
 
         private void StartQuizQuestion()
@@ -528,6 +546,14 @@ public sealed class GameEngine(ContentLibrary content)
                 {
                     duel.Stage = DuelStage.RoundOpen;
                 }
+                else if (GameRules.IsSkillDuel(t.Kind))
+                {
+                    // Take back the deciding round: both results count as open again, the host may replace one.
+                    var last = duel.Rounds[^1];
+                    duel.Rounds.RemoveAt(duel.Rounds.Count - 1);
+                    duel.Pending = last.Entries.ToDictionary(x => x.Seat);
+                    duel.Stage = DuelStage.RoundOpen;
+                }
                 else
                 {
                     duel.Rounds.RemoveAt(duel.Rounds.Count - 1); // take back the deciding round
@@ -672,17 +698,23 @@ public sealed class GameEngine(ContentLibrary content)
             duel.TipsLocked = true;
             duel.Round++;
             duel.Pending.Clear();
+            duel.Progress.Clear();
             duel.Stage = DuelStage.RoundOpen;
             duel.GoDelayMs = t.Kind == TaskKind.ReactionDuel
                 ? R.ReactionMinDelayMs + rng.Next(R.ReactionMaxDelayMs - R.ReactionMinDelayMs + 1)
                 : null;
+            var skill = GameRules.IsSkillDuel(t.Kind);
+            duel.Seed = skill ? 1 + rng.Next(int.MaxValue - 1) : null;
+            duel.Attempts = skill ? R.SkillAttempts(t.Kind) : null;
         }
 
         private static void AbortOpenRound(DuelState duel)
         {
             duel.Rounds.Add(new DuelRound { Round = duel.Round, Outcome = DuelRoundOutcome.Aborted });
             duel.Pending.Clear();
+            duel.Progress.Clear();
             duel.GoDelayMs = null;
+            duel.Seed = null;
         }
 
         public ApplyResult? ReplayDuelRound(ReplayDuelRound c)
@@ -753,7 +785,11 @@ public sealed class GameEngine(ContentLibrary content)
             var a = duel.Pending[duel.Seats[0]];
             var b = duel.Pending[duel.Seats[1]];
             int? winner;
-            if (t.Kind == TaskKind.ReactionDuel)
+            if (GameRules.IsSkillDuel(t.Kind))
+            {
+                winner = a.Score > b.Score ? a.Seat : b.Score > a.Score ? b.Seat : null;
+            }
+            else if (t.Kind == TaskKind.ReactionDuel)
             {
                 winner = (a.FalseStart, b.FalseStart) switch
                 {
@@ -779,10 +815,16 @@ public sealed class GameEngine(ContentLibrary content)
                 Entries = [a, b],
             });
             duel.Pending.Clear();
+            duel.Progress.Clear();
             duel.GoDelayMs = null;
             duel.Stage = DuelStage.BetweenRounds;
 
-            if (t.Kind == TaskKind.ReactionDuel)
+            if (GameRules.IsSkillDuel(t.Kind))
+            {
+                // One game decides: more points win, equal points are a draw.
+                Decide(t, winner is null ? DuelOutcome.Draw : DuelOutcome.Winner, winner);
+            }
+            else if (t.Kind == TaskKind.ReactionDuel)
             {
                 if (winner is { } w && duel.WinsOf(w) >= R.ReactionWinsNeeded) Decide(t, DuelOutcome.Winner, w);
             }
@@ -805,6 +847,88 @@ public sealed class GameEngine(ContentLibrary content)
             if (c.WinnerSeat is { } w && !duel.Seats.Contains(w)) return Fail(ErrorCode.InvalidTarget, "Bitte eine Person aus dem Duell wählen.");
             duel.TipsLocked = true;
             Decide(t, c.WinnerSeat is null ? DuelOutcome.Draw : DuelOutcome.Winner, c.WinnerSeat);
+            return null;
+        }
+
+        // ---------- Skill duels ----------
+
+        private ApplyResult? RequireSkillDuel(string taskId)
+        {
+            if ((RequirePhase(Phase.GroupInput) ?? RequireDuel(taskId)) is { } e) return e;
+            return GameRules.IsSkillDuel(s.Task!.Kind) ? null : Fail(ErrorCode.WrongTask, "Das ist kein Geschicklichkeitsduell.");
+        }
+
+        /// <summary>Common checks of skill inputs: actor, duelist, open current round.</summary>
+        private ApplyResult? CheckSkillInput(DuelState duel, int round, int seat)
+        {
+            if (!actor.IsHost && actor.Seat != seat) return Fail(ErrorCode.Forbidden, "Nur für den eigenen Platz.");
+            if (!duel.Seats.Contains(seat))
+                return actor.IsHost
+                    ? Fail(ErrorCode.InvalidTarget, "Diese Person ist nicht im Duell.")
+                    : Fail(ErrorCode.Forbidden, "Du schaust bei diesem Duell zu.");
+            if (duel.Stage != DuelStage.RoundOpen || round != duel.Round)
+                return Fail(ErrorCode.WrongRound, "Diese Runde ist nicht mehr offen.");
+            return null;
+        }
+
+        private bool ValidPoints(int score, int[]? points, int maxCount) =>
+            points is not null && points.Length <= maxCount
+            && points.All(p => p >= 0 && p <= R.SkillMaxPointsPerAttempt)
+            && points.Sum() == score;
+
+        public ApplyResult? SubmitSkillProgress(SubmitSkillProgress c)
+        {
+            if (RequireSkillDuel(c.TaskId) is { } e) return e;
+            var duel = s.Task!.Duel!;
+            if (CheckSkillInput(duel, c.Round, c.Seat) is { } e2) return e2;
+            if (!ValidPoints(c.Score, c.AttemptPoints, duel.Attempts ?? 0)) return Fail(ErrorCode.InvalidAnswer, "Ungültiger Zwischenstand.");
+            if (duel.Pending.ContainsKey(c.Seat)) return null; // late progress after the final result: no change
+            duel.Progress[c.Seat] = new DuelEntry { Seat = c.Seat, Score = c.Score, AttemptPoints = c.AttemptPoints.ToArray() };
+            return null;
+        }
+
+        public ApplyResult? SubmitSkillResult(SubmitSkillResult c)
+        {
+            if (RequireSkillDuel(c.TaskId) is { } e) return e;
+            var t = s.Task!;
+            var duel = t.Duel!;
+            if (CheckSkillInput(duel, c.Round, c.Seat) is { } e2) return e2;
+            var attempts = duel.Attempts ?? 0;
+            var manual = actor.IsHost && c.AttemptPoints is { Length: 0 };
+            var valid = manual
+                ? c.Score >= 0 && c.Score <= attempts * R.SkillMaxPointsPerAttempt
+                : c.AttemptPoints?.Length == attempts && ValidPoints(c.Score, c.AttemptPoints, attempts);
+            if (!valid) return Fail(ErrorCode.InvalidAnswer, "Ungültiges Ergebnis.");
+            var entry = new DuelEntry { Seat = c.Seat, Score = c.Score, AttemptPoints = c.AttemptPoints!.ToArray() };
+            if (!actor.IsHost && duel.Pending.TryGetValue(c.Seat, out var existing))
+            {
+                return existing.Score == entry.Score && (existing.AttemptPoints ?? []).SequenceEqual(entry.AttemptPoints)
+                    ? null
+                    : Fail(ErrorCode.AlreadySubmitted, "Dein Ergebnis steht schon fest.");
+            }
+            duel.Pending[c.Seat] = entry; // the host may replace a result (correction)
+            duel.Progress.Remove(c.Seat);
+            if (duel.Pending.Count == 2) ResolveRound(t, duel);
+            return null;
+        }
+
+        public ApplyResult? SwapDuel(SwapDuel c)
+        {
+            if ((RequireHost() ?? RequirePhase(Phase.MinigameIntro, Phase.GroupInput) ?? RequireDuel(c.TaskId)) is { } e) return e;
+            var t = s.Task!;
+            var duel = t.Duel!;
+            if (!GameRules.IsDuel(c.Kind) || c.Kind == t.Kind) return Fail(ErrorCode.InvalidTarget, "Bitte ein anderes Duell wählen.");
+            if (duel.Stage == DuelStage.Decided) return Fail(ErrorCode.WrongPhase, "Das Duell ist schon entschieden.");
+            // Pairing and tips stay; everything of the old game goes. The round number keeps counting so late inputs miss.
+            duel.Rounds.Clear();
+            duel.Pending.Clear();
+            duel.Progress.Clear();
+            duel.GoDelayMs = null;
+            duel.Seed = null;
+            duel.Attempts = null;
+            duel.Stage = DuelStage.Tipping;
+            duel.TipsLocked = false;
+            SetDuelFormat(t, c.Kind);
             return null;
         }
 

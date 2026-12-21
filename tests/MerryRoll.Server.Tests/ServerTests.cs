@@ -303,6 +303,47 @@ public class ServerTests
     }
 
     [Fact]
+    public async Task Skill_duel_in_the_trial_shows_live_progress_and_resolves_over_the_hub()
+    {
+        await using var app = new TestApp();
+        var trialRes = await app.CreateClient().PostAsync("/api/sessions/trial", null);
+        var trial = (await trialRes.Content.ReadFromJsonAsync<CreatedSession>(TestApp.Json))!;
+        var host = await app.HostAsync(trial);
+        var players = new List<PlayerClient>();
+        for (var seat = 0; seat < 5; seat++) players.Add(await app.ControllerAsync(trial, seat));
+        for (var i = 0; i < 5; i++) await PlayTurnAsync(host, 1, app); // the trial starts right away
+
+        var mini = host.Board.GetProperty("minigame");
+        Assert.Equal("TargetThrow", mini.GetProperty("format").GetString());
+        var seats = mini.GetProperty("duel").GetProperty("seats").EnumerateArray().Select(x => x.GetInt32()).ToArray();
+        var (a, b) = (seats[0], seats[1]);
+        await host.DoAsync(new OpenMinigameInput("mg1"));
+        await host.DoAsync(new StartDuelRound("mg1"));
+        var skill = host.Board.GetProperty("minigame").GetProperty("duel").GetProperty("skill");
+        Assert.Equal("targetThrow", skill.GetProperty("game").GetString());
+        Assert.Equal(3, skill.GetProperty("attempts").GetInt32());
+        var seed = skill.GetProperty("seed").GetInt32();
+        await Task.Delay(150);
+        Assert.Equal(seed, players[a].View!.Value.GetProperty("duel").GetProperty("skill").GetProperty("seed").GetInt32());
+
+        // Progress skips the version check and appears live on the board.
+        Assert.True((await players[a].SendAsync(new SubmitSkillProgress("mg1", 1, a, 5, [5]), 0)).Accepted);
+        var board = await host.WaitForBoardAsync(x => x.GetProperty("minigame").GetProperty("duel").GetProperty("skill").GetProperty("lanes")[0].GetProperty("score").GetInt32() == 5);
+        Assert.False(board.GetProperty("minigame").GetProperty("duel").GetProperty("skill").GetProperty("lanes")[0].GetProperty("finished").GetBoolean());
+
+        Assert.True((await players[a].SendAsync(new SubmitSkillResult("mg1", 1, a, 18, [5, 10, 3]), 0)).Accepted);
+        Assert.Equal("AlreadySubmitted", (await players[a].SendAsync(new SubmitSkillResult("mg1", 1, a, 30, [10, 10, 10]), 0)).Error);
+        Assert.True((await host.DoAsync(new SubmitSkillResult("mg1", 1, b, 13, []))).Accepted);
+
+        board = await host.WaitForBoardAsync(x => x.GetProperty("phase").GetString() == "GroupReveal");
+        var duel = board.GetProperty("minigame").GetProperty("duel");
+        Assert.Equal(a, duel.GetProperty("winnerSeat").GetInt32());
+        Assert.Equal(18, duel.GetProperty("rounds")[0].GetProperty("entries")[0].GetProperty("score").GetInt32());
+        await host.DoAsync(new ConfirmMinigame("mg1"));
+        Assert.Equal(2, host.Board.GetProperty("players")[a].GetProperty("stars").GetInt32());
+    }
+
+    [Fact]
     public async Task New_game_requires_confirmation_and_trial_never_touches_main()
     {
         await using var app = new TestApp();

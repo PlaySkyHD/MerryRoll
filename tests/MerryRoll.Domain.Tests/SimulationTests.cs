@@ -106,7 +106,9 @@ public class SimulationTests
         Assert.Equal(5, timeline.Count(e => e.Kind == TimelineKind.Lights));
         Assert.Equal(gifts.Sum(), timeline.Where(e => e.Kind == TimelineKind.Gifts).Sum(e => e.Gifts!.Count));
         Assert.Equal(3, timeline.Count(e => e.Kind == TimelineKind.Quiz));
-        Assert.All(timeline.Where(e => e.Format is "ReactionDuel" or "SnowballDuel" or "TableDuel"), e => Assert.Equal(2, e.Duelists!.Count));
+        Assert.All(timeline.Where(e => e.Format is "ReactionDuel" or "SnowballDuel" or "TableDuel" or "TargetThrow" or "CookieFlick" or "BaublePong" or "SledGolf"),
+            e => Assert.Equal(2, e.Duelists!.Count));
+        Assert.Equal(5, timeline.Count(e => e.Duelists is not null));
         Assert.Equal(f.Ledger.Sum(e => e.Amount), timeline.Sum(e => e.Stars.Sum(x => x.Amount)));
         var standings = ViewProjector.Results(f).Standings;
         Assert.Equal(f.Ledger.Count(e => e.Reason == ScoreReason.Minigame), standings.Sum(x => x.MinigameWins + x.DuelWins));
@@ -120,6 +122,14 @@ public class SimulationTests
         var duel = t.Duel!;
         var id = t.TaskId;
         if (rnd.Next(60) == 0) { d.Host(new CloseInput(id)); return; }
+        if (duel.Stage != DuelStage.Decided && rnd.Next(25) == 0)
+        {
+            // „Anderes Duell“: swap to the reaction or table duel (or back to a skill duel).
+            TaskKind[] kinds = [TaskKind.ReactionDuel, TaskKind.TableDuel, TaskKind.TargetThrow];
+            var to = kinds.Where(k => k != t.Kind).ElementAt(rnd.Next(2));
+            d.Host(new SwapDuel(id, to));
+            return;
+        }
         switch (duel.Stage)
         {
             case DuelStage.Tipping:
@@ -133,6 +143,20 @@ public class SimulationTests
                 break;
             case DuelStage.RoundOpen when t.Kind == TaskKind.TableDuel:
                 d.Host(new DecideTableDuel(id, rnd.Next(4) == 0 ? null : duel.Seats[rnd.Next(2)]));
+                break;
+            case DuelStage.RoundOpen when GameRules.IsSkillDuel(t.Kind):
+                if (rnd.Next(15) == 0) { d.Host(new ReplayDuelRound(id)); break; }
+                foreach (var seat in duel.Seats)
+                {
+                    var points = Enumerable.Range(0, duel.Attempts!.Value).Select(_ => rnd.Next(11)).ToArray();
+                    for (var i = 1; i < points.Length; i++)
+                        d.Do(new SubmitSkillProgress(id, duel.Round, seat, points[..i].Sum(), points[..i]), Actor.ForSeat(seat));
+                    var manual = rnd.Next(6) == 0;
+                    GameCommand result = new SubmitSkillResult(id, duel.Round, seat, points.Sum(), manual ? [] : points);
+                    var actor = manual ? Actor.Host : Actor.ForSeat(seat);
+                    d.Do(result, actor);
+                    if (d.State.Phase == Phase.GroupInput && rnd.Next(5) == 0) d.Do(result, actor); // retry: no change
+                }
                 break;
             case DuelStage.RoundOpen:
                 if (rnd.Next(15) == 0) { d.Host(new ReplayDuelRound(id)); break; }
