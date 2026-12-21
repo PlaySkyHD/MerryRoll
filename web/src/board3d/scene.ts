@@ -278,7 +278,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
    */
   function addHops(tl: gsap.core.Timeline, entry: FigureEntry, path: number[], end: THREE.Vector3, at: number) {
     const stops = path.map((field, i) => (i === path.length - 1 ? end : tiles.fieldCenter(field)))
-    const start = new THREE.Vector3()
+    // Taken at the first update: GSAP calls onUpdate before onStart when a frame hits the start time exactly.
+    let start: THREE.Vector3 | null = null
     const clock = { hops: 0 }
     let landed = 0
     const land = () => {
@@ -298,8 +299,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
         hops: path.length,
         duration: path.length * TIMING.hop,
         ease: 'none',
-        onStart: () => void start.copy(entry.root.position),
         onUpdate: () => {
+          start ??= entry.root.position.clone()
           while (landed < path.length && clock.hops >= landed + 1) land()
           if (landed >= path.length) {
             entry.root.position.copy(end)
