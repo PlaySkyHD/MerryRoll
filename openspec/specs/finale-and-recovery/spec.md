@@ -13,7 +13,7 @@ Nach der fünften Bescherung (und gegebenenfalls der Missionsauflösung) MUST ei
 - **THEN** erhält sie 2 Sterne
 
 ### Requirement: FR-02 Siegerehrung
-Die Siegerehrung MUST alle fünf Personen mit Sternen und den Statistiken Sechsen, Minispielsiege, Duellsiege, richtige Duell-Tipps, verschenkte Wichtelsterne und richtige Quizantworten zeigen; höchste Sternzahl gewinnt, Gleichstand ergibt gemeinsame Sieger. Minispielsiege MUST nur Siege in Gruppen-Minispielen (Schätzfrage, Wer würde eher, Pantomime) zählen; Duellsiege MUST getrennt gezählt werden, sodass kein Sieg doppelt zählt. Ein Unentschieden im Duell zählt weder als Duellsieg noch als richtiger Tipp. Sie bleibt bis zu einer bewussten Aktion sichtbar.
+Die Siegerehrung MUST alle fünf Personen mit Sternen und den Statistiken Sechsen, Minispielsiege, Duellsiege, richtige Duell-Tipps, verschenkte Wichtelsterne und richtige Quizantworten zeigen; höchste Sternzahl gewinnt, Gleichstand ergibt gemeinsame Sieger. Minispielsiege MUST nur Gruppen-Minispiele zählen, Duellsiege MUST getrennt gezählt werden. Sie bleibt bis zu einer bewussten Aktion sichtbar.
 
 #### Scenario: T07 Gemeinsame Sieger
 - **WHEN** zwei Personen mit je 24 Sternen vorne liegen
