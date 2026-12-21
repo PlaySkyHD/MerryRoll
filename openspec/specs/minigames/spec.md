@@ -104,7 +104,7 @@ Jede zuschauende Person MUST vor Duellbeginn auf einen der beiden Duellanten tip
 - **THEN** wird der Tipp mit `InvalidTarget` abgelehnt
 
 ### Requirement: MG-11 Duell-Wertung
-Der Sieger eines Duells MUST 2 Sterne erhalten und jede zuschauende Person mit richtigem Tipp 1 Stern. Bei Unentschieden MUST jeder Duellant 1 Stern erhalten und kein Tipp gilt als richtig. Ein Schneesturm verdoppelt alle Sterne dieses Duells. Nur Duellsiege zählen als „Minispielsiege“.
+Der Sieger eines Duells MUST 2 Sterne erhalten und jede zuschauende Person mit richtigem Tipp 1 Stern. Bei Unentschieden MUST jeder Duellant 1 Stern erhalten und kein Tipp gilt als richtig. Ein Schneesturm verdoppelt alle Sterne dieses Duells. Duellsiege zählen in der Siegerehrung als „Duellsiege“ (nicht als „Minispielsiege“), richtige Tipps als „Tipps richtig“.
 
 #### Scenario: Sieg mit Tipps
 - **GIVEN** zwei Zuschauende tippen auf Papa, eine auf Mama

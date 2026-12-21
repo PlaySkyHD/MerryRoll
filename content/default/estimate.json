@@ -5,7 +5,7 @@
     { "id": "est-001", "question": "Wie viele Minuten hat der 24. Dezember?", "answer": 1440, "unit": "Minuten", "explanation": "24 Stunden × 60 Minuten = 1440 Minuten." },
     { "id": "est-002", "question": "Wie viele Stunden hat der ganze Monat Dezember?", "answer": 744, "unit": "Stunden", "explanation": "31 Tage × 24 Stunden = 744 Stunden." },
     { "id": "est-003", "question": "Wie viele Sekunden hat der 24. Dezember?", "answer": 86400, "unit": "Sekunden", "explanation": "24 × 60 × 60 = 86 400 Sekunden." },
-    { "id": "est-004", "question": "Der wievielte Tag des Jahres 2026 ist der 24. Dezember?", "answer": 358, "unit": "Tag", "explanation": "2026 ist kein Schaltjahr: 334 Tage bis Ende November plus 24 = 358." },
+    { "id": "est-004", "question": "Wie viele Tage des Jahres 2026 sind um Mitternacht am Ende von Heiligabend vorbei?", "answer": 358, "unit": "Tage", "explanation": "2026 ist kein Schaltjahr: 334 Tage bis Ende November plus 24 Dezembertage = 358." },
     { "id": "est-005", "question": "Wie viele Stunden liegen zwischen Heiligabend 0 Uhr und Silvester 0 Uhr?", "answer": 168, "unit": "Stunden", "explanation": "Genau sieben Tage: 7 × 24 = 168 Stunden." },
     { "id": "est-006", "question": "In welchem Jahr wurde „Stille Nacht, heilige Nacht“ zum ersten Mal gesungen?", "answer": 1818, "explanation": "An Heiligabend 1818 in Oberndorf bei Salzburg." },
     { "id": "est-007", "question": "In welchem Jahr erschien Charles Dickens’ „Eine Weihnachtsgeschichte“?", "answer": 1843, "explanation": "Das Buch erschien im Dezember 1843 in London." },
