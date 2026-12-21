@@ -26,7 +26,7 @@
 
     <fieldset class="step">
       <legend>2. Wohin wirfst du?</legend>
-      <p class="sub">Auf das Fass von {{ opponentName }} – von dir aus gesehen</p>
+      <p class="sub">Rate, wo {{ opponentName }} rauskommt – genau dorthin fliegt dein Schneeball</p>
       <div class="barrel-grid" role="radiogroup" aria-label="Wohin wirfst du?">
         <button
           v-for="spot in SPOTS"

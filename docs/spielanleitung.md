@@ -44,7 +44,7 @@ Das iPad erklärt das Spiel, dann **Eingabe starten**.
 
 - **Zuschauen und tippen**: Das Handy fragt „Wer gewinnt das Duell?“ und zeigt beide mit Figur und Namen. Antippen = Tipp; umentscheiden geht, bis die erste Runde startet. Danach steht dort „Dein Tipp: …“ und das Ergebnis jeder Runde.
 - **Reaktionsduell**: Beim Rundenstart wird das ganze Handy blau – „Warte …“. Nicht tippen! Wenn es gelb „JETZT!“ zeigt, irgendwo auf den Bildschirm tippen. Das Handy zeigt deine Zeit (z. B. „312 ms“) oder „Zu früh!“ und wartet auf das Gegenüber. Handy in der Hand halten, nicht wegsperren: Wer die App verlässt oder neu lädt, sieht „Diese Runde läuft schon – warte auf die nächste“; die Spielleitung startet die Runde dann am iPad neu.
-- **Schneeballduell**: Erst „Wo kommst du raus?“ (Links, Oben, Rechts hinter deinem Fass), dann „Wohin wirfst du?“ (auf das Fass des Gegenübers, von dir aus gesehen), dann **Werfen!**. Die Wahl sieht nur dein Handy; das Gegenüber sieht nur „… hat gewählt“. Nach der Runde stehen beide Wahlen und Treffer auf allen Handys.
+- **Schneeballduell**: Erst „Wo kommst du raus?“ (Links, Oben, Rechts hinter deinem Fass), dann „Wohin wirfst du?“ (rate, wo das Gegenüber rauskommt: wählt es „Links“ und du wirfst „Links“, ist es ein Treffer), dann **Werfen!**. Die Wahl sieht nur dein Handy; das Gegenüber sieht nur „… hat gewählt“. Nach der Runde stehen beide Wahlen und Treffer auf allen Handys.
 - **Tischduell**: Das Handy zeigt die Karte und „Spielt es am Tisch aus – das iPad entscheidet“.
 - **Auflösung**: Jedes Handy zeigt Sieger oder Unentschieden, die eigenen Sterne („+2 ★ für dich“) und ob der Tipp richtig war. Gebucht wird erst mit **Sterne vergeben** am iPad.
 
