@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { HaloSpec, PoolSpec } from './glow'
+import type { Glow } from './villageBake'
 
 /**
  * Building blocks of the village. Every static part is painted with vertex
@@ -115,6 +116,10 @@ export class Kit {
   readonly ice = new Batch('faces')
   readonly glass = new Batch('keep')
   readonly lamp = new Batch('keep')
+  /** Snow lying on the ground (no shadow of its own). */
+  readonly drift = new Batch('top', 0.25)
+  /** Warm sources baked into the vertex colors around them. */
+  readonly glows: Glow[] = []
   readonly halos: HaloSpec[] = []
   readonly pools: PoolSpec[] = []
   readonly plumes: PlumeSpec[] = []
@@ -140,7 +145,7 @@ export class Kit {
   }
 
   icicle(x: number, y: number, z: number, length: number, m?: THREE.Matrix4): void {
-    const g = new THREE.ConeGeometry(0.016 + length * 0.07, length, 5, 1, true).rotateX(Math.PI).translate(x, y - length / 2, z)
+    const g = new THREE.ConeGeometry(0.014 + length * 0.075, length, 4, 1, true).rotateX(Math.PI).translate(x, y - length / 2, z)
     this.ice.add(g, 0xd6e8ff, m)
   }
 
@@ -247,16 +252,23 @@ export function roofSnow(r: RoofShape, thickness: number, seed: number, cover = 
     const v = Math.sin((b - 0.5) * Math.PI)
     const x = (u * r.length) / 2 * (1 + 0.018 * wobble(v * 3, seed + 2))
     const wave = wobble(x * 1.9 + Math.sign(v) * 2, seed)
-    const z = v * r.reach * (cover + Math.abs(v) ** 4 * wave * (cover < 1 ? 0.1 : 0.035))
+    const edge = Math.abs(v)
+    const z = v * r.reach * (cover + Math.abs(v) ** 4 * wave * (cover < 1 ? 0.07 : 0.035))
     const base = -(Math.sqrt(z * z + round * round) - round) * r.slope
     const dome = Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 7)) * Math.sqrt(Math.max(0, 1 - Math.abs(v) ** 5))
-    out.set(x, base - 0.015 + thickness * dome * (1 + 0.22 * wobble(x * 2 + z * 3, seed + 5)), z)
+    // Snow creeps downhill: thin on the ridge, a heavy lip at the eaves that sags over the edge.
+    const creep = 0.78 + 0.5 * THREE.MathUtils.smoothstep(edge, 0.25, 0.85)
+    const sag = cover < 1 ? 0 : 0.075 * THREE.MathUtils.smoothstep(edge, 0.86, 1) * (0.7 + 0.5 * wave)
+    out.set(x, base - 0.015 - sag + thickness * dome * creep * (1 + 0.3 * wobble(x * 2 + z * 3, seed + 5)), z)
   })
 }
 
 export function roofSnowTint(r: RoofShape, thickness: number): Tint {
-  return (_x, y, z, out) => {
+  return (x, y, z, out) => {
     const lift = (y + Math.abs(z) * r.slope) / thickness
     out.copy(SNOW_LOW).lerp(SNOW_LIT, THREE.MathUtils.smoothstep(lift, 0, 0.75))
+    // Bluer down the slope, with soft wind-blown patches: the roof keeps its volume from afar.
+    const down = Math.abs(z) / r.reach
+    out.lerp(SNOW_LOW, 0.5 * down ** 1.5 + 0.12 + 0.12 * wobble(x * 1.7 + z * 2.6, 3))
   }
 }

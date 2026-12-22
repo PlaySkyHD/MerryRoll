@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import type { LoopShape } from '../board/layout'
-import { at, Batch, closeSeam, randomizer, surface, wobble, type Kit } from './villageKit'
+import { closeSeam, randomizer, surface, wobble, type Kit } from './villageKit'
 
-/** Snowy ground with drifts and tracks, firs, shrubs, the frozen pond and the hills behind the village. */
+/** Snowy ground with drifts and tracks, and the frozen pond. */
 
 export interface Spot {
   x: number
@@ -68,6 +68,20 @@ const GRID = { x0: -13, x1: 13, z0: -10.5, z1: 8.5, cols: 92, rows: 66 }
 /** Area covered by the track relief (normal map). */
 const TRACK_AREA = { x0: -10.5, z0: -7.5, w: 21, d: 15.75 }
 
+const LIT = new THREE.Color(0xdbe5fa)
+const MID = new THREE.Color(0x8597c4)
+const DARK = new THREE.Color(0x1a274d)
+
+/** Color of the open snow: bright on the board, night blue towards the rim, softly varied. */
+export function snowTone(x: number, z: number, out: THREE.Color): void {
+  const e = Math.hypot(x / 9.6, (z - 0.3) / 6.4)
+  if (e < 1) out.copy(LIT)
+  else if (e < 1.5) out.copy(LIT).lerp(MID, (e - 1) / 0.5)
+  // Behind the houses the snow stays pale enough to tell the ridges apart.
+  else out.copy(MID).lerp(DARK, Math.min(1, (e - 1.5) / 0.9) * (1 - 0.45 * smoothstep(-z, 6.5, 8)))
+  out.multiplyScalar(0.95 + 0.05 * wobble(x * 0.5 + z * 0.3, 2))
+}
+
 export function groundGeometry(plan: GroundPlan): THREE.BufferGeometry {
   const { cols, rows } = GRID
   // Only the outermost ring of the fine grid reaches out to the horizon.
@@ -81,9 +95,6 @@ export function groundGeometry(plan: GroundPlan): THREE.BufferGeometry {
   const uv = g.getAttribute('uv')
   const uv1 = new Float32Array(pos.count * 2)
   const colors = new Float32Array(pos.count * 3)
-  const lit = new THREE.Color(0xdbe5fa)
-  const mid = new THREE.Color(0x8597c4)
-  const dark = new THREE.Color(0x1a274d)
   const trodden = new THREE.Color(0xa99fae)
   const c = new THREE.Color()
   for (let i = 0; i < pos.count; i++) {
@@ -92,12 +103,9 @@ export function groundGeometry(plan: GroundPlan): THREE.BufferGeometry {
     uv.setXY(i, x / 4, -z / 4)
     uv1[i * 2] = (x - TRACK_AREA.x0) / TRACK_AREA.w
     uv1[i * 2 + 1] = 1 - (z - TRACK_AREA.z0) / TRACK_AREA.d
-    const e = Math.hypot(x / 9.6, (z - 0.3) / 6.4)
-    if (e < 1) c.copy(lit)
-    else if (e < 1.5) c.copy(lit).lerp(mid, (e - 1) / 0.5)
-    else c.copy(mid).lerp(dark, Math.min(1, (e - 1.5) / 0.9))
-    // Broad soft variation, brighter crests on the drifts.
-    c.multiplyScalar(0.95 + 0.05 * wobble(x * 0.5 + z * 0.3, 2) + pos.getY(i) * 0.35)
+    snowTone(x, z, c)
+    // Brighter crests on the drifts.
+    c.multiplyScalar(1 + pos.getY(i) * 0.35)
     for (const [k, path] of PATHS.entries()) {
       const d = pathDistance(x, z, path) + 0.08 * wobble(x + z * 1.7, 3)
       c.lerp(trodden, (k < 3 ? 0.42 : 0.26) * (1 - smoothstep(d, 0.12, 0.62)))
@@ -116,6 +124,32 @@ export function groundGeometry(plan: GroundPlan): THREE.BufferGeometry {
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   return g
 }
+
+/** Melts the lowest snow of `g` into the finished ground: same color, same normal at the seam. */
+export function meltIntoGround(g: THREE.BufferGeometry, ground: THREE.BufferGeometry): void {
+  const p = g.getAttribute('position')
+  const n = g.getAttribute('normal')
+  const c = g.getAttribute('color')
+  const shade = ground.getAttribute('color')
+  const step = { x: (GRID.x1 - GRID.x0) / (GRID.cols - 2), z: (GRID.z1 - GRID.z0) / (GRID.rows - 2) }
+  const v = new THREE.Vector3()
+  for (let i = 0; i < p.count; i++) {
+    const k = 1 - smoothstep(p.getY(i), 0.012, 0.13)
+    const [gx, gz] = [(p.getX(i) - GRID.x0) / step.x + 1, (p.getZ(i) - GRID.z0) / step.z + 1]
+    const [a, b] = [Math.floor(gx), Math.floor(gz)]
+    if (k <= 0 || a < 1 || b < 1 || a >= GRID.cols - 1 || b >= GRID.rows - 1) continue
+    const at = b * (GRID.cols + 1) + a
+    const mix = (j: number) => {
+      const near = lerp(shade.getComponent(at, j), shade.getComponent(at + 1, j), gx - a)
+      const far = lerp(shade.getComponent(at + GRID.cols + 1, j), shade.getComponent(at + GRID.cols + 2, j), gx - a)
+      return lerp(c.getComponent(i, j), lerp(near, far, gz - b), k)
+    }
+    c.setXYZ(i, mix(0), mix(1), mix(2))
+    v.fromBufferAttribute(n, i).lerp(UP, k).normalize()
+    n.setXYZ(i, v.x, v.y, v.z)
+  }
+}
+const UP = new THREE.Vector3(0, 1, 0)
 
 /** Normal map with footprints, trodden snow, sled runners and hare tracks, computed from a small height field. */
 export function trackTexture(sled: readonly Spot[]): THREE.CanvasTexture {
@@ -239,79 +273,6 @@ export function trackTexture(sled: readonly Spot[]): THREE.CanvasTexture {
   return tex
 }
 
-const NEEDLE_DARK = new THREE.Color(0x0f3a26)
-const NEEDLE_TIP = new THREE.Color(0x2f7a4c)
-
-/**
- * One fir in a single geometry: drooping, lobed skirts of branches, each with a
- * soft cushion of snow that follows the branches and leaves green tips free.
- */
-export function firGeometry(tiers: number, seed: number): THREE.BufferGeometry {
-  const batch = new Batch('faces', 1.4)
-  batch.add(new THREE.CylinderGeometry(0.08, 0.12, 0.4, 6).translate(0, 0.2, 0), 0x4a2f22)
-  const height = 2.35
-  const rnd = randomizer(seed * 7 + 3)
-  for (let t = 0; t < tiers; t++) {
-    const f = t / tiers
-    const R = 0.86 * (1 - f) ** 0.85 + 0.1
-    const top = lerp(1.15, height, (t + 0.35) / (tiers - 0.65))
-    const drop = lerp(0.98, 0.66, f)
-    const lobes = Math.max(5, 8 - t)
-    const cols = lobes * 4
-    const turn = seed + t * 1.3
-    // Every branch has its own length and its own load of snow.
-    const branch = Array.from({ length: lobes }, () => 0.86 + rnd() * 0.28)
-    const load = Array.from({ length: lobes }, () => 0.72 + rnd() * 0.3)
-    const pick = (list: number[], u: number) => list[Math.round(u * lobes) % lobes]!
-    const shape = (u: number, s: number, lift: number, out: THREE.Vector3) => {
-      const a = u * Math.PI * 2
-      const wave = Math.cos(lobes * a)
-      const tip = wave > 0.99 ? 1 : wave < -0.99 ? -1 : 0.45 + 0.5 * wave // rounded tips, narrow notches
-      const long = 1 + (pick(branch, u) - 1) * Math.max(0, tip)
-      const r = R * s ** 0.82 * (1 + 0.17 * s * s * tip) * lerp(1, long, s)
-      const y = top - drop * s ** 1.15 - 0.1 * s ** 3 * tip * (R + 0.3) * long + 0.09 * s * (0.5 + 0.5 * tip) * R + lift
-      out.set(Math.sin(a + turn) * r, y, Math.cos(a + turn) * r)
-    }
-    const green = surface(cols, 2, (u, v, out) => shape(u, v ** 0.8, 0, out))
-    batch.add(closeSeam(green, cols), (x, _y, z, out) => out.copy(NEEDLE_DARK).lerp(NEEDLE_TIP, smoothstep(Math.hypot(x, z) / R, 0.55, 1.15)))
-    const rows = [0, 0.42, 0.84, 0.87]
-    const snow = surface(cols, rows.length - 1, (u, v, out) => {
-      const i = Math.round(v * (rows.length - 1))
-      // Long tongues on the branches, short ones between them.
-      const tip = Math.sqrt(0.5 + 0.5 * Math.cos(lobes * u * Math.PI * 2))
-      const reach = lerp(0.6, pick(load, u) * 1.1, tip)
-      const s = Math.min(0.95, rows[i]! * (i > 1 ? reach : 1))
-      shape(u, s, [0.05, 0.09, 0.075, -0.02][i]! * (0.6 + 0.5 * R), out)
-    })
-    batch.add(closeSeam(snow, cols), (x, _y, z, out) => out.set(0xf4f7ff).lerp(SNOW_RIM, smoothstep(Math.hypot(x, z) / R, 0.6, 0.98)))
-  }
-  return batch.build()
-}
-const SNOW_RIM = new THREE.Color(0xbccbee)
-
-/** Low evergreen shrub under a cap of snow, with a few red berries. */
-export function shrub(k: Kit, x: number, y: number, z: number, size: number, seed: number) {
-  const rnd = randomizer(seed * 13 + 1)
-  const m = at(x, y, z, rnd() * 6, size)
-  for (let i = 0; i < 4; i++) {
-    const a = i * 1.6 + rnd()
-    const d = i ? 0.2 : 0
-    const r = 0.2 + rnd() * 0.07
-    const bx = Math.sin(a) * d
-    const bz = Math.cos(a) * d
-    k.paint.add(
-      new THREE.IcosahedronGeometry(r, 1).scale(1, 0.85, 1).translate(bx, 0.15, bz),
-      (_x, py, _z, out) => out.copy(NEEDLE_DARK).lerp(NEEDLE_TIP, smoothstep(py, 0, 0.35)),
-      m,
-    )
-    k.heap(r * 1.6, r * 0.62, r * 1.6, bx, 0.17 + r * 0.36, bz, m, seed + i, 10)
-    for (const o of [-0.9, 0, 0.8]) {
-      const berry = new THREE.OctahedronGeometry(0.028).translate(bx + Math.sin(a + o) * r, 0.17 + 0.03 * o, bz + Math.cos(a + o) * r)
-      k.paint.add(berry, 0xc22532, m)
-    }
-  }
-}
-
 /** Frozen pond with skating marks inside a soft bank of snow. */
 export function buildPond(k: Kit) {
   const seg = 40
@@ -346,29 +307,3 @@ export function buildPond(k: Kit) {
   }
 }
 
-/** Rolling hills with dark forest edges; mostly swallowed by the fog. */
-export function hillsGeometry(): THREE.BufferGeometry {
-  const batch = new Batch('top', 0.12)
-  const crest = (x: number, row: number) => 1.9 + row * 1.5 + 1.2 * Math.sin(x * 0.19 + row * 2) + 0.7 * Math.sin(x * 0.43 + row)
-  const rnd = randomizer(21)
-  for (const row of [0, 1]) {
-    const z = -17 - row * 6
-    batch.add(
-      surface(40, 6, (u, v, out) => {
-        const x = (u - 0.5) * 64
-        const s = Math.sin((v * Math.PI) / 2)
-        out.set(x, crest(x, row) * (s === 0 ? 1 : Math.cos((v * Math.PI) / 2) ** 0.8), z + s * 4.5)
-      }),
-      row ? 0x7f90c0 : 0x9aaad6,
-    )
-    for (let i = 0; i < 46; i++) {
-      const x = (rnd() - 0.5) * 56
-      const h = 0.8 + rnd() * 0.9
-      const d = rnd()
-      const y = crest(x, row) * Math.cos((d * 0.6 * Math.PI) / 2) ** 0.8 - 0.3
-      const cone = new THREE.ConeGeometry(h * 0.33, h, 6, 1, true).translate(x, y + h / 2, z + Math.sin((d * 0.6 * Math.PI) / 2) * 4.5)
-      batch.add(cone, (_x, cy, _z, out) => out.set(cy > y + h * 0.75 ? 0xa8b8dc : 0x1f4a3c))
-    }
-  }
-  return batch.build()
-}

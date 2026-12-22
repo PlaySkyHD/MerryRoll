@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { at, heapGeometry, point, randomizer, snowTint, surface, wobble, type Kit } from './villageKit'
+import { mound } from './villageDrifts'
+import { at, heapGeometry, point, randomizer, surface, wobble, type Kit } from './villageKit'
 
 /** Low decoration: market stalls, fire basket, sleigh, woodpile, benches and fences. */
 
@@ -55,12 +56,18 @@ export function buildStall(k: Kit, s: StallSpec, seed: number) {
   k.box(1.5, 0.05, 0.56, 0, top - 0.02, 0.32, 0xd09a62, m)
   k.box(1.5, 0.07, 0.03, 0, top - 0.05, 0.61, TIMBER, m)
   // Fir garland along the counter.
-  for (let i = 0; i < 15; i++) {
-    const x = (i / 14 - 0.5) * 1.42
-    const y = top - 0.1 - 0.07 * Math.abs(Math.sin((i / 14) * Math.PI * 3))
-    k.paint.add(new THREE.IcosahedronGeometry(0.055).translate(x, y, 0.63), i % 2 ? 0x2c6b3c : 0x3c8a4a, m)
-    if (i % 5 === 2) k.paint.add(new THREE.SphereGeometry(0.035, 6, 5).translate(x, y - 0.04, 0.675), i % 2 ? 0xe0a526 : 0xc22532, m)
+  for (let i = 0; i < 46; i++) {
+    const u = i / 45
+    const x = (u - 0.5) * 1.42
+    const y = top - 0.1 - 0.07 * Math.abs(Math.sin(u * Math.PI * 3))
+    // Twigs sticking out in all directions around the string.
+    const twig = new THREE.ConeGeometry(0.022, 0.13, 4, 1, true).translate(0, 0.05, 0).rotateX(0.5 + rnd() * 0.9).rotateZ(i * 2.4)
+    k.paint.add(twig.translate(x, y, 0.625), [0x1f5a33, 0x2f7a44, 0x4a9a58][i % 3]!, m)
+    if (i % 15 === 7) k.paint.add(new THREE.SphereGeometry(0.036, 8, 6).translate(x, y - 0.045, 0.675), i % 2 ? 0xe0a526 : 0xc22532, m)
   }
+
+  // A lamp under the awning lights the goods.
+  k.glows.push({ position: point(m, 0, 1.18, 0.2), reach: 1.5, power: 1.7 })
 
   // Awning: sagging cloth in stripes, hanging over the front as rounded scallops.
   const stripes = 10
@@ -135,10 +142,18 @@ export function buildStall(k: Kit, s: StallSpec, seed: number) {
   }
   // Barrel and a snow bank beside the stall.
   const side = s.x < 0 ? -1 : 1
-  k.paint.add(new THREE.CylinderGeometry(0.15, 0.13, 0.36, 12).translate(side * 0.92, 0.18, 0.1), 0x9b6238, m)
-  for (const y of [0.09, 0.28]) k.paint.add(new THREE.CylinderGeometry(0.155, 0.155, 0.03, 12, 1, true).translate(side * 0.92, y, 0.1), 0x3a3a42, m)
+  // Bellied staves in alternating tones between iron hoops.
+  const belly = (y: number) => 0.126 + 0.032 * Math.sin((y / 0.36) * Math.PI)
+  for (let i = 0; i < 12; i++) {
+    const stave = surface(1, 4, (u, v, out) => {
+      const a = ((i + u) / 12) * Math.PI * 2
+      const y = 0.36 * (1 - v)
+      out.set(side * 0.92 + Math.sin(a) * belly(y), y, 0.1 + Math.cos(a) * belly(y))
+    })
+    k.paint.add(stave, new THREE.Color(0x9b6238).multiplyScalar([1, 0.82, 1.1][i % 3]!), m)
+  }
+  for (const y of [0.07, 0.29]) k.paint.add(new THREE.CylinderGeometry(belly(y) + 0.007, belly(y) + 0.007, 0.032, 14, 1, true).translate(side * 0.92, y, 0.1), 0x3a3a42, m)
   k.heap(0.33, 0.12, 0.33, side * 0.92, 0.35, 0.1, m, seed, 10)
-  k.heap(1.7, 0.09, 0.35, 0, 0, -0.4, m, seed + 1, 14)
 
   k.swag(point(m, -0.84, 1.17, 0.7), point(m, 0, 1.17, 0.72), 0.05, 0.17)
   k.swag(point(m, 0, 1.17, 0.72), point(m, 0.84, 1.17, 0.7), 0.05, 0.17)
@@ -159,10 +174,23 @@ const lerp = THREE.MathUtils.lerp
 
 /** Log lying along x with light cut faces and snow on top. */
 function log(k: Kit, m: THREE.Matrix4, x: number, y: number, z: number, length: number, r: number, snow = false) {
-  k.paint.add(new THREE.CylinderGeometry(r, r, length, 9, 1, true).rotateZ(Math.PI / 2).translate(x, y, z), BARK, m)
+  const tone = 0.85 + 0.3 * Math.abs(Math.sin(x * 7 + y * 31 + z * 17))
+  k.paint.add(new THREE.CylinderGeometry(r, r, length, 11, 1, true).rotateZ(Math.PI / 2).translate(x, y, z), new THREE.Color(BARK).multiplyScalar(tone), m)
   for (const s of [-1, 1]) {
-    k.paint.add(new THREE.CircleGeometry(r, 9).rotateY((s * Math.PI) / 2).translate(x + (s * length) / 2, y, z), CUT, m)
-    k.paint.add(new THREE.CircleGeometry(r * 0.45, 7).rotateY((s * Math.PI) / 2).translate(x + s * (length / 2 + 0.003), y, z), 0xb98350, m)
+    // Bark rim, pale wood, darker heart.
+    const cut = new THREE.RingGeometry(0.001, r, 11, 3)
+    const p = cut.getAttribute('position')
+    const ring = (px: number, py: number) => Math.hypot(px, py) / r
+    const tones = Array.from({ length: p.count }, (_, i) => ring(p.getX(i), p.getY(i)))
+    let i = 0
+    k.paint.add(
+      cut.rotateY((s * Math.PI) / 2).translate(x + (s * length) / 2, y, z),
+      (_x, _y, _z, out) => {
+        const t = tones[i++]!
+        out.set(t > 0.95 ? 0x7a5234 : t > 0.5 ? CUT : t > 0.2 ? 0xc58f58 : 0xa06a3c).multiplyScalar(0.9 + 0.2 * (tone - 0.85))
+      },
+      m,
+    )
   }
   if (snow) k.heap(length * 0.92, r * 0.75, r * 1.7, x, y + r * 0.6, z, m, x + z, 10)
 }
@@ -213,6 +241,15 @@ export function buildSleigh(k: Kit, x: number, y: number, z: number, yaw: number
   for (let i = 0; i < 5; i++) k.box(0.115, 0.035, 1.16, (i - 2) * 0.122, 0.28, -0.05, PLANKS[i % 3]!, m)
   k.box(0.62, 0.32, 0.04, 0, 0.46, -0.64, 0xb5452f, m, -0.2)
   k.box(0.5, 0.04, 0.04, 0, 0.5, 0.72, wood, m)
+  // Woollen blanket over the side, with stripes and a fringe.
+  for (let i = 0; i < 5; i++) {
+    const cloth = surface(1, 6, (u, v, out) => {
+      const over = v * 0.62
+      const x = over < 0.2 ? -0.16 - over : -0.36 - 0.012 * Math.sin(i * 2 + v * 6)
+      out.set(x, over < 0.2 ? 0.475 + 0.02 * Math.sin(v * 9) : 0.475 - (over - 0.2) * 0.62, -0.02 + (i + u - 2.5) * 0.085)
+    })
+    k.paint.add(cloth, [0x2c5a44, 0xf0e2c6, 0xb5302f, 0xf0e2c6, 0x2c5a44][i]!, m)
+  }
   // Load.
   const sack = (sx: number, sz: number, size: number, tint: number) => {
     k.paint.add(heapGeometry(size, size * 1.15, size * 0.95, sx * 7 + 2, 12, 0.9).translate(sx, 0.29, sz), tint, m)
@@ -245,25 +282,57 @@ export function buildWoodpile(k: Kit, x: number, y: number, z: number, yaw: numb
     }
   }
   for (const s of [-1, 1]) k.box(0.06, 0.74, 0.06, s * 0.6, 0.36, 0, TIMBER, m)
-  k.heap(1.26, 0.17, 0.52, 0, 0.55, 0, m, 8, 16)
+  k.heap(1.3, 0.2, 0.56, 0, 0.55, 0, m, 8, 20)
+  // Snow blown against the stack, kindling leaning on it.
+  mound(k.drift, m, 0.02, -0.22, 1.75, 0.2, 0.8, 5)
+  mound(k.drift, m, 0, 0.2, 1.5, 0.05, 0.36, 9)
+  for (const [px, tilt] of [[0.4, 0.12], [0.49, -0.08], [0.31, 0.05]] as const) k.rod(V(px, 0, 0.37), V(px + tilt, 0.42, 0.26), 0.017, 0x7a5234, m, 5)
 }
 
-/** Rustic fence along a line of posts, with snow on posts and rails. */
+/** Rustic fence along a line of posts: round posts, split rails that sag a little, snow on both. */
 export function buildFence(k: Kit, points: readonly THREE.Vector3[]) {
+  const rnd = randomizer(Math.round(points[0]!.x * 10) + 90)
   points.forEach((p, i) => {
     const m = at(p.x, p.y, p.z, i)
-    k.box(0.09, 0.5, 0.09, 0, 0.22, 0, 0x7a4e35, m)
-    k.heap(0.15, 0.1, 0.15, 0, 0.46, 0, m, i + 2, 8)
+    const [lx, lz] = [(rnd() - 0.5) * 0.06, (rnd() - 0.5) * 0.05]
+    const head = 0.44 + rnd() * 0.07
+    const wood = new THREE.Color(0x7a4e35).multiplyScalar(0.85 + rnd() * 0.3)
+    k.paint.add(new THREE.CylinderGeometry(0.047, 0.056, head + 0.05, 8, 3).translate(0, head / 2 - 0.025, 0).applyMatrix4(new THREE.Matrix4().makeShear(0, 0, lx, lz, 0, 0)), wood, m)
+    k.heap(0.16, 0.11, 0.16, lx * head * 0.5, head - 0.02, lz * head * 0.5, m, i + 2, 9)
+    mound(k.drift, m, 0, 0, 0.42, 0.09, 0.38, i + 7)
     const q = points[i + 1]
     if (!q) return
-    for (const h of [0.2, 0.36]) {
-      const a = V(p.x, p.y + h, p.z)
-      const b = V(q.x, q.y + h + 0.02 * (i % 2), q.z)
-      k.beam(a, b, 0.05, 0x8d5d40)
+    const yaw = Math.atan2(-(q.z - p.z), q.x - p.x)
+    const length = Math.hypot(q.x - p.x, q.z - p.z)
+    for (const h of [0.19, 0.35]) {
+      const [a, b, sag] = [h + (rnd() - 0.5) * 0.04, h + (rnd() - 0.5) * 0.04, 0.012 + rnd() * 0.02]
+      const along = (u: number) => lerp(p.y + a, q.y + b, u) - 4 * sag * u * (1 - u)
+      const rail = at(p.x, 0, p.z, yaw)
+      const tone = new THREE.Color(0x8d5d40).multiplyScalar(0.85 + rnd() * 0.3)
+      const seg = 6
+      k.paint.add(
+        surface(6, seg, (u, v, out) => {
+          const t = v * 1.08 - 0.04
+          const c = -u * Math.PI * 2
+          const r = 0.03 * (1 + 0.12 * Math.sin(v * 9 + h * 20))
+          out.set(t * length, along(t) + Math.cos(c) * r, 0.045 + Math.sin(c) * r * 0.8)
+        }),
+        (_x, y, _z, out) => out.copy(tone).multiplyScalar(y > p.y + h ? 1.05 : 0.8),
+        rail,
+      )
+      // Snow in patches, thicker on the upper rail.
+      const [from, to] = h > 0.3 ? [0.08, 0.94] : [0.15 + rnd() * 0.2, 0.6 + rnd() * 0.25]
+      const thick = h > 0.3 ? 0.062 : 0.035
+      k.snow.add(
+        surface(4, 10, (u, v, out) => {
+          const t = lerp(from, to, v)
+          const c = (0.5 - u) * Math.PI
+          const load = Math.sqrt(Math.sin(Math.PI * (0.03 + 0.94 * v))) * (0.8 + 0.3 * wobble(t * 9, i + h))
+          out.set(t * length, along(t) + 0.018 + Math.cos(c) * thick * load, 0.045 + Math.sin(c) * 0.045 * load)
+        }),
+        (_x, y, _z, out) => out.set(y > p.y + h + 0.03 ? 0xf6f8ff : 0xb4c4ea),
+        rail,
+      )
     }
-    const mid = p.clone().lerp(q, 0.5)
-    const len = p.distanceTo(q) * 0.8
-    const tilt = at(mid.x, mid.y + 0.38, mid.z, Math.atan2(-(q.z - p.z), q.x - p.x))
-    k.snow.add(heapGeometry(len, 0.055, 0.08, i + 3, 8), snowTint(0, 0.055), tilt)
   })
 }

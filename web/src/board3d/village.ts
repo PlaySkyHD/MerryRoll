@@ -1,13 +1,18 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { LoopShape } from '../board/layout'
 import type { Materials } from './materials'
 import { createHalos, createLightPools } from './glow'
 import { paintTexture } from './textures'
-import { Kit, randomizer } from './villageKit'
-import { HOUSES } from './houses'
+import { at, Kit, randomizer } from './villageKit'
+import { LightBake, poolGlows } from './villageBake'
+import { bankSnow } from './villageDrifts'
+import { addBush, FIR_SHAPES, firCore, firFoliage, Foliage } from './villageFoliage'
+import { buildHamlet, createSky, landAt, landGeometry, plantForest } from './villageLand'
+import { HOUSES, houseYaw } from './houses'
 import { createDoors } from './villageDoors'
-import { buildChurch, buildHouse, buildLantern, glassTexture } from './villageHouses'
-import { buildPond, firGeometry, groundGeometry, groundHeight, hillsGeometry, POND, shrub, trackTexture, type GroundPlan, type Spot } from './villageNature'
+import { buildChurch, buildHouse, buildLantern, CHURCH_NAVE, CHURCH_TOWER, churchYaw, glassTexture, houseFootprint } from './villageHouses'
+import { buildPond, groundGeometry, groundHeight, meltIntoGround, POND, trackTexture, type GroundPlan, type Spot } from './villageNature'
 import { WORKPLACE } from './woodcutter'
 import { createResidents, type Residents } from './residents'
 import { buildBench, buildFence, buildFireplace, buildSleigh, buildStall, buildWoodpile, type StallSpec } from './villageProps'
@@ -52,9 +57,12 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
       { x: WOODPILE.x, z: WOODPILE.z, r: 0.55 },
       { x: FIRE.x, z: FIRE.z, r: 0.42, strength: 0.4 },
       ...FIRS.map((f) => ({ x: f.x, z: f.z, r: 0.6 * f.scale })),
+      ...SHRUBS.map((s) => ({ x: s.x, z: s.z, r: 0.38 * s.size, strength: 0.45 })),
     ],
   }
   const height = (x: number, z: number) => groundHeight(x, z, plan)
+  /** Trees at the back stand on the first ridge. */
+  const footing = (x: number, z: number) => Math.max(height(x, z), landAt(x, z).y)
 
   HOUSES.forEach((h, i) => buildHouse(kit, h, i + 1))
   buildChurch(kit, CHURCH)
@@ -66,8 +74,62 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   buildSleigh(kit, SLEIGH.x, height(SLEIGH.x, SLEIGH.z), SLEIGH.z, SLEIGH.yaw, 0.92)
   buildWoodpile(kit, WOODPILE.x, height(WOODPILE.x, WOODPILE.z), WOODPILE.z, WOODPILE.yaw)
   for (const line of FENCES) buildFence(kit, line.map((p) => new THREE.Vector3(p.x, height(p.x, p.z), p.z)))
-  SHRUBS.forEach((s, i) => shrub(kit, s.x, height(s.x, s.z) - 0.02, s.z, s.size, i + 1))
   for (const s of SWAGS) kit.swag(new THREE.Vector3(...s[0]), new THREE.Vector3(...s[1]), s[2])
+
+  // Firs: three shapes, instanced. The dark core alone casts the shadow.
+  const needles = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 })
+  const rnd = randomizer(7)
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const tone = new THREE.Color()
+  const cores = new THREE.InstancedMesh(firCore(), needles, FIRS.length)
+  const slim = new THREE.Matrix4()
+  let planted = 0
+  FIR_SHAPES.forEach((shape, s) => {
+    const places = FIRS.filter((_, i) => i % FIR_SHAPES.length === s)
+    const firs = new THREE.InstancedMesh(firFoliage(shape), needles, places.length)
+    places.forEach((f, i) => {
+      // The thinned-out back of the crown stays turned away from the players.
+      const yaw = Math.atan2(-f.x, 17 - f.z) + (rnd() - 0.5) * 1.1
+      q.setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.09, yaw, (rnd() - 0.5) * 0.12))
+      const wide = 0.94 + rnd() * 0.2
+      const tall = 0.93 + rnd() * 0.17
+      m.compose(new THREE.Vector3(f.x, footing(f.x, f.z) - 0.03, f.z), q, new THREE.Vector3(wide, tall, wide).multiplyScalar(f.scale))
+      firs.setMatrixAt(i, m)
+      cores.setMatrixAt(planted, slim.makeScale(shape.radius, 1, shape.radius).premultiply(m))
+      const v = 0.86 + rnd() * 0.2
+      firs.setColorAt(i, tone.setRGB(v * (0.94 + rnd() * 0.12), v, v * (0.94 + rnd() * 0.12)))
+      cores.setColorAt(planted++, tone.setRGB(1, 1, 1))
+    })
+    firs.receiveShadow = true
+    firs.name = 'firs'
+    group.add(firs)
+  })
+  cores.castShadow = cores.receiveShadow = true
+  cores.name = 'fir-cores'
+
+  const greens = new Foliage()
+  SHRUBS.forEach((s, i) => addBush(greens, s.x, height(s.x, s.z) - 0.02, s.z, s.size, i + 1))
+  plantForest(greens)
+  buildHamlet(greens, kit)
+  const foliage = new THREE.Mesh(greens.build(), needles)
+  foliage.name = 'bushes-and-forest'
+  foliage.receiveShadow = true
+
+  // Snow on the ground beside the walls shares a mesh with the land behind the village.
+  HOUSES.forEach((h, i) => bankSnow(kit.drift, at(h.x, 0, h.z, houseYaw(h), h.scale), houseFootprint(h), i + 3))
+  bankSnow(kit.drift, at(CHURCH.x, 0, CHURCH.z, churchYaw(CHURCH), CHURCH.scale), CHURCH_NAVE, 11)
+  bankSnow(kit.drift, at(CHURCH.x, 0, CHURCH.z, churchYaw(CHURCH), CHURCH.scale), CHURCH_TOWER, 12)
+  const drifts = kit.drift.build()
+
+  // Bake occlusion and warm light into the vertex colors of everything that stands still.
+  const [paintGeo, snowGeo, groundGeo] = [kit.paint.build(), kit.snow.build(), groundGeometry(plan)]
+  const bake = new LightBake([paintGeo, snowGeo, ...coreBlockers(cores)], [...kit.glows, ...poolGlows(kit.pools)])
+  bake.apply(paintGeo)
+  bake.apply(snowGeo, 0.9, 0.9, 0.8)
+  bake.apply(groundGeo, 0.85, 0.9, 0)
+  bake.apply(drifts, 0.5, 1.8, 0.5)
+  meltIntoGround(drifts, groundGeo)
 
   // Ground: the shared snow material plus the relief of paths, footprints and sled runners.
   const groundMat = mats.ground.clone()
@@ -75,47 +137,28 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   groundMat.customProgramCacheKey = mats.ground.customProgramCacheKey
   groundMat.normalMap = trackTexture(SLED_TRACK)
   groundMat.normalScale.set(0.9, 0.9)
-  const ground = new THREE.Mesh(groundGeometry(plan), groundMat)
+  const ground = new THREE.Mesh(groundGeo, groundMat)
   ground.name = 'ground'
   ground.receiveShadow = true
+  const hills = new THREE.Mesh(mergeGeometries([landGeometry(), drifts])!, mats.ground)
+  hills.name = 'hills-and-drifts'
+  hills.receiveShadow = true
 
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, map: grainTexture(), roughness: 0.82, metalness: 0 })
   const ice = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0, emissive: 0x16283f, emissiveIntensity: 0.5 })
   const glass = new THREE.MeshBasicMaterial({ map: glassTexture(), vertexColors: true, toneMapped: false })
-  const lamp = kit.lamp.mesh(mats.lamp, 'lamps', false)
-  const hills = new THREE.Mesh(hillsGeometry(), mats.ground)
-  hills.name = 'hills'
   group.add(
     ground,
     hills,
-    kit.paint.mesh(paint, 'village-paint'),
-    kit.snow.mesh(mats.ground, 'village-snow'),
+    solid(paintGeo, paint, 'village-paint'),
+    solid(snowGeo, mats.ground, 'village-snow'),
     kit.ice.mesh(ice, 'village-ice', false),
     kit.glass.mesh(glass, 'village-windows', false),
-    lamp,
+    kit.lamp.mesh(mats.lamp, 'lamps', false),
+    cores,
+    foliage,
+    createSky(),
   )
-
-  // Firs: two shapes, instanced.
-  const needles = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })
-  const rnd = randomizer(7)
-  const m = new THREE.Matrix4()
-  const q = new THREE.Quaternion()
-  const tone = new THREE.Color()
-  for (const shape of [0, 1]) {
-    const places = FIRS.filter((_, i) => i % 2 === shape)
-    const firs = new THREE.InstancedMesh(firGeometry(shape ? 4 : 5, shape + 3), needles, places.length)
-    places.forEach((f, i) => {
-      q.setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.06, rnd() * 6, (rnd() - 0.5) * 0.06))
-      const wide = 0.92 + rnd() * 0.2
-      m.compose(new THREE.Vector3(f.x, height(f.x, f.z) - 0.03, f.z), q, new THREE.Vector3(wide, 1, wide).multiplyScalar(f.scale))
-      firs.setMatrixAt(i, m)
-      const v = 0.9 + rnd() * 0.18
-      firs.setColorAt(i, tone.setRGB(v, v, v))
-    })
-    firs.castShadow = firs.receiveShadow = true
-    firs.name = 'firs'
-    group.add(firs)
-  }
 
   const bulbs = createBulbs(kit.bulbs, mats.bulbs)
   for (const p of kit.bulbs) kit.halos.push({ position: p, color: 0x6a4720, size: 0.42 })
@@ -165,6 +208,22 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
       }
     },
   }
+}
+
+function solid(g: THREE.BufferGeometry, material: THREE.Material, name: string): THREE.Mesh {
+  const mesh = new THREE.Mesh(g, material)
+  mesh.name = name
+  mesh.castShadow = mesh.receiveShadow = true
+  return mesh
+}
+
+/** Firs as cones, coarse stand-ins for the occlusion bake. */
+function coreBlockers(cores: THREE.InstancedMesh): THREE.BufferGeometry[] {
+  const m = new THREE.Matrix4()
+  return Array.from({ length: cores.count }, (_, i) => {
+    cores.getMatrixAt(i, m)
+    return new THREE.ConeGeometry(0.8, 2.1, 8, 1, true).translate(0, 1.3, 0).applyMatrix4(m)
+  })
 }
 
 /** Moment shown with reduced motion (plumes spread out evenly at any time). */
