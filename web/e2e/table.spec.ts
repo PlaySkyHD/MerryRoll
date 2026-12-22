@@ -351,6 +351,11 @@ test.describe('iPad table', () => {
     const soundBtn = page.locator('.sound-btn')
     await expect(soundBtn).toHaveText('Ton an')
     await soundBtn.click()
+    // TU-25: the carols have their own switch; the whole panel is visible.
+    const music = page.getByRole('checkbox', { name: 'Weihnachtsmusik' })
+    await expect(music).toBeChecked()
+    await music.uncheck()
+    expect((await page.getByRole('dialog', { name: 'Ton' }).boundingBox())!.height).toBeGreaterThan(250)
     await page.getByRole('dialog', { name: 'Ton' }).getByRole('button', { name: 'Ton aus', exact: true }).click()
     await expect(soundBtn).toHaveText('Ton aus')
     await btn(page, 'Fertig').click()
@@ -360,6 +365,7 @@ test.describe('iPad table', () => {
     await expect(board(page)).toHaveAttribute('data-phase', 'ResolveField')
     await expect(page.locator('.field .t-title')).toHaveText(panelText!)
     await expect(page.locator('.sound-btn')).toHaveText('Ton aus')
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('merryroll.sound.board')!).music)).toBe(false)
     // The first view after a reload is silent.
     expect(await soundLog()).toEqual([])
 

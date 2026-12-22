@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardView, PlayerView } from '../types/views'
+import type { Mood } from './mood'
 import { ROLL_TIMING_3D, ROLL_TIMING_SHORT, type SoundId } from './cues'
 import { BoardSoundDirector, PhoneSoundDirector } from './director'
 import { isSoundTestMode, RecordingOutput } from './output'
@@ -15,6 +16,10 @@ class MockOutput implements SoundOutput {
   apply() {}
   play(sound: SoundId, at = 0) {
     this.played.push({ sound, at })
+  }
+  moods: (Mood | null)[] = []
+  setMood(mood: Mood | null) {
+    this.moods.push(mood)
   }
   cancelScheduled() {
     this.cancelled++
@@ -131,7 +136,7 @@ describe('test mode (TU-10)', () => {
   it('records nothing while muted', () => {
     const log: { sound: SoundId; at: number }[] = []
     const out = new RecordingOutput(log)
-    out.apply({ enabled: false, volume: 0.7, ambient: false })
+    out.apply({ enabled: false, volume: 0.7, ambient: false, music: false, musicVolume: 0 })
     out.play('finale')
     expect(log).toEqual([])
   })

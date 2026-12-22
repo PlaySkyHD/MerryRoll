@@ -5,6 +5,7 @@
  */
 import type { BoardView, PlayerView } from '../types/views'
 import { boardCues, phoneCues, type BoardSound, type RollTiming } from './cues'
+import { moodFor } from './mood'
 import type { SoundOutput } from './output'
 
 const FIELD_SOUNDS: ReadonlySet<BoardSound> = new Set(['fieldStar', 'fieldQuestion', 'fieldAction', 'fieldElf', 'fieldSnow'])
@@ -21,10 +22,11 @@ export class BoardSoundDirector {
   ) {}
 
   onView(view: BoardView): void {
+    this.output.setMood(moodFor(view))
     const cues = boardCues(this.prev, view, this.timing())
     this.prev = view
     for (const c of cues) {
-      this.output.play(c.sound, c.at, c.gain)
+      this.output.play(c.sound, c.at, c.gain, c.pitch)
       if (FIELD_SOUNDS.has(c.sound) && c.at > 0) this.pendingField = { sound: c.sound, dueMs: this.clock() + c.at * 1000 }
     }
   }

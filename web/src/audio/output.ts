@@ -9,6 +9,8 @@
  * Nothing here runs in the render loop; playing a cue is one buffer source.
  */
 import type { SoundId } from './cues'
+import type { Mood } from './mood'
+import { MusicPlayer } from './music'
 import type { SoundSettings } from './settings'
 import { renderAmbient, renderImpulse, renderSound } from './synth'
 
@@ -20,8 +22,10 @@ export interface SoundOutput {
   /** Render the given sounds ahead of time, spread over idle timer tasks. */
   prewarm(ids: readonly SoundId[]): void
   apply(settings: SoundSettings): void
-  /** Plays `sound` in `at` seconds at `gain` (0–1, default 1). Dropped silently while muted or not yet unlocked. */
-  play(sound: SoundId, at?: number, gain?: number): void
+  /** Plays `sound` in `at` seconds at `gain` (0–1, default 1), transposed by `pitch` semitones. Dropped silently while muted or not yet unlocked. */
+  play(sound: SoundId, at?: number, gain?: number, pitch?: number): void
+  /** Background music for the moment; `null` = silence. */
+  setMood(mood: Mood | null): void
   /** Stops sounds that are scheduled but have not started yet. */
   cancelScheduled(): void
 }
@@ -51,6 +55,7 @@ export class RecordingOutput implements SoundOutput {
   play(sound: SoundId, at = 0, gain = 1) {
     if (this.enabled) this.log.push(gain === 1 ? { sound, at } : { sound, at, gain })
   }
+  setMood() {}
   cancelScheduled() {}
 }
 
@@ -58,6 +63,26 @@ export class RecordingOutput implements SoundOutput {
 const RENDER_RATE = 32000
 const REVERB_SEND = 0.22
 const AMBIENT_LEVEL = 0.12
+/** Music level at full music volume, relative to the effects. */
+const MUSIC_LEVEL = 0.9
+/** Effects that take the stage: the music steps back for so many seconds. */
+const DUCK: Partial<Record<SoundId, number>> = {
+  sixBonus: 1.2,
+  fieldStar: 1.2,
+  fieldQuestion: 1.2,
+  fieldAction: 1.4,
+  fieldElf: 1.2,
+  fieldSnow: 1.6,
+  minigameIntro: 2.4,
+  timeUp: 2.2,
+  reveal: 2.8,
+  lights: 2.4,
+  giftsStart: 2.8,
+  giftOpened: 1.6,
+  finale: 5.4,
+}
+/** Physical sounds never repeat exactly: slight random pitch. Never for submissions or results (TU-09). */
+const VARIED: ReadonlySet<SoundId> = new Set<SoundId>(['dieLand', 'dieTap', 'skill.bounce', 'skill.splat', 'skill.bump', 'skill.clink', 'skill.whoosh'])
 
 type AudioCtor = typeof AudioContext
 
@@ -69,7 +94,9 @@ export class WebAudioOutput implements SoundOutput {
   private ambientSource: AudioBufferSourceNode | null = null
   private ambientBuffer: AudioBuffer | null = null
   private primed = false
-  private settings: SoundSettings = { enabled: false, volume: 0, ambient: false }
+  private settings: SoundSettings = { enabled: false, volume: 0, ambient: false, music: false, musicVolume: 0 }
+  private music: MusicPlayer | null = null
+  private mood: Mood | null = null
   private readonly pcm = new Map<SoundId, Float32Array>()
   private readonly buffers = new Map<SoundId, AudioBuffer>()
   private readonly scheduled = new Set<AudioBufferSourceNode>()
@@ -136,14 +163,24 @@ export class WebAudioOutput implements SoundOutput {
     }
     if (!settings.enabled) this.cancelScheduled()
     this.syncAmbient()
+    this.syncMusic()
   }
 
-  play(sound: SoundId, at = 0, gain = 1): void {
+  setMood(mood: Mood | null): void {
+    this.mood = mood
+    this.syncMusic()
+  }
+
+  play(sound: SoundId, at = 0, gain = 1, pitch = 0): void {
     const ctx = this.ctx
     if (!ctx || !this.bus || !this.settings.enabled || ctx.state !== 'running' || gain <= 0) return
     try {
       const src = ctx.createBufferSource()
       src.buffer = this.buffer(ctx, sound)
+      const cents = pitch * 100 + (VARIED.has(sound) ? (Math.random() - 0.5) * 120 : 0)
+      if (cents) src.playbackRate.value = 2 ** (cents / 1200)
+      const duck = DUCK[sound]
+      if (duck) this.music?.duck(Math.max(0, at), duck)
       if (gain < 1) {
         const g = ctx.createGain()
         g.gain.value = gain
@@ -189,10 +226,11 @@ export class WebAudioOutput implements SoundOutput {
     this.bus = bus
     this.ambientGain = ambientGain
 
+    let room: ConvolverNode | null = null
     // Reverb is a nicety: without it the dry sounds still play.
     try {
       // A convolver needs its impulse at the context's own sample rate.
-      const [l, r] = renderImpulse(ctx.sampleRate, 1.6)
+      const [l, r] = renderImpulse(ctx.sampleRate, 2.1)
       const ir = ctx.createBuffer(2, l.length, ctx.sampleRate)
       ir.copyToChannel(l as Float32Array<ArrayBuffer>, 0)
       ir.copyToChannel(r as Float32Array<ArrayBuffer>, 1)
@@ -201,9 +239,12 @@ export class WebAudioOutput implements SoundOutput {
       const send = ctx.createGain()
       send.gain.value = REVERB_SEND
       bus.connect(send).connect(reverb).connect(master)
+      room = reverb
     } catch {
       // dry only
     }
+    this.music = new MusicPlayer(ctx, master, room)
+    this.syncMusic()
   }
 
   private samples(id: SoundId): Float32Array {
@@ -224,6 +265,16 @@ export class WebAudioOutput implements SoundOutput {
       this.buffers.set(id, b)
     }
     return b
+  }
+
+  private syncMusic() {
+    if (!this.music) return
+    const { enabled, music, musicVolume } = this.settings
+    try {
+      this.music.set(this.mood, enabled && music ? musicVolume * MUSIC_LEVEL : 0)
+    } catch {
+      // The game goes on without music.
+    }
   }
 
   private syncAmbient() {

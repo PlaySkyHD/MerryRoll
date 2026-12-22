@@ -67,6 +67,8 @@ export interface Cue {
   at: number
   /** Loudness 0..1 (default 1). */
   gain?: number
+  /** Transposition in semitones (default 0). */
+  pitch?: number
 }
 
 /** When the board's roll animation reaches its beats (seconds from its start). */
@@ -120,6 +122,9 @@ const PHASE_SOUND: Partial<Record<Phase, BoardSound>> = {
   Finished: 'finale',
 }
 
+/** Hops climb a C major pentatonic, so the steps can be counted by ear. */
+const HOP_SCALE = [0, 2, 4, 7, 9, 12] as const
+
 /** Gap between two event cues of the same view, so they do not mask each other. */
 const GAP = 0.6
 /** Length of the garland animation (~1.4 s) before the sleigh bells start. */
@@ -138,7 +143,9 @@ function rollCues(next: BoardView, timing: RollTiming): Cue[] {
   const steps = stepsBetween(roll.from, roll.to, next.fields.length || 24)
   let end = timing.hopStart
   if (timing.hop > 0) {
-    for (let i = 1; i <= steps; i++) cues.push({ sound: 'hop', at: timing.hopStart + i * timing.hop })
+    for (let i = 1; i <= steps; i++) {
+      cues.push({ sound: 'hop', at: timing.hopStart + i * timing.hop, pitch: HOP_SCALE[Math.min(i, HOP_SCALE.length) - 1]! })
+    }
     end = timing.hopStart + steps * timing.hop
   }
   const card = next.fieldCard

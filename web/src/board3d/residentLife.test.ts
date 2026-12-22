@@ -1,0 +1,90 @@
+import * as THREE from 'three'
+import { describe, expect, it } from 'vitest'
+import { DIE_SIZE, simulateThrow, THROW_SEEDS } from '../board/dieThrow'
+import { loopPoints } from '../board/layout'
+import { TIMING } from './config'
+import { buildDieTossPath, DIE_HOME, DIE_YAW } from './dieToss'
+import { cheered, RESIDENTS, sledgeAt, snowballAt } from './residentLife'
+
+const EVENING = 180
+const samples = (step: number) => Array.from({ length: Math.round(EVENING / step) }, (_, i) => i * step)
+
+describe('village residents (TU-27)', () => {
+  it.each(RESIDENTS)('$id moves smoothly and keeps off fields, tree and the resting die', (r) => {
+    const fields = loopPoints(24)
+    let last = r.pose(0, 0)
+    let jump = 0
+    let tree = Infinity
+    let die = Infinity
+    const onField: number[] = []
+    const broken: number[] = []
+    for (const t of samples(1 / 30)) {
+      const p = r.pose(t, 0)
+      if (Object.values(p).some((v) => typeof v === 'number' && !Number.isFinite(v))) broken.push(t)
+      jump = Math.max(jump, Math.hypot(p.x - last.x, p.z - last.z))
+      if (fields.some((f) => Math.abs(p.x - f.x) < 0.75 && Math.abs(p.z - f.z) < 0.7)) onField.push(t)
+      tree = Math.min(tree, Math.hypot(p.x, p.z - 0.4))
+      die = Math.min(die, Math.hypot(p.x - DIE_HOME.x, p.z - DIE_HOME.z))
+      last = p
+    }
+    expect(broken).toEqual([])
+    expect(onField).toEqual([])
+    expect(jump).toBeLessThan(0.08)
+    expect(tree).toBeGreaterThan(1.8)
+    expect(die).toBeGreaterThan(0.9)
+  })
+
+  it('never lets two of them stand in one another', () => {
+    const close = new Set<string>()
+    for (const t of samples(0.1)) {
+      const poses = RESIDENTS.map((r) => ({ id: r.id, ...r.pose(t, 0) })).filter((p) => p.presence > 0.5)
+      poses.forEach((a, i) => poses.slice(i + 1).forEach((b) => Math.hypot(a.x - b.x, a.z - b.z) < 0.26 && close.add(`${a.id} ${b.id}`)))
+    }
+    expect([...close]).toEqual([])
+  })
+
+  it('clears the way for every throw', () => {
+    const p = new THREE.Vector3()
+    const q = new THREE.Quaternion()
+    const still = new THREE.Quaternion()
+    const hits = new Set<string>()
+    for (const [n, seed] of THROW_SEEDS.entries()) {
+      const path = buildDieTossPath(simulateThrow(seed)!, DIE_HOME, DIE_YAW, still, still)
+      for (const start of [0, 1.1, 2.2, 3.3, 4.4, 5.5]) {
+        for (let t = 0; t <= path.duration; t += 1 / 30) {
+          path.pose(t, p, q)
+          for (const r of RESIDENTS) {
+            const who = r.pose(start + t, Math.min(1, t / TIMING.dieWindUp))
+            if (p.y - DIE_SIZE * 0.7 > 0.75 * r.scale + who.lift) continue
+            const far = Math.hypot(p.x - who.x, p.z - who.z)
+            if (far < 0.5) hits.add(`${r.id}, throw ${n}: ${far.toFixed(2)} at ${t.toFixed(1)}`)
+          }
+        }
+      }
+    }
+    expect([...hits]).toEqual([])
+  })
+
+  it('pulls the sledge smoothly behind the porter', () => {
+    let last = sledgeAt(0)
+    let jump = 0
+    for (const t of samples(1 / 30)) {
+      const s = sledgeAt(t)
+      jump = Math.max(jump, Math.hypot(s.x - last.x, s.z - last.z))
+      last = s
+    }
+    expect(jump).toBeLessThan(0.08)
+  })
+
+  it('throws one snowball at a time', () => {
+    const flying = samples(1 / 30).filter((t) => snowballAt(t).visible).length / (EVENING * 30)
+    expect(flying).toBeGreaterThan(0.1)
+    expect(flying).toBeLessThan(0.4)
+  })
+
+  it('cheers and calms down again', () => {
+    const p = RESIDENTS[2]!.pose(3, 0)
+    expect(cheered(p, 0, 2, 3)).toBe(p)
+    expect(cheered(p, 1, 2, 3).armLeft).toBeGreaterThan(2)
+  })
+})

@@ -39,6 +39,23 @@
         />
       </label>
       <label class="row check">
+        <input type="checkbox" :checked="settings.music" :disabled="!settings.enabled" @change="onMusic" />
+        <span>Weihnachtsmusik</span>
+      </label>
+      <label class="row">
+        <span>Musik&shy;lautstärke</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          :value="Math.round(settings.musicVolume * 100)"
+          :disabled="!settings.enabled || !settings.music"
+          aria-label="Musiklautstärke"
+          @input="onMusicVolume"
+        />
+      </label>
+      <label class="row check">
         <input type="checkbox" :checked="settings.ambient" :disabled="!settings.enabled" @change="onAmbient" />
         <span>Kaminknistern (leise im Hintergrund)</span>
       </label>
@@ -53,7 +70,7 @@
 import { ref } from 'vue'
 import { getSoundOutput, useSoundSettings } from '../../audio'
 
-/** Speaker button in the iPad HUD (TU-07): on/off, volume, optional crackle; persisted. */
+/** Speaker button in the iPad HUD (TU-07): on/off, volume, carols (TU-25), optional crackle; persisted. */
 const { settings, update } = useSoundSettings('board')
 const open = ref(false)
 
@@ -63,6 +80,12 @@ function setEnabled(enabled: boolean) {
 }
 function onVolume(e: Event) {
   update({ volume: Number((e.target as HTMLInputElement).value) / 100 })
+}
+function onMusic(e: Event) {
+  update({ music: (e.target as HTMLInputElement).checked })
+}
+function onMusicVolume(e: Event) {
+  update({ musicVolume: Number((e.target as HTMLInputElement).value) / 100 })
 }
 function onAmbient(e: Event) {
   update({ ambient: (e.target as HTMLInputElement).checked })
@@ -100,7 +123,10 @@ function preview() {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: 320px;
+  width: 340px;
+  /* .t-panel limits itself to its container, here only the button. */
+  max-height: calc(100dvh - 140px);
+  overflow-y: auto;
   z-index: 40;
 }
 .seg {

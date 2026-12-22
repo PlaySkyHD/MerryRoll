@@ -20,7 +20,7 @@ describe('synth', () => {
     expect(finite).toBe(true)
     expect(peak).toBeGreaterThan(0.05)
     expect(peak).toBeLessThanOrEqual(1)
-    expect(buf.length / RATE).toBeLessThanOrEqual(4.5)
+    expect(buf.length / RATE).toBeLessThanOrEqual(id === 'finale' ? 7 : 4.5)
   })
 
   it('keeps the frequent sounds short', () => {

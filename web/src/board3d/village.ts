@@ -6,6 +6,7 @@ import { paintTexture } from './textures'
 import { Kit, randomizer } from './villageKit'
 import { buildChurch, buildHouse, buildLantern, glassTexture, type HouseSpec } from './villageHouses'
 import { buildPond, firGeometry, groundGeometry, groundHeight, hillsGeometry, POND, shrub, trackTexture, type GroundPlan, type Spot } from './villageNature'
+import { createResidents, type Residents } from './residents'
 import { buildBench, buildFence, buildFireplace, buildSleigh, buildStall, buildWoodpile, type StallSpec } from './villageProps'
 import { createBulbs, createFlame, createPlumes } from './villageLife'
 
@@ -25,6 +26,8 @@ export interface Village {
   group: THREE.Group
   /** Per-frame ambient motion; `reduced` keeps everything still. */
   update(time: number, reduced: boolean): void
+  /** The elves who live here (decoration only). */
+  residents: Pick<Residents, 'setDieFlying' | 'celebrate'>
 }
 
 export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOptions): Village {
@@ -119,6 +122,8 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   const halos = createHalos(kit.halos, opts.haloMaterial)
   const plumes = createPlumes(kit.plumes, opts.haloMaterial.uniforms.scale!)
   const flame = createFlame(new THREE.Vector3(FIRE.x, 0.27, FIRE.z + 0.04))
+  const residents = createResidents(height)
+  group.add(residents.group)
   group.add(bulbs.mesh, pools, halos.points, plumes.points, flame.mesh)
 
   const glow = new THREE.Color(0xb5601c)
@@ -137,7 +142,9 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   let nextTwinkle = 0
   return {
     group,
+    residents,
     update(time, reduced) {
+      residents.update(time, reduced)
       if (reduced) {
         if (!still) show(STILL_TIME)
         still = true

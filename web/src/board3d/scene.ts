@@ -398,6 +398,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     dieYaw.position.copy(DIE_HOME).setY(DIE_SIZE / 2)
     dieYaw.scale.setScalar(1)
     dieResult.hide()
+    village.residents.setDieFlying(false)
   }
 
   // ---------- state ----------
@@ -530,13 +531,19 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
           }
         }
         pose()
-        tl.to(clock, { t: path.duration, duration: path.duration, ease: 'none', onUpdate: pose }, 0)
+        village.residents.setDieFlying(true)
+        tl.to(clock, { t: path.duration, duration: path.duration, ease: 'none', onUpdate: pose, onComplete: () => village.residents.setDieFlying(false) }, 0)
         // The number pops up over the resting die and fades while the figure sets off.
         const number = { pop: 0, fade: 1 }
         const showNumber = () => dieResult.show(value, number.pop, number.fade)
         tl.to(number, { pop: 1, duration: 0.28, ease: 'back.out(2.2)', onUpdate: showNumber }, path.duration - 0.05)
         tl.to(number, { fade: 0, duration: 0.3, onUpdate: showNumber }, TIMING.dieToss + TIMING.dieHold + 0.2)
-        if (value === 6) tl.call(() => particles.stars(DIE_HOME.x, DIE_SIZE, DIE_HOME.z), undefined, path.duration)
+        if (value === 6) {
+          tl.call(() => {
+            particles.stars(DIE_HOME.x, DIE_SIZE, DIE_HOME.z)
+            village.residents.celebrate()
+          }, undefined, path.duration)
+        }
 
         if (entry) {
           const steps = stepsBetween(from, to, n)

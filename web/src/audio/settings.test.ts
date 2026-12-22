@@ -22,9 +22,16 @@ describe('sound settings', () => {
 
   it('round-trips through storage, separately for board and phone', () => {
     const store = memoryStore()
-    saveSettings('board', { enabled: false, volume: 0.4, ambient: true }, store)
-    expect(loadSettings('board', store)).toEqual({ enabled: false, volume: 0.4, ambient: true })
+    saveSettings('board', { enabled: false, volume: 0.4, ambient: true, music: false, musicVolume: 0.2 }, store)
+    expect(loadSettings('board', store)).toEqual({ enabled: false, volume: 0.4, ambient: true, music: false, musicVolume: 0.2 })
     expect(loadSettings('phone', store)).toEqual(PHONE_DEFAULTS)
+  })
+
+  it('switches the music on for the board only, also for settings saved before there was music (TU-25)', () => {
+    expect(BOARD_DEFAULTS.music).toBe(true)
+    expect(PHONE_DEFAULTS.music).toBe(false)
+    const old = memoryStore({ 'merryroll.sound.board': JSON.stringify({ enabled: true, volume: 0.4, ambient: false }) })
+    expect(loadSettings('board', old)).toEqual({ ...BOARD_DEFAULTS, volume: 0.4 })
   })
 
   it('falls back to defaults for broken or out-of-range values', () => {

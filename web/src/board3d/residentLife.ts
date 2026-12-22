@@ -1,0 +1,325 @@
+/**
+ * What the elves of the winter village do all evening – pure functions of time,
+ * no three.js. They are decoration only: they never touch game state, keep off
+ * the fields and clear the pond as soon as the die flies.
+ */
+
+export interface ResidentPose {
+  x: number
+  z: number
+  /** Height of the feet above the ground. */
+  lift: number
+  /** Direction faced, 0 = +z (towards the table). */
+  yaw: number
+  /** Leg swing -1..1 while walking, else 0. */
+  stride: number
+  /** Shoulder angles: 0 = hanging, positive = raised to the front (radians). */
+  armLeft: number
+  armRight: number
+  /** Forward lean and sideways sway (radians). */
+  lean: number
+  sway: number
+  /** 1 = there, 0 = inside a house. */
+  presence: number
+  sitting: boolean
+}
+
+export interface ResidentLook {
+  coat: number
+  hat: number
+  scale: number
+  beard: boolean
+}
+
+export interface Resident extends ResidentLook {
+  id: string
+  /** `alarm` 0..1: the die is in the air. */
+  pose(time: number, alarm: number): ResidentPose
+}
+
+export interface Ball {
+  x: number
+  y: number
+  z: number
+  visible: boolean
+}
+
+interface Stop {
+  x: number
+  z: number
+  /** Seconds spent here. */
+  wait?: number
+  /** Spends the wait inside the house. */
+  inside?: boolean
+  /** Direction faced while waiting. */
+  face?: number
+}
+
+const TAU = Math.PI * 2
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+const smooth = (v: number) => {
+  const t = clamp01(v)
+  return t * t * (3 - 2 * t)
+}
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+/** Interpolates angles the short way round. */
+function turn(a: number, b: number, t: number): number {
+  const d = ((((b - a) % TAU) + TAU + Math.PI) % TAU) - Math.PI
+  return a + d * t
+}
+
+const REST: Omit<ResidentPose, 'x' | 'z' | 'yaw'> = { lift: 0, stride: 0, armLeft: 0.1, armRight: 0.1, lean: 0, sway: 0, presence: 1, sitting: false }
+
+const TURN_TIME = 0.35
+const DOOR_TIME = 0.45
+
+/** Walks a closed round through `stops` at `speed`, pausing where asked. */
+export function walkRound(stops: readonly Stop[], speed: number, offset = 0): (time: number) => ResidentPose {
+  const legs = stops.map((a, i) => {
+    const b = stops[(i + 1) % stops.length]!
+    const length = Math.hypot(b.x - a.x, b.z - a.z)
+    return { a, b, wait: a.wait ?? 0, walk: length / speed, length, yaw: Math.atan2(b.x - a.x, b.z - a.z) }
+  })
+  const total = legs.reduce((s, l) => s + l.wait + l.walk, 0)
+  return (time) => {
+    let t = (((time + offset) % total) + total) % total
+    let i = 0
+    while (i < legs.length - 1 && t >= legs[i]!.wait + legs[i]!.walk) {
+      t -= legs[i]!.wait + legs[i]!.walk
+      i++
+    }
+    const leg = legs[i]!
+    const before = legs[(i + legs.length - 1) % legs.length]!
+    if (t < leg.wait) {
+      const face = leg.a.face ?? leg.yaw
+      const away = leg.a.inside ? Math.max(smooth(1 - t / DOOR_TIME), smooth(1 - (leg.wait - t) / DOOR_TIME)) : 1
+      const yaw = t < leg.wait / 2 ? turn(before.yaw, face, smooth(t / TURN_TIME)) : turn(face, leg.yaw, smooth(1 - (leg.wait - t) / TURN_TIME))
+      return { ...REST, x: leg.a.x, z: leg.a.z, yaw, presence: away, sway: 0.03 * Math.sin(time * 1.7 + offset) }
+    }
+    const w = t - leg.wait
+    const p = w / leg.walk
+    const phase = (w * speed * TAU) / 0.5
+    const stride = Math.sin(phase)
+    return {
+      ...REST,
+      x: mix(leg.a.x, leg.b.x, p),
+      z: mix(leg.a.z, leg.b.z, p),
+      // Corners are rounded off by turning during the first steps.
+      yaw: leg.wait > 0 ? leg.yaw : turn(before.yaw, leg.yaw, smooth(w / TURN_TIME)),
+      lift: 0.022 * Math.abs(Math.cos(phase)),
+      stride,
+      armLeft: -0.5 * stride,
+      armRight: 0.5 * stride,
+      lean: 0.06,
+      sway: 0.05 * stride,
+    }
+  }
+}
+
+/** Seconds since the last start of a cycle of `period`. */
+const cycle = (time: number, period: number, offset = 0) => (((time + offset) % period) + period) % period
+/** 0..1..0 bump between `from` and `to`. */
+const bump = (t: number, from: number, to: number) => (t <= from || t >= to ? 0 : Math.sin((Math.PI * (t - from)) / (to - from)))
+
+// ---------- places ----------
+
+/** Out in front, home along the houses. */
+const STREET_Z = { front: -5.18, back: -5.55 }
+const DOORSTEP_Z = -5.72
+/** Refuge at the back rim of the pond, clear of every throw. */
+export const REFUGE = { x: -4.45, z: 1.35 }
+const POND = { x: -3.55, z: 2.35, rx: 0.82, rz: 0.36 }
+const KIDS = { a: { x: -5.35, z: -2.65 }, b: { x: -3.75, z: -2.95 } }
+const FIRE = { x: 3.75, z: 2.35 }
+const facing = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z)
+
+function skater(time: number, alarm: number): ResidentPose {
+  // Figure of eight; now and then a pirouette in the middle.
+  const a = time * 0.95
+  const x = POND.x + POND.rx * Math.sin(a)
+  const z = POND.z + POND.rz * Math.sin(2 * a)
+  const vx = POND.rx * Math.cos(a)
+  const vz = 2 * POND.rz * Math.cos(2 * a)
+  const flee = smooth(alarm)
+  const glide = Math.sin(time * 3.2)
+  const waving = 1.9 + 0.35 * Math.sin(time * 11)
+  return {
+    ...REST,
+    x: mix(x, REFUGE.x, flee),
+    z: mix(z, REFUGE.z, flee),
+    lift: 0.02 * (1 - flee) + 0.16 * bump(alarm, 0.05, 0.95),
+    yaw: turn(Math.atan2(vx, vz), facing(REFUGE, { x: -1, z: 2.6 }), flee),
+    stride: 0.55 * glide * (1 - flee),
+    armLeft: mix(0.75 + 0.2 * glide, waving, flee),
+    armRight: mix(0.75 - 0.2 * glide, waving, flee),
+    lean: 0.16 * (1 - flee),
+    sway: 0.12 * Math.sin(a * 2) * (1 - flee),
+  }
+}
+
+const THROW_PERIOD = 5.2
+
+/** Two children take turns throwing one snowball. */
+function kid(who: 'a' | 'b'): (time: number) => ResidentPose {
+  const [me, other] = who === 'a' ? [KIDS.a, KIDS.b] : [KIDS.b, KIDS.a]
+  return (time) => {
+    const t = cycle(time, THROW_PERIOD, who === 'a' ? 0 : THROW_PERIOD / 2)
+    // 0–0.9 bend down for snow, 1.0–1.5 throw; the other one hops when it lands.
+    const scoop = bump(t, 0, 0.95)
+    const swing = t > 0.9 && t < 1.7 ? (t < 1.2 ? smooth((t - 0.9) / 0.3) : 1 - smooth((t - 1.2) / 0.25)) : 0
+    const hit = bump(t, THROW_PERIOD / 2 + 1.75, THROW_PERIOD / 2 + 2.15)
+    return {
+      ...REST,
+      ...me,
+      yaw: facing(me, other),
+      lift: 0.13 * hit,
+      lean: 0.55 * scoop - 0.15 * swing,
+      armRight: 0.1 + 0.9 * scoop + 2.7 * swing + 1.6 * hit,
+      armLeft: 0.1 + 0.8 * scoop + 1.6 * hit,
+      sway: 0.04 * Math.sin(time * 2.3),
+    }
+  }
+}
+
+/** Snowball of the two children. */
+export function snowballAt(time: number): Ball {
+  for (const [from, to, offset] of [[KIDS.a, KIDS.b, 0], [KIDS.b, KIDS.a, THROW_PERIOD / 2]] as const) {
+    const t = (cycle(time, THROW_PERIOD, offset) - 1.25) / 0.55
+    if (t < 0 || t > 1) continue
+    return { x: mix(from.x, to.x, t), z: mix(from.z, to.z, t), y: mix(0.62, 0.38, t) + 1.4 * t * (1 - t), visible: true }
+  }
+  return { x: 0, y: 0, z: 0, visible: false }
+}
+
+function warming(x: number, z: number, offset: number): (time: number) => ResidentPose {
+  const yaw = facing({ x, z }, FIRE)
+  return (time) => {
+    const rub = Math.sin((time + offset) * 7) * bump(cycle(time, 6.5, offset), 1, 3.4)
+    return { ...REST, x, z, yaw, lift: 0.17, sitting: true, armLeft: 1.25 + 0.14 * rub, armRight: 1.25 - 0.14 * rub, lean: 0.12 + 0.03 * Math.sin(time * 1.1 + offset), sway: 0.05 * Math.sin(time * 0.8 + offset) }
+  }
+}
+
+/** Stall keeper beside the stall: looks around, now and then waves customers over. */
+function keeper(x: number, z: number, yaw: number, offset: number): (time: number) => ResidentPose {
+  return (time) => {
+    const t = cycle(time, 9, offset)
+    const wave = smooth((t - 1) * 3) * smooth((3.2 - t) * 3)
+    return {
+      ...REST,
+      x,
+      z,
+      yaw: yaw + 0.35 * Math.sin(time * 0.5 + offset),
+      armRight: 0.1 + wave * (2.5 + 0.35 * Math.sin(time * 10)),
+      armLeft: 0.35,
+      sway: 0.04 * Math.sin(time * 1.4 + offset),
+      lift: 0.03 * wave * Math.abs(Math.sin(time * 5)),
+    }
+  }
+}
+
+/** Chops wood: slow lift, quick strike. */
+function chopper(x: number, z: number, yaw: number): (time: number) => ResidentPose {
+  return (time) => {
+    const t = cycle(time, 2.6)
+    const rests = cycle(time, 13) > 8.5
+    const up = rests ? 0 : t < 1.1 ? smooth(t / 1.1) : 1 - smooth((t - 1.1) / 0.16)
+    const arm = 0.7 + 2.0 * up
+    return { ...REST, x, z, yaw, armLeft: rests ? 0.2 : arm, armRight: rests ? 0.9 : arm, lean: rests ? 0 : 0.32 - 0.42 * up, sway: rests ? 0.05 * Math.sin(time * 1.5) : 0 }
+  }
+}
+
+const door = (x: number, wait: number): Stop => ({ x, z: DOORSTEP_Z, wait, inside: true })
+const street = (lane: keyof typeof STREET_Z) => (x: number, wait = 0, face?: number): Stop => ({ x, z: STREET_Z[lane], wait, face })
+const front = street('front')
+const back = street('back')
+
+/** Round behind the tree between the two stalls: out on the outer lane, back on the inner one. */
+const SLEDGE_ROUND: Stop[] = [
+  { x: -2.6, z: 0.95, wait: 3.5, face: -1.2 },
+  { x: -2.0, z: 0.4 },
+  { x: -1.9, z: -0.5 },
+  { x: -1.35, z: -1.35 },
+  { x: 0, z: -1.75 },
+  { x: 1.95, z: -2.05 },
+  { x: 2.65, z: -0.6 },
+  { x: 2.6, z: 0.95, wait: 3.5, face: 1.2 },
+  { x: 2.05, z: 0.55 },
+  { x: 1.9, z: -0.5 },
+  { x: 1.35, z: -1.35 },
+  { x: 0, z: -2.55 },
+  { x: -1.95, z: -2.05 },
+  { x: -2.65, z: -0.6 },
+]
+const PORTER_SPEED = 0.55
+const porter = walkRound(SLEDGE_ROUND, PORTER_SPEED)
+
+const RED = 0xc23238, GREEN = 0x2f7d4f, BLUE = 0x3b6ea8, PLUM = 0x7d3f78, OCHRE = 0xd8962e, TEAL = 0x2d8a8c
+
+export const RESIDENTS: readonly Resident[] = [
+  { id: 'skater', coat: TEAL, hat: RED, scale: 1.16, beard: false, pose: skater },
+  { id: 'porter', coat: GREEN, hat: RED, scale: 1.22, beard: true, pose: porter },
+  { id: 'baker', coat: OCHRE, hat: PLUM, scale: 1.22, beard: false, pose: keeper(-3.05, 1.12, 0.3, 0) },
+  { id: 'punch', coat: RED, hat: GREEN, scale: 1.27, beard: true, pose: keeper(3.35, 1.2, -0.3, 4) },
+  { id: 'kid-a', coat: BLUE, hat: OCHRE, scale: 0.93, beard: false, pose: kid('a') },
+  { id: 'kid-b', coat: RED, hat: BLUE, scale: 0.88, beard: false, pose: kid('b') },
+  { id: 'warm-a', coat: PLUM, hat: TEAL, scale: 1.17, beard: true, pose: warming(3.14, 2.62, 0) },
+  { id: 'warm-b', coat: GREEN, hat: OCHRE, scale: 1.12, beard: false, pose: warming(4.42, 2.36, 2.7) },
+  { id: 'chopper', coat: RED, hat: BLUE, scale: 1.27, beard: true, pose: chopper(5.85, 5.6, 0.9) },
+  { id: 'street-a', coat: BLUE, hat: RED, scale: 1.2, beard: true, pose: walkRound([door(-4.5, 5), front(-4.5), front(-2.8, 1.8, 0), front(-0.55, 2.4, 0.9), back(-1.45), door(-1.45, 7), back(-1.45), back(-4.5)], 0.6) },
+  { id: 'street-b', coat: OCHRE, hat: GREEN, scale: 1.15, beard: false, pose: walkRound([door(5, 6), front(5), front(3.4, 2.2, 0), front(0.6, 2.6, -0.9), back(1.95), door(1.95, 8), back(1.95), back(5)], 0.52, 17) },
+]
+
+/** The gift sledge on its short rope rides exactly in the porter's track, `ROPE` behind them. */
+const ROPE = 0.6
+const track = SLEDGE_ROUND.map((a, i) => {
+  const b = SLEDGE_ROUND[(i + 1) % SLEDGE_ROUND.length]!
+  return { a, b, length: Math.hypot(b.x - a.x, b.z - a.z) }
+})
+const trackLength = track.reduce((s, l) => s + l.length, 0)
+
+function trackPoint(arc: number): { x: number; z: number } {
+  let left = ((arc % trackLength) + trackLength) % trackLength
+  for (const l of track) {
+    if (left <= l.length) return { x: mix(l.a.x, l.b.x, left / l.length), z: mix(l.a.z, l.b.z, left / l.length) }
+    left -= l.length
+  }
+  return track[0]!.a
+}
+
+/** Way covered by the porter since the start of the round. */
+function porterArc(time: number): number {
+  const total = trackLength / PORTER_SPEED + SLEDGE_ROUND.reduce((s, p) => s + (p.wait ?? 0), 0)
+  let t = ((time % total) + total) % total
+  let arc = 0
+  for (const l of track) {
+    t -= l.a.wait ?? 0
+    if (t <= 0) return arc
+    const walk = l.length / PORTER_SPEED
+    if (t < walk) return arc + t * PORTER_SPEED
+    t -= walk
+    arc += l.length
+  }
+  return arc
+}
+
+export function sledgeAt(time: number): { x: number; z: number; yaw: number } {
+  const arc = porterArc(time) - ROPE
+  const at = trackPoint(arc)
+  const from = trackPoint(arc - 0.15)
+  const to = trackPoint(arc + 0.35)
+  return { ...at, yaw: Math.atan2(to.x - from.x, to.z - from.z) }
+}
+
+/** Joyful jumps after a six or at the end; `joy` 1 → 0. */
+export function cheered(p: ResidentPose, joy: number, index: number, time: number): ResidentPose {
+  if (joy <= 0 || p.presence < 1) return p
+  const up = smooth(joy * 3)
+  const arms = 2.6 + 0.3 * Math.sin(time * 12 + index)
+  return {
+    ...p,
+    lift: p.lift + (p.sitting ? 0 : 0.2 * up * Math.abs(Math.sin(time * 6.5 + index * 0.9))),
+    armLeft: mix(p.armLeft, arms, up),
+    armRight: mix(p.armRight, arms, up),
+    lean: p.lean * (1 - up),
+  }
+}

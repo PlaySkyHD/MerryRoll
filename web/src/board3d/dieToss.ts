@@ -76,7 +76,7 @@ export function buildDieTossPath(
   const T = TIMING.dieWindUp
   const p0 = new THREE.Vector3(home.x, DIE_SIZE / 2, home.z)
   const p1 = place(positions[0]!, new THREE.Vector3())
-  const v0 = new THREE.Vector3(0, 5, 0).multiplyScalar(T)
+  const v0 = new THREE.Vector3(0, 9, 0).multiplyScalar(T)
   const v1 = vec(thrown.velocity).applyQuaternion(turned).multiplyScalar(T)
   const release = toLocal.clone().multiply(quat(rotations[0]!)).multiply(relabel)
   const spin = vec(thrown.spin)
