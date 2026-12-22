@@ -18,6 +18,10 @@ data/
 *.db-wal
 .env
 
+# TLS certificate and private key
+tls/
+*.pem
+
 # Private family content and photos
 content/local/*
 !content/local/README.md

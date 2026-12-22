@@ -66,6 +66,7 @@ export const api = {
       throw e
     }
   },
+  secureAddress: () => call<{ url: string | null }>('GET', '/api/secure-address'),
   newGame: (replaceExisting: boolean) => call<CreatedSession>('POST', '/api/sessions', { replaceExisting }),
   newTrial: () => call<CreatedSession>('POST', '/api/sessions/trial'),
   joinInfo: (sessionId: string, hostToken: string) =>

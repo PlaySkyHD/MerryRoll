@@ -3,7 +3,7 @@
 ## Vorbereitung (Nic, vor dem Abend)
 
 1. Raspberry Pi ans Heim-WLAN, Strom an. Nach ca. 1 Minute läuft das Spiel.
-2. Am iPad in Safari `http://<Pi-Adresse>:8080` öffnen (Lesezeichen bzw. Home-Bildschirm-Symbol „Weihnachtswelt“).
+2. Am iPad in Safari `http://<Pi-Adresse>:8080` öffnen. Erscheint „Hier läuft das Brett langsamer“, zuerst auf „Zur schnellen Adresse“ tippen (Lesezeichen bzw. Home-Bildschirm-Symbol „Weihnachtswelt“).
 3. iPad quer hinlegen, Bildschirmsperre in den Einstellungen auf „Nie“, Ton an (Lautstärketasten; der Stummschalter bzw. „Stumm“ im Kontrollzentrum muss aus sein).
 4. Geschenke beschriftet bereitlegen: jede Person mindestens 4, höchstens 15. Vorher zählen.
 

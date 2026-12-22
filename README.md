@@ -52,6 +52,7 @@ curl http://localhost:8080/health  # {"status":"ok"}
 
 - **Netzwerk:** Der Container nutzt `network_mode: host`, damit der Server die echte LAN-Adresse für den QR-Code kennt. Telefone öffnen `http://<Pi-IP>:8080/play`. Falls die erkannte Adresse falsch ist, `MERRYROLL_PUBLIC_URL=http://192.168.x.y:8080` in `.env` setzen.
 - **iPad:** `http://<Pi-IP>:8080/` in Safari öffnen, über „Teilen → Zum Home-Bildschirm“ als Vollbild-App ablegen.
+- **Schnelle Adresse fürs iPad (`https`):** Safari führt `http`-Seiten deutlich langsamer aus. In `.env` `MERRYROLL_SECURE_URL=https://<eigene-Domain>:8443` und `MERRYROLL_TLS_DIR=<Ordner>` setzen. Im Ordner müssen `fullchain.pem` und `privkey.pem` liegen, lesbar für UID 1654. Die Domain muss im Heimnetz auf den Pi zeigen; die FritzBox braucht dafür eine Ausnahme beim DNS-Rebind-Schutz. Ohne brauchbares Zertifikat läuft nur `http`. Der QR-Code nutzt immer die `http`-Adresse im Heimnetz. Das Spiel gehört zur Adresse, unter der es gestartet wurde: nicht mitten im Abend wechseln.
 - **ARM64:** `docker compose build` auf dem Pi baut automatisch für `linux/arm64`. Von einem x86-Rechner aus: `docker buildx build --platform linux/arm64 -t merryroll:latest --load .`
 - **Spielstand:** liegt im benannten Volume `merryroll-data` (`/data/merryroll.db`). `docker compose stop`/`restart` behalten ihn. **Nie `docker compose down -v` ausführen** – `-v` löscht das Volume.
 - **Eigene Inhalte:** `content/local/` und `content/photos/` werden schreibgeschützt eingebunden; Änderungen gelten ab dem nächsten neuen Spiel.

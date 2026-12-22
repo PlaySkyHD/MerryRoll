@@ -3,6 +3,11 @@
     <h1>Markforts Weihnachtswelt</h1>
     <p class="lead">Das Familienspiel für Heiligabend</p>
 
+    <div v-if="fasterUrl" class="faster" role="note" data-testid="faster-address">
+      <p>Hier läuft das Brett langsamer. Bitte das Spiel über die schnelle Adresse starten.</p>
+      <a class="t-btn" :href="fasterUrl">Zur schnellen Adresse</a>
+    </div>
+
     <div class="buttons">
       <button v-if="canContinue" type="button" class="t-btn primary big" :disabled="working" @click="resume">
         Fortsetzen
@@ -38,6 +43,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { api, ApiError, type CreatedSession } from '../net/api'
+import { findFasterAddress } from '../net/secureAddress'
 import { credentials } from '../net/storage'
 import ConfirmDialog from '../components/table/ConfirmDialog.vue'
 import { startOptions } from '../components/table/logic'
@@ -53,6 +59,7 @@ const canContinue = ref(false)
 const foreignGame = ref(false)
 const confirmReplace = ref(false)
 const error = ref<string | null>(null)
+const fasterUrl = ref<string | null>(null)
 
 async function refresh() {
   loading.value = true
@@ -67,7 +74,10 @@ async function refresh() {
     loading.value = false
   }
 }
-onMounted(refresh)
+onMounted(async () => {
+  await refresh()
+  fasterUrl.value = await findFasterAddress(canContinue.value)
+})
 
 /** Pass test/debug switches (?fallback, ?debug, ?instant) through to the board. */
 function boardQuery(kind: SessionKind) {
@@ -150,6 +160,26 @@ h1 {
   flex-direction: column;
   gap: 0.9rem;
   width: min(380px, 100%);
+}
+.faster {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: 44rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--gold-light);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.25);
+  text-align: left;
+}
+.faster p {
+  margin: 0;
+  font-size: 1.1rem;
+  line-height: 1.4;
+}
+.faster .t-btn {
+  flex: none;
+  text-decoration: none;
 }
 .practice-link {
   color: var(--gold-light);

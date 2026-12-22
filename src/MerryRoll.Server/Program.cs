@@ -20,6 +20,22 @@ var dataDir = builder.Configuration["MERRYROLL_DATA_DIR"] ?? Path.Combine(builde
 Directory.CreateDirectory(dataDir);
 var contentDir = builder.Configuration["MERRYROLL_CONTENT_DIR"] ?? FindContentDir(builder.Environment.ContentRootPath);
 var publicUrl = builder.Configuration["MERRYROLL_PUBLIC_URL"];
+var listenUrls = builder.Configuration["urls"];
+
+// Safari runs plain http pages much slower, so the board can also be opened over https.
+var secureUrl = builder.Configuration["MERRYROLL_SECURE_URL"]?.TrimEnd('/');
+var tlsProblem = "no secure address configured";
+if (Uri.TryCreate(secureUrl, UriKind.Absolute, out var secure) && secure.Scheme == "https" && !string.IsNullOrEmpty(listenUrls)
+    && SecureEndpoint.TryLoad(builder.Configuration["MERRYROLL_TLS_DIR"], DateTimeOffset.UtcNow, out var tlsChain, out tlsProblem))
+{
+    builder.WebHost.UseUrls([.. listenUrls.Split(';', StringSplitOptions.RemoveEmptyEntries), $"https://+:{secure.Port}"]);
+    builder.WebHost.ConfigureKestrel(k => k.ConfigureHttpsDefaults(h =>
+    {
+        h.ServerCertificate = tlsChain[0];
+        h.ServerCertificateChain = tlsChain;
+    }));
+}
+else secureUrl = null;
 
 builder.Services.AddDbContextFactory<MerryRollDb>(o => o.UseSqlite($"Data Source={Path.Combine(dataDir, "merryroll.db")}"));
 builder.Services.AddSingleton(sp => new ContentLoader(contentDir, sp.GetRequiredService<ILogger<ContentLoader>>()));
@@ -46,6 +62,8 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 app.Logger.LogInformation("Data directory {DataDir}, content directory {ContentDir}", dataDir, contentDir);
 
+if (secureUrl is null) app.Logger.LogInformation("Serving http only: {Reason}", tlsProblem);
+
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -56,6 +74,8 @@ app.MapGet("/health", async (IDbContextFactory<MerryRollDb> f) =>
 });
 
 var api = app.MapGroup("/api");
+
+api.MapGet("/secure-address", () => Results.Ok(new { url = secureUrl }));
 
 api.MapGet("/sessions/main", async (GameSessionService s) =>
     await s.GetMainAsync() is { } info ? Results.Ok(info) : Results.NotFound());
@@ -73,7 +93,7 @@ api.MapGet("/sessions/{id}/join-info", async (string id, HttpRequest http, GameS
     if (!await s.IsHostAsync(id, http.Headers["X-Host-Token"])) return Results.StatusCode(403);
     var session = await s.LoadAsync(id);
     if (session is null) return Results.NotFound();
-    var baseUrl = LanAddress.BaseUrl(http, publicUrl);
+    var baseUrl = LanAddress.BaseUrl(http, publicUrl, listenUrls);
     var joinUrl = $"{baseUrl}/play?code={session.JoinCode}";
     using var qr = QRCodeGenerator.GenerateQrCode(joinUrl, QRCodeGenerator.ECCLevel.M);
     var svg = new SvgQRCode(qr).GetGraphic(8);
