@@ -4,7 +4,7 @@ import { PUSH_DEPTH, PUSH_SECONDS, pushDepth, pushLevel } from './cameraPush'
 const board = { minX: -0.96, maxX: 0.96, minY: -0.6, maxY: 0.7 }
 const free = { minX: -1, maxX: 1, minY: -0.66, maxY: 0.87 }
 
-describe('camera push (TU-33)', () => {
+describe('camera push (TU-34)', () => {
   it('starts and ends at rest, without a jump', () => {
     expect(pushLevel(0)).toBe(0)
     expect(pushLevel(PUSH_SECONDS)).toBe(0)

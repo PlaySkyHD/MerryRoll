@@ -15,6 +15,6 @@ Der Abend endet bisher mit einer Tabelle über einem Brett, auf dem nichts passi
 - Keine externen Dateien, keine neuen Abhängigkeiten, keine zusätzlichen Renderdurchgänge oder Schattenlichter.
 
 ## Impact
-- Spec `table-ui` (TU-32, TU-33); Phase `Finished`, keine Befehle betroffen
+- Spec `table-ui` (TU-32, TU-34); Phase `Finished`, keine Befehle betroffen
 - Board: `web/src/board3d/**`, `Board3DHost.vue`, `TableGame.vue`, `ResultsPanel.vue`, `web/src/audio/**`, `web/dev/**`
 - Abnahme: berührt das Ende der ganzen Partie (T04) nur in der Darstellung; der Abend bleibt ohne 3D und ohne Zeremonie unverändert spielbar

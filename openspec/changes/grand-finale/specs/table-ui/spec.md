@@ -29,7 +29,7 @@ Wechselt das laufende Spiel zu `Finished`, MUST das 3D-Brett vor der Siegerehrun
 - **WHEN** das Spiel endet
 - **THEN** erscheint die Siegerehrung sofort, ohne Kamerafahrt, Feuerwerk und Hüpfen
 
-### Requirement: TU-33 Kamera betont besondere Momente
+### Requirement: TU-34 Kamera betont besondere Momente
 Bei einer Sechs und bei der Landung auf Glocke, Wichtelmütze oder Schneeflocke SHALL die Kamera des 3D-Bretts für etwa eine Sekunde um wenige Prozent näher rücken und in die Ausgangslage zurückkehren. Sie MUST NOT den Ablauf verzögern, die aktive Figur auf dem Bildschirm verschieben oder ein Feld aus dem freien Bereich schieben. Bei `prefers-reduced-motion` MUST sie stillstehen.
 
 #### Scenario: Landung auf der Glocke
