@@ -78,6 +78,7 @@
           <span class="t-spacer"></span>
           <!-- Paper votes replace the per-person submissions, so their count would only confuse. -->
           <span v-if="!paperMode" class="count" aria-live="polite">{{ submittedCount }} von {{ view.players.length }} abgegeben</span>
+          <span v-else class="count" aria-live="polite">{{ winnersChosenText(winners.length) }}</span>
           <button type="button" class="t-btn primary" :disabled="disabled" @click="closeInput">Auflösen</button>
         </template>
       </div>
@@ -144,9 +145,9 @@
     </Teleport>
 
     <ConfirmDialog
-      v-if="confirmClose"
-      title="Noch nicht alle fertig"
-      :text="`Erst ${submittedCount} von ${view.players.length} haben abgegeben. Trotzdem auflösen?`"
+      v-if="confirmClose && question"
+      :title="question.title"
+      :text="question.text"
       confirm-label="Trotzdem auflösen"
       :disabled="disabled"
       @confirm="doClose"
@@ -163,7 +164,7 @@ import ConfirmDialog from './ConfirmDialog.vue'
 import DuelPanel from './DuelPanel.vue'
 import FigureToken from './FigureToken.vue'
 import PantomimeInput from './PantomimeInput.vue'
-import { FORMAT_INFO, groupDigits, keypad, nameOf } from './logic'
+import { FORMAT_INFO, closeQuestion, groupDigits, keypad, nameOf, winnersChosenText } from './logic'
 import { loadPaperDraft, paperKey, savePaperDraft } from './paperVotes'
 
 const props = defineProps<{
@@ -250,8 +251,20 @@ watch(
 
 // --- close ---
 const confirmClose = ref(false)
+const question = computed(() =>
+  closeQuestion({
+    paperVotes: mg.value?.paperVotes ?? false,
+    winners: winners.value.length,
+    submitted: submittedCount.value,
+    players: props.view.players.length,
+  }),
+)
+// Nothing left to ask (the last answer arrived meanwhile): the dialog must not pop up again later.
+watch(question, (q) => {
+  if (!q) confirmClose.value = false
+})
 function closeInput() {
-  if (!paperMode.value && submittedCount.value < props.view.players.length) confirmClose.value = true
+  if (question.value) confirmClose.value = true
   else void doClose()
 }
 async function doClose() {

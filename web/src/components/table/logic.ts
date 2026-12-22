@@ -171,6 +171,28 @@ export function nameOf(view: Pick<BoardView, 'players'>, seat: number | null | u
   return view.players[seat]?.name ?? `Platz ${seat + 1}`
 }
 
+/** How many paper-vote winners the host has picked (TU-28). */
+export function winnersChosenText(count: number): string {
+  return count === 0 ? 'Noch niemand gewählt' : `${count} Gewinner gewählt`
+}
+
+/** What to ask before the group input closes, or null when it can close right away (TU-28). */
+export function closeQuestion(input: {
+  paperVotes: boolean
+  winners: number
+  submitted: number
+  players: number
+}): { title: string; text: string } | null {
+  if (input.paperVotes) {
+    return input.winners > 0
+      ? null
+      : { title: 'Noch keine Gewinner gewählt', text: 'So bekommt niemand Sterne. Trotzdem auflösen?' }
+  }
+  return input.submitted < input.players
+    ? { title: 'Noch nicht alle fertig', text: `Erst ${input.submitted} von ${input.players} haben abgegeben. Trotzdem auflösen?` }
+    : null
+}
+
 /** Short German summary of who gets which stars in a reveal. */
 export function winnersText(view: Pick<BoardView, 'players'>, reveal: Pick<MinigameReveal, 'winners' | 'points'>): string {
   if (reveal.winners.length === 0) return 'Diesmal gibt es keine Sterne.'

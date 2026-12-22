@@ -441,6 +441,15 @@ test.describe('iPad table', () => {
     await shoot(page, 'wouldrather-paper')
     await act(page, 'Stimmen speichern')
     await expect(page.getByText(/Jetzt die Gewinner antippen/)).toBeVisible()
+    // Nobody picked yet: the iPad asks first, cancelling changes nothing (TU-28).
+    await expect(page.getByText('Noch niemand gewählt')).toBeVisible()
+    await btn(page, 'Auflösen').click()
+    const ask = page.getByRole('alertdialog', { name: 'Noch keine Gewinner gewählt' })
+    await expect(ask).toBeVisible()
+    await shoot(page, 'wouldrather-no-winner')
+    await ask.getByRole('button', { name: 'Abbrechen' }).click()
+    await expect(ask).toHaveCount(0)
+    await expect(board(page)).toHaveAttribute('data-phase', 'GroupInput')
     // Check each tap landed, so a flaky run points at the exact tap instead of the reveal text.
     for (const i of [0, 1]) {
       const winner = page.getByRole('button', { name: /gewinnt$/ }).nth(i)
@@ -448,6 +457,7 @@ test.describe('iPad table', () => {
       await expect(winner).toHaveAttribute('aria-pressed', 'true')
     }
     await expect(page.getByRole('button', { name: /gewinnt$/, pressed: true })).toHaveCount(2)
+    await expect(page.getByText('2 Gewinner gewählt')).toBeVisible()
     await act(page, 'Auflösen')
 
     await expect(board(page)).toHaveAttribute('data-phase', 'GroupReveal')

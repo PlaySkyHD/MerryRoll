@@ -19,6 +19,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Würfelwurf mit Physik (Change `physical-die-throw`): Aufnehmen, Wurf, Ausrollen, Ergebniszahl, Klackern je Aufprall | 🟡 Vitest (415 gesamt), Playwright Tisch und Abend, Bildfolge zweier Würfe angesehen. 🔒 Flüssigkeit und Klang am echten iPad offen |
 | Weihnachtsmusik und vollere Klänge (Change `christmas-music`): neun Lieder, Stimmung je Phase, eigener Regler | 🟡 Vitest, Playwright komplett (15, auf dem PC), Pegel und Übergänge im Browser gemessen. 🔒 Klang, Lautstärke und Störfreiheit am echten iPad offen |
 | Bewohner im Winterdorf (Change `village-residents`): elf Wichtel mit eigenem Alltag | 🟡 Vitest und Playwright komplett (Wege, Abstände zu Feldern und Würfelbahn), Nahaufnahmen angesehen, 117 Draw Calls. 🔒 Bildrate am echten iPad offen |
+| Rückfrage bei Papierabstimmung ohne Gewinner (Change `confirm-empty-paper-winners`, TU-28) | ✅ | Vitest (475 gesamt), Playwright Papierabstimmung 4/4, Tisch und Abend 7/7 (22.12.) |
 | Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)
@@ -87,7 +88,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 - Gesamter Abend automatisch nur auf dem 2D-Brett geprüft (Software-Rendering auf dem Pi zu langsam für 3D über 50 Züge).
 - Bei fünf Figuren auf einem Seitenfeld stehen die äußeren leicht neben dem Feld im Schnee; bei zwei Figuren verdeckt eine große vordere Figur Teile des Feldsymbols.
 
-- Papier-Abstimmungstest war einmal rot (1 von 13 Läufen, nur im Gesamtlauf); beim Ton-Change (20.12.) erneut einmal rot im zweiten Lauf von table+phone (gleiche Stelle „je +2 Sterne“), danach einzeln 3/3 grün; Ursache nicht gefunden, vermutlich ein verlorenes Gewinner-Antippen unter Last. Bei der Generalprobe Gewinner antippen (Knopf zeigt „Gewinnt ★") und dann „Auflösen" bewusst prüfen.
+- Papier-Abstimmungstest war einmal rot (1 von 13 Läufen, nur im Gesamtlauf); beim Ton-Change (20.12.) erneut einmal rot im zweiten Lauf von table+phone (gleiche Stelle „je +2 Sterne“), danach einzeln 3/3 grün; Ursache nicht gefunden, vermutlich ein verlorenes Gewinner-Antippen unter Last. Seit 22.12. zeigt das iPad die Zahl der gewählten Gewinner und fragt ohne Gewinner nach; in vier Läufen danach trat der Fehler nicht auf. Bei der Generalprobe Gewinner antippen (Knopf zeigt „Gewinnt ★") und dann „Auflösen" bewusst prüfen.
 
 ## Nächster konkreter Test
 

@@ -14,6 +14,8 @@ import {
   sortEstimates,
   startOptions,
   timerSeconds,
+  closeQuestion,
+  winnersChosenText,
   winnersText,
 } from './logic'
 
@@ -270,5 +272,23 @@ describe('primaryAction in duels', () => {
     expect(primaryAction(view('GroupInput', { minigame: duel('RoundOpen') }))).toBeNull()
     expect(primaryAction(view('GroupReveal', { minigame: duel('Decided', 'Winner') }))?.label).toBe('Wertung bestätigen')
     expect(primaryAction(view('GroupReveal', { minigame: duel('Decided', 'Cancelled') }))?.label).toBe('Weiter')
+  })
+})
+
+describe('closing the group input (TU-28)', () => {
+  const base = { paperVotes: false, winners: 0, submitted: 5, players: 5 }
+
+  it('asks before resolving paper votes without any winner', () => {
+    expect(closeQuestion({ ...base, paperVotes: true, submitted: 0 })?.title).toBe('Noch keine Gewinner gewählt')
+  })
+  it('resolves paper votes with a winner without asking, whatever was submitted by phone', () => {
+    expect(closeQuestion({ ...base, paperVotes: true, winners: 1, submitted: 2 })).toBeNull()
+  })
+  it('still asks when submissions are missing', () => {
+    expect(closeQuestion({ ...base, submitted: 3 })?.text).toBe('Erst 3 von 5 haben abgegeben. Trotzdem auflösen?')
+    expect(closeQuestion(base)).toBeNull()
+  })
+  it('counts the chosen winners', () => {
+    expect([0, 1, 2].map(winnersChosenText)).toEqual(['Noch niemand gewählt', '1 Gewinner gewählt', '2 Gewinner gewählt'])
   })
 })
