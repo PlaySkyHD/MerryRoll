@@ -11,4 +11,4 @@
 ## 3. Abschluss
 
 - [x] 3.1 Live-Verbindung über `https` geprüft
-- [ ] 3.2 Doku und Playwright
+- [x] 3.2 Doku und Playwright
