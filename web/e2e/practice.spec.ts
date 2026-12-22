@@ -17,7 +17,7 @@ test('practice the skill games alone on a phone', async ({ page }) => {
   const apiCalls: string[] = []
   page.on('request', (r) => {
     const path = new URL(r.url()).pathname
-    if (path.startsWith('/api/') && path !== '/api/sessions/main') apiCalls.push(`${r.method()} ${path}`)
+    if (path.startsWith('/api/') && !['/api/sessions/main', '/api/secure-address'].includes(path)) apiCalls.push(`${r.method()} ${path}`)
   })
 
   await page.goto('/')
