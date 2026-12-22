@@ -17,8 +17,8 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Geschicklichkeitsduelle (Change `add-skill-duels`): neue Reihenfolge, alte Spielstände, Seed/Versuche je Runde, Zwischenstände, Endergebnis einmalig, Host-Eingabe/-Korrektur, Unentschieden, Korrigieren, Ohne Wertung, Anderes Duell | ✅ | `SkillDuelTests`, `SimulationTests` (inkl. zufälligem Wechsel) |
 | Duellspiele, zweite Fassung (Change `duel-games-next-level`): neue Szenen, Physik-Feinschliff, gemeinsame Kopfzeile, Figuren in Reaktions-/Schneeballduell und Live-Stand | 🟡 Vitest (373 gesamt), Playwright komplett, Screenshots SE 375×667 und iPad 1366×1024 angesehen. 🔒 Wischgefühl, Schwierigkeit und Bildrate am echten iPhone/iPad offen |
 | Würfelwurf mit Physik (Change `physical-die-throw`): Aufnehmen, Wurf, Ausrollen, Ergebniszahl, Klackern je Aufprall | 🟡 Vitest (415 gesamt), Playwright Tisch und Abend, Bildfolge zweier Würfe angesehen. 🔒 Flüssigkeit und Klang am echten iPad offen |
-| Weihnachtsmusik und vollere Klänge (Change `christmas-music`): neun Lieder, Stimmung je Phase, eigener Regler | 🟡 Vitest, Pegel und Übergänge im Browser gemessen. 🔒 Klang, Lautstärke und Störfreiheit am echten iPad offen |
-| Bewohner im Winterdorf (Change `village-residents`): elf Wichtel mit eigenem Alltag | 🟡 Vitest (Wege, Abstände zu Feldern und Würfelbahn), Nahaufnahmen angesehen, 117 Draw Calls. 🔒 Bildrate am echten iPad offen |
+| Weihnachtsmusik und vollere Klänge (Change `christmas-music`): neun Lieder, Stimmung je Phase, eigener Regler | 🟡 Vitest, Playwright komplett (15, auf dem PC), Pegel und Übergänge im Browser gemessen. 🔒 Klang, Lautstärke und Störfreiheit am echten iPad offen |
+| Bewohner im Winterdorf (Change `village-residents`): elf Wichtel mit eigenem Alltag | 🟡 Vitest und Playwright komplett (Wege, Abstände zu Feldern und Würfelbahn), Nahaufnahmen angesehen, 117 Draw Calls. 🔒 Bildrate am echten iPad offen |
 | Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)

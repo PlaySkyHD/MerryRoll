@@ -237,3 +237,41 @@ Das 3D-Brett MUST den Würfel von seinem Liegeplatz aufnehmen, werfen und sichtb
 #### Scenario: Animation überspringen
 - **WHEN** die Animation während des Wurfs übersprungen wird
 - **THEN** liegt der Würfel sofort mit dem gelieferten Wert an seinem Platz und die schwebende Zahl ist verschwunden
+
+### Requirement: TU-25 Weihnachtsmusik am iPad
+Das iPad MUST leise instrumentale, gemeinfreie Weihnachtslieder im Hintergrund spielen, ohne Internet und ohne Audiodateien. Die Musik MUST getrennt vom übrigen Ton abschaltbar und regelbar sein; die Wahl MUST ein Neuladen überstehen. „Ton aus“ MUST sie verstummen lassen. Sie DARF nur von öffentlichen Daten abhängen und den Spielablauf nicht beeinflussen. Handys SHALL keine Musik spielen.
+
+#### Scenario: Musik passt zum Moment
+- **WHEN** eine Aufgabe gelesen, geraten oder gespielt wird
+- **THEN** ist die Musik leiser als auf dem Brett, und bei Bescherung und Geschicklichkeitsduellen spielt sie ein flottes Lied
+
+#### Scenario: Ruhe
+- **WHEN** das Spiel pausiert oder das Reaktionsduell auf „JETZT!“ wartet
+- **THEN** schweigt die Musik
+
+#### Scenario: Nur Musik aus
+- **WHEN** die Spielleitung „Weihnachtsmusik“ abwählt und die Seite neu lädt
+- **THEN** bleibt die Musik aus und die Effekte sind weiter hörbar
+
+### Requirement: TU-26 Räumliches Klangbild
+Wichtige Effekte MUST über der Musik klar hörbar sein: Die Musik SHALL dafür kurz zurücktreten. Die Hüpfer einer Figur SHALL in der Tonhöhe ansteigen, sodass die Schritte mitgezählt werden können. Mechanische Klänge (z. B. Würfelklackern) DÜRFEN zufällig leicht variieren, Abgabe- und Auflösungsklänge nicht.
+
+#### Scenario: Auflösung mit Musik
+- **WHEN** während eines Liedes eine Auflösung erscheint
+- **THEN** wird die Musik für den Auflösungsklang leiser und kehrt danach zurück
+
+### Requirement: TU-27 Bewohner im Winterdorf
+Im Winterdorf des 3D-Bretts MUST kleine Wichtel sichtbar ihrem Alltag nachgehen. Sie MUST rein dekorativ sein: Sie DÜRFEN weder Spielstand noch Ablauf oder Dauer von Animationen beeinflussen, kein Feld betreten und keine Eingaben blockieren. Sie SHALL dem fliegenden Würfel ausweichen und sich über eine Sechs freuen. Bei `prefers-reduced-motion` MUST sie stillstehen.
+
+#### Scenario: Warten auf den Wurf
+- **WHEN** das Brett auf den nächsten Wurf wartet
+- **THEN** laufen, arbeiten und spielen die Wichtel im Dorf weiter
+
+#### Scenario: Der Würfel fliegt
+- **WHEN** der Würfel über den Teich geworfen wird
+- **THEN** ist der Schlittschuhläufer rechtzeitig am Ufer und kein Wichtel wird vom Würfel getroffen
+
+#### Scenario: Reduzierte Bewegung
+- **GIVEN** das Gerät verlangt reduzierte Bewegung
+- **WHEN** das Brett angezeigt wird
+- **THEN** stehen die Wichtel still an ihren Plätzen
