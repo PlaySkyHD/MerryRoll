@@ -29,9 +29,16 @@ describe('board figures', () => {
     }
   })
 
-  it('keeps all five below 60k triangles', () => {
+  it('keeps all five below 85k triangles', () => {
     const counts = FIGURES.map((f) => triangles(buildFigure(f, createFigureGeometries(), mats)))
-    expect(counts.reduce((a, b) => a + b), counts.join()).toBeLessThan(60_000)
+    expect(counts.reduce((a, b) => a + b), counts.join()).toBeLessThan(85_000)
+  })
+
+  it('shares one body material, so a figure costs two draw calls at most', () => {
+    const geo = createFigureGeometries()
+    const all = FIGURES.map((f) => meshes(buildFigure(f, geo, mats)))
+    for (const parts of all) expect(parts.length).toBeLessThanOrEqual(2)
+    expect(new Set(all.map(([body]) => body!.material))).toEqual(new Set([geo.body]))
   })
 
   it('sculpts the same figure every time', () => {

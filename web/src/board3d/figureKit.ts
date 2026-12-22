@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { bakeOcclusion } from './figureBake'
+import { COATS, type Finish } from './figureSurface'
 import type { Materials } from './materials'
 
-/** Small modelling kit for the player figures: smooth closed surfaces, painted per vertex, merged per finish. */
+/** Small modelling kit for the player figures: smooth closed surfaces, painted per vertex, merged into one mesh plus gold. */
 
 export type Vec3 = [number, number, number]
 const { clamp, lerp, smoothstep } = THREE.MathUtils
@@ -23,6 +25,21 @@ export function noise(x: number, y: number, z: number): number {
   const row = (dy: number, dz: number) =>
     lerp(hash(xi, yi + dy, zi + dz), hash(xi + 1, yi + dy, zi + dz), u)
   return lerp(lerp(row(0, 0), row(1, 0), v), lerp(row(0, 1), row(1, 1), v), w) * 2 - 1
+}
+
+/** Rounded bumps, like curls of fur or grains packed together: 0 between them, 1 on top. */
+export function curls(x: number, y: number, z: number): number {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z)
+  let near = 1
+  for (let i = xi - 1; i <= xi + 1; i++) {
+    for (let j = yi - 1; j <= yi + 1; j++) {
+      for (let k = zi - 1; k <= zi + 1; k++) {
+        const dx = i + 0.15 + 0.7 * hash(i, j, k) - x, dy = j + 0.15 + 0.7 * hash(i + 71, j, k) - y, dz = k + 0.15 + 0.7 * hash(i, j + 37, k) - z
+        near = Math.min(near, dx * dx + dy * dy + dz * dz)
+      }
+    }
+  }
+  return Math.max(0, 1 - 1.7 * near)
 }
 
 /** Triangle wave in 0..1 with its peaks at whole numbers. */
@@ -254,10 +271,116 @@ export function solid(
   return g
 }
 
-// ---------- painting and assembly ----------
+// ---------- tufts ----------
 
-/** soft = felt, fur, snow, dough; paint = lacquered wood; gloss = eyes, leather, candy. */
-export type Finish = 'soft' | 'paint' | 'gloss' | 'gold'
+export interface Lock {
+  at: Vec3
+  /** Surface normal at the root. */
+  out: Vec3
+  /** Where the tip points. */
+  to: Vec3
+  length: number
+  width: number
+}
+
+/** Position along a tuft and its width there. */
+const LOCK_RINGS = [[-0.12, 0.75], [0.3, 1], [0.72, 0.62]] as const
+
+/** Small bent tufts of hair. Their normals lean towards the surface, so the pile shades softly; uv.y runs root to tip. */
+export function locks(list: readonly Lock[], softness = 0.75): THREE.BufferGeometry {
+  const AROUND = 4
+  const pos: number[] = [], normals: number[] = [], uv: number[] = [], index: number[] = []
+  const root = new THREE.Vector3(), out = new THREE.Vector3(), to = new THREE.Vector3()
+  const side = new THREE.Vector3(), flat = new THREE.Vector3(), p = new THREE.Vector3(), n = new THREE.Vector3()
+  for (const lock of list) {
+    root.set(...lock.at)
+    out.set(...lock.out).normalize()
+    to.set(...lock.to).normalize()
+    side.crossVectors(to, out)
+    if (side.lengthSq() < 1e-4) side.set(out.y, out.z, out.x).cross(out)
+    side.normalize()
+    flat.crossVectors(side, to).normalize()
+    const start = pos.length / 3
+    for (const [t, r] of LOCK_RINGS) {
+      for (let k = 0; k < AROUND; k++) {
+        const a = TAU * k / AROUND
+        n.set(0, 0, 0).addScaledVector(side, Math.cos(a)).addScaledVector(flat, Math.sin(a) * 0.7)
+        p.copy(root).addScaledVector(to, lock.length * t)
+          .addScaledVector(out, lock.length * 0.12 * (1 - (2 * t - 0.6) ** 2)).addScaledVector(n, lock.width * r)
+        pos.push(p.x, p.y, p.z)
+        n.normalize().lerp(out, softness).normalize()
+        normals.push(n.x, n.y, n.z)
+        uv.push(k / AROUND, Math.max(0, t))
+      }
+    }
+    p.copy(root).addScaledVector(to, lock.length)
+    pos.push(p.x, p.y, p.z)
+    n.copy(to).lerp(out, softness).normalize()
+    normals.push(n.x, n.y, n.z)
+    uv.push(0, 1)
+    for (let k = 0; k < AROUND; k++) {
+      const a = start + k, b = start + (k + 1) % AROUND
+      for (let j = 0; j < LOCK_RINGS.length - 1; j++) {
+        const low = j * AROUND, high = low + AROUND
+        index.push(a + low, a + high, b + low, b + low, a + high, b + high)
+      }
+      const last = (LOCK_RINGS.length - 1) * AROUND
+      index.push(a + last, start + last + AROUND, b + last)
+    }
+  }
+  const g = geometry(pos, uv, index)
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  return g
+}
+
+/** Thin round patches laid onto a surface; `project` moves a point onto it and returns the normal. */
+export function patches(
+  spots: readonly { at: Vec3; r: number }[], lift: number, project: (p: THREE.Vector3) => THREE.Vector3,
+): THREE.BufferGeometry {
+  const AROUND = 9
+  const pos: number[] = [], normals: number[] = [], uv: number[] = [], index: number[] = []
+  const put = (p: THREE.Vector3, edge: number) => {
+    const n = project(p)
+    p.addScaledVector(n, lift * (1 - edge * 1.4))
+    pos.push(p.x, p.y, p.z)
+    normals.push(n.x, n.y, n.z)
+    uv.push(0, edge)
+    return n
+  }
+  spots.forEach(({ at, r }, s) => {
+    const center = new THREE.Vector3(...at)
+    const start = pos.length / 3
+    const n = put(center, 0)
+    const side = new THREE.Vector3(n.y, n.z, n.x).cross(n).normalize()
+    const up = new THREE.Vector3().crossVectors(n, side)
+    for (let k = 0; k < AROUND; k++) {
+      const a = TAU * k / AROUND
+      const q = r * (1 + 0.09 * Math.sin(a * 2 + s * 1.7) + 0.05 * Math.sin(a * 3 + s))
+      put(center.clone().addScaledVector(side, Math.cos(a) * q).addScaledVector(up, Math.sin(a) * q), 1)
+      index.push(start, start + 1 + k, start + 1 + (k + 1) % AROUND)
+    }
+  })
+  const g = geometry(pos, uv, index)
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
+  return g
+}
+
+/** Evenly scattered pairs in 0..1, the same on every run. */
+export const scatter = (count: number, seed = 0): [number, number][] =>
+  Array.from({ length: count }, (_, i) => [((i + seed) * 0.7548776662) % 1, ((i + seed) * 0.5698402909) % 1])
+
+/** Merges shapes that share one paint. */
+export function join(shapes: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const g = mergeGeometries(shapes)
+  if (!g) throw new Error('figure merge failed')
+  return g
+}
+
+/** A moved copy of a shape, for use with `join`. */
+export const placed = (shape: THREE.BufferGeometry, pos: Vec3, scale: Vec3 | number = 1, rot: Vec3 = [0, 0, 0]) =>
+  shape.clone().applyMatrix4(matrix(pos, rot, typeof scale === 'number' ? [scale, scale, scale] : scale))
+
+// ---------- painting and assembly ----------
 
 /** Colour, optionally varied by a function of the part-local point and uv (around, along). */
 export type Paint = number | [number, (c: THREE.Color, p: THREE.Vector3, u: number, v: number) => void]
@@ -265,23 +388,9 @@ export type Paint = number | [number, (c: THREE.Color, p: THREE.Vector3, u: numb
 const tint = new THREE.Color()
 export const mix = (c: THREE.Color, hex: number, amount: number) => c.lerp(tint.set(hex), clamp(amount, 0, 1))
 
-/** Fabric catches a little more light at grazing angles, like felt or fur. */
-function softMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96 })
-  m.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
-      #include <normal_fragment_maps>
-      float fuzz = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.5);
-      diffuseColor.rgb = mix(diffuseColor.rgb, sqrt(diffuseColor.rgb) * 0.9, fuzz * 0.55);`)
-  }
-  m.customProgramCacheKey = () => 'figure-soft'
-  return m
-}
-
 export class Sculptor {
-  private readonly parts = new Map<Finish, THREE.BufferGeometry[]>()
-  private readonly shades: THREE.Vector4[] = []
-  private readonly cores = new Set<THREE.Vector4>()
+  private readonly parts = { body: [] as THREE.BufferGeometry[], gold: [] as THREE.BufferGeometry[] }
+  private readonly cores: THREE.Vector4[] = []
   private frame = new THREE.Matrix4()
 
   /** Builds nested parts in their own coordinate frame. */
@@ -306,67 +415,73 @@ export class Sculptor {
       c.toArray(colors, i * 3)
     }
     g.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    if (finish !== 'gold') {
+      const { grain, roughness, sheen, sparkle, scale: repeat } = COATS[finish]
+      const constant = (values: number[]) =>
+        new THREE.BufferAttribute(Float32Array.from({ length: position.count * 4 }, (_, i) => values[i % 4]!), 4)
+      g.setAttribute('grain', constant(grain))
+      g.setAttribute('coat', constant([roughness, sheen, sparkle, repeat]))
+    }
     g.deleteAttribute('uv')
     g.applyMatrix4(matrix(pos, rot, typeof scale === 'number' ? [scale, scale, scale] : scale).premultiply(this.frame))
-    this.parts.set(finish, [...this.parts.get(finish) ?? [], g])
+    this.parts[finish === 'gold' ? 'gold' : 'body'].push(g)
   }
 
-  /** Declares a round volume that softly darkens the parts facing it (baked contact shading). */
-  shade(x: number, y: number, z: number, radius: number): THREE.Vector4 {
-    const p = new THREE.Vector3(x, y, z).applyMatrix4(this.frame)
-    const shade = new THREE.Vector4(p.x, p.y, p.z, radius * this.frame.getMaxScaleOnAxis())
-    this.shades.push(shade)
-    return shade
-  }
-
-  /** A shade that is solid inside the figure: triangles buried in it are dropped. */
+  /** A ball that is solid inside the figure: triangles buried in it are dropped. */
   core(x: number, y: number, z: number, radius: number) {
-    this.cores.add(this.shade(x, y, z, radius))
+    const p = new THREE.Vector3(x, y, z).applyMatrix4(this.frame)
+    this.cores.push(new THREE.Vector4(p.x, p.y, p.z, radius * this.frame.getMaxScaleOnAxis() * 0.95))
   }
 
-  /** One mesh per finish. Geometries (and the soft material) belong to the figure. */
-  build(mats: Materials): THREE.Group {
+  /** One mesh for everything painted and one for gold; the geometries belong to the figure. */
+  build(mats: Materials, body: THREE.Material): THREE.Group {
     const group = new THREE.Group()
-    for (const [finish, parts] of this.parts) {
-      const g = mergeGeometries(parts)
-      if (!g) throw new Error('figure merge failed')
-      this.settle(g)
-      const mesh = new THREE.Mesh(g, finish === 'gold' ? mats.gold : finish === 'paint' ? mats.figurePaint
-        : finish === 'soft' ? softMaterial()
-          : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22 }))
+    const merged = [this.parts.body, this.parts.gold].filter((parts) => parts.length).map((parts) => {
+      const g = join(parts)
+      this.dropBuried(g)
+      return g
+    })
+    shadeCreases(merged[0]!, merged)
+    merged.forEach((g, i) => {
+      const mesh = new THREE.Mesh(g, i === 0 ? body : mats.gold)
       mesh.castShadow = true
       group.add(mesh)
-    }
+    })
     return group
   }
 
-  private settle(g: THREE.BufferGeometry) {
+  private dropBuried(g: THREE.BufferGeometry) {
     const position = g.getAttribute('position')
-    const normal = g.getAttribute('normal')
-    const color = g.getAttribute('color')
-    const to = new THREE.Vector3()
-    const n = new THREE.Vector3()
     const buried = new Uint8Array(position.count)
     for (let i = 0; i < position.count; i++) {
-      n.fromBufferAttribute(normal, i)
-      let dark = 0
-      for (const s of this.shades) {
-        to.set(s.x, s.y, s.z).sub(n.clone().fromBufferAttribute(position, i))
-        const d = to.length()
-        if (d < s.w * 0.95 && this.cores.has(s)) buried[i] = 1
-        if (d > s.w) dark += Math.max(0, to.dot(n) / d) * (s.w * s.w) / (d * d)
-      }
-      const light = 1 - 0.75 * Math.min(1, dark)
-      color.setXYZ(i, color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light)
+      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
+      if (this.cores.some((s) => Math.hypot(x - s.x, y - s.y, z - s.z) < s.w)) buried[i] = 1
     }
-    const index = g.index!
-    const visible: number[] = []
-    for (let i = 0; i < index.count; i += 3) {
-      const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
-      if (!(buried[a] && buried[b] && buried[c])) visible.push(a, b, c)
-    }
-    g.setIndex(visible)
+    dropTriangles(g, buried)
   }
+}
+
+/** Removes the triangles whose corners are all marked. */
+function dropTriangles(g: THREE.BufferGeometry, marked: Uint8Array) {
+  const index = g.index!
+  const visible: number[] = []
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
+    if (!(marked[a] && marked[b] && marked[c])) visible.push(a, b, c)
+  }
+  g.setIndex(visible)
+}
+
+/** Darkens creases. Light paint keeps more bounced light, blue most of all, so white shades to blue. */
+function shadeCreases(g: THREE.BufferGeometry, parts: readonly THREE.BufferGeometry[]) {
+  const color = g.getAttribute('color')
+  const { open, hidden } = bakeOcclusion(g, parts)
+  open.forEach((free, i) => {
+    const light = 0.16 + 0.84 * smoothstep(free, 0.02, 0.84)
+    const lit = (value: number, bounce: number) => value * light / (1 - (1 - light) * Math.min(1, value) * bounce)
+    color.setXYZ(i, lit(color.getX(i), 0.62), lit(color.getY(i), 0.68), lit(color.getZ(i), 0.86))
+  })
+  dropTriangles(g, hidden)
 }
 
 function matrix(pos: Vec3, rot: Vec3, scale: Vec3) {
