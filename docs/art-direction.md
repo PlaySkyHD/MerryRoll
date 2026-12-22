@@ -36,11 +36,11 @@ Feldsymbole: Stern gold, Frage violett `#7b3fa8`, Aktion rot `#b0283a` (Glocke),
 
 ## Brett und Umgebung
 
-- 24 Holzplatten mit dickem Schneerand und eingelegter Fläche auf einem Superellipsen-Rundweg mit gleichen Abständen; Rahmen in der Feldfarbe, Symbole plastisch und glänzend. Startfeld: bordeauxfarbene Seiten und Wimpel.
+- 24 Holzplatten mit goldenem Zierband und unregelmäßigem Schneerand auf einem Superellipsen-Rundweg mit gleichen Abständen; Emaille-Rahmen in der Feldfarbe mit Goldkante und zarten Strahlen (`tileShading.ts`). Symbole je ein Mesh mit eigener Oberfläche (`tileSymbols.ts`): facettierter Goldstern, glasiertes Fragezeichen, Glocke mit Schleife, Filzmütze mit Fellrand, Eiskristall. Startfeld: bordeauxfarbene Seiten und geschwungener Wimpel an einer Zuckerstange (`tilePennant.ts`). Schneeboden mit Verwehungen und Glitzern (`groundSnow.ts`).
 - Mitte: dichte Tanne aus hängenden Zweigen mit dunklem Inneren und Schneelast, Glaskugeln, Glöckchen, Zuckerstangen und Strohsternen, dazu gemusterte Geschenke mit Schleifen: genau so viele, wie noch ungeöffnet sind, je Figur ein eigenes Papier (rot gestreift Weihnachtsmann, grün kariert Elf, Packpapier Rentier, blau mit Sternen Schneemann, creme gepunktet Lebkuchen). 5 Lichterketten (unten = Etappe 1): unbeleuchtet mattes Glas, beleuchtet warm mit Halo und Schein auf den Zweigen. Bei 5/5 bekommt der Stern Strahlen und einen stärkeren Halo.
-- Bewohner: elf Wichtel (Skater, Schlittenzieher, Marktleute, Kinder mit Schneeball, Feuerstelle, Holzhacker, Spaziergänger), nur Dekoration. Sie bleiben von Feldern und Würfelbahn fern (`residentLife.ts`). Der Holzhacker hat einen eigenen Ablauf von gut 30 Sekunden, bei dem jedes Scheit verfolgt wird (`woodcutter.ts`). Der Eisläufer zieht seine Spur selbst; sie verblasst nach gut vier Sekunden (`skateTrail.ts`). Häuser betreten sie durch bewegliche Türen (`houses.ts`, `villageDoors.ts`); im Türrahmen werden sie kleiner und flacher, damit Mütze und Körper nicht sichtbar angeschnitten werden.
+- Bewohner: elf Wichtel in vier Gestalten (Alte, Kräftige, Frauen mit Zöpfen, Kinder; `residentModels.ts`, `residentProps.ts`) (Skater, Schlittenzieher, Marktleute, Kinder mit Schneeball, Feuerstelle, Holzhacker, Spaziergänger), nur Dekoration. Sie bleiben von Feldern und Würfelbahn fern (`residentLife.ts`). Der Holzhacker hat einen eigenen Ablauf von gut 30 Sekunden, bei dem jedes Scheit verfolgt wird (`woodcutter.ts`). Der Eisläufer zieht seine Spur selbst; sie verblasst nach gut vier Sekunden (`skateTrail.ts`). Häuser betreten sie durch bewegliche Türen (`houses.ts`, `villageDoors.ts`); im Türrahmen werden sie kleiner und flacher, damit Mütze und Körper nicht sichtbar angeschnitten werden.
 - Im Rundweg: zwei bestückte Marktstände (Lebkuchen, Punsch), zugefrorener Teich, Feuerkorb mit Bänken, kleine Tannen und Büsche. Baum und Würfelbahn bleiben frei.
-- Dahinter: drei Fachwerkhaustypen mit dicken Schneedächern und Rauch, Lichtergirlanden zwischen den Laternen, Kirche hinten links, verschneite Tannen und Hügel. Vorn an den Rändern: Schlitten, Holzstapel, Zäune, Fußspuren. Nichts davon verdeckt Felder.
+- Dahinter: drei Fachwerkhaustypen mit überhängendem Dachschnee, Ziegelkante, Eiszapfen, Schneeverwehungen und Rauch; Verschattung und Fensterschein sind beim Start in die Vertexfarben eingerechnet. Dazu Lichtergirlanden zwischen den Laternen, Kirche hinten links, verschneite Tannen mit hängenden Zweigen, neblige Hügel mit Waldrändern und einem kleinen Weiler. Vorn an den Rändern: Schlitten, Holzstapel, Zäune, Fußspuren. Nichts davon verdeckt Felder.
 
 ## Figuren
 
@@ -54,7 +54,7 @@ Die fünf Figuren wirken wie bemalte Holzminiaturen. Ihre Umrisse sollen schon a
 | Schneemann | Drei leicht unregelmäßige Schneekugeln, Zylinder mit Stechpalme, Karottennase, gestrickter Schal, winkender Astarm. |
 | Lebkuchen | Bauchige Keksform mit dunkler gebackenem Rand, umlaufendem Zuckerguss, Fliege und Bonbonknöpfen; ein Arm winkt. |
 
-Farben stecken als Vertexfarben in der Geometrie. Höchstens 4 Meshes je Figur, zusammen unter 60 000 Dreiecke (Test in `figures.test.ts`).
+Farbe, Rauheit, Glanz und Verschattung stecken als Vertexdaten in der Geometrie, dazu eine gemeinsame 256er-Textur für Filz, Fell, Strick und Krume (`figureSurface.ts`, `figureBake.ts`). Höchstens 2 Meshes je Figur, zusammen unter 85 000 Dreiecke (Test in `figures.test.ts`).
 
 - Mehrere Figuren auf einem Feld (3D): die aktive Figur (sonst der kleinste Sitz) steht vorn Mitte und etwas größer, die übrigen auf einem Bogen dahinter; Rentier, Lebkuchen und Schneemann bekommen die freien Außenplätze, Weihnachtsmann und Elf stehen hinten. Skalierung 76/64/56/50 % für 2–5 Figuren (`board3d/crowd.ts`). Eine einzelne Figur steht leicht hinter der Feldmitte, damit das Feldsymbol sichtbar bleibt. Hohe Panels heben das Brett per `setFocusInset` an, damit die aktive Figur sichtbar bleibt. Das 2D-Brett nutzt weiter das Zickzack aus `board/layout.ts`.
 - Aktive Figur: leuchtender goldener Ring mit Funken auf dem Feld.
@@ -78,9 +78,9 @@ Farben stecken als Vertexfarben in der Geometrie. Höchstens 4 Meshes je Figur, 
 ## Performance-Budget (iPad)
 
 - Pixel Ratio Standard `min(devicePixelRatio, 1.5)`, maximal 2.
-- Genau 1 schattenwerfendes Richtungslicht (Shadow Map 2048), 1 Punktlicht (Baum), 1 schattenloses Frontlicht, sonst Hemisphärenlicht.
+- Genau 1 schattenwerfendes Richtungslicht (Shadow Map 2048, auf das Brett begrenzt), 1 Punktlicht (Baum), 1 schattenloses Frontlicht, sonst Hemisphärenlicht.
 - Geteilte Geometrien und Materialien; Platten, Symbole, Häuser, Tannen, Laternen, Stände, Kugeln, Geschenke und Birnen als InstancedMesh; Figurenteile werden je Material zu einem Mesh verschmolzen.
-- Gemessen am 21.12.2026 (SwiftShader, `scripts/boardshots.mjs`, Übersicht, inklusive Schattenpass): vorher 132 Draw Calls / 158 k Dreiecke, nachher 98 Draw Calls / 457 k Dreiecke, je 20 Texturen. **Keine Messung am iPad**; `/board?kind=Trial&debug` zeigt dort Bilder pro Sekunde.
+- Gemessen am 21.12.2026 (SwiftShader, `scripts/boardshots.mjs`, Übersicht, inklusive Schattenpass): vorher 132 Draw Calls / 158 k Dreiecke, nachher 98 Draw Calls / 457 k Dreiecke, je 20 Texturen. Am 22.12.2026 nach der Überarbeitung aller Modelle (reine Optik): vorher 123 Draw Calls / 513 k Dreiecke, nachher 100 / 662 k, 22 Texturen. **Keine Messung am iPad**; `/board?kind=Trial&debug` zeigt dort Bilder pro Sekunde.
 - Verdeckt eine Vollbildansicht (Reaktionsduell, Spiel am iPad) das Brett, rendert es nicht (`board/covered.ts`).
 - Ruckelt es dauerhaft (unter etwa 26 fps), senkt `quality.ts` die Pixel Ratio schrittweise bis 1.
 - Farbtexturen mit sRGB und Mipmaps. Größte Kachel 256×256 für die Körnung. Markise und Körnung verwenden zweifache Anisotropie, die Würfelseiten vierfache.
