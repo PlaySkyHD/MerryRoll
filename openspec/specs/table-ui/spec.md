@@ -224,7 +224,7 @@ Reaktionsduell, Schneeballduell und Live-Stand am iPad MUST die Duellanten mit i
 - **THEN** zeigt das iPad nur, dass sie gewählt hat
 
 ### Requirement: TU-24 Glaubhafter Würfelwurf
-Das 3D-Brett MUST den Würfel von seinem Liegeplatz aufnehmen, werfen und sichtbar ausrollen lassen. Er MUST exakt auf dem vom Server gelieferten Wert liegen bleiben, bevor die Figur losläuft. Der Wurf DARF das Ergebnis nicht beeinflussen. Aufeinanderfolgende Würfe SHALL verschieden aussehen. Das Ergebnis MUST zusätzlich als große Zahl über dem Würfel erscheinen, die keine Figur verdeckt.
+Das 3D-Brett MUST den Würfel von seinem Liegeplatz aufnehmen, werfen und sichtbar ausrollen lassen. Er MUST exakt auf dem vom Server gelieferten Wert liegen bleiben, bevor die Figur losläuft. Der Wurf DARF das Ergebnis nicht beeinflussen. Aufeinanderfolgende Würfe MUST von verschiedenen Seiten kommen und an verschiedenen Plätzen enden. Das Ergebnis MUST zusätzlich als große Zahl über dem Würfel erscheinen, die keine Figur verdeckt.
 
 #### Scenario: Wurf einer Vier
 - **WHEN** der Server eine Vier meldet
@@ -237,6 +237,14 @@ Das 3D-Brett MUST den Würfel von seinem Liegeplatz aufnehmen, werfen und sichtb
 #### Scenario: Animation überspringen
 - **WHEN** die Animation während des Wurfs übersprungen wird
 - **THEN** liegt der Würfel sofort mit dem gelieferten Wert an seinem Platz und die schwebende Zahl ist verschwunden
+
+#### Scenario: Zweimal die gleiche Zahl
+- **WHEN** zwei Personen nacheinander eine Sechs würfeln
+- **THEN** kommt der zweite Wurf von der anderen Seite und der Würfel bleibt an einem anderen Platz liegen
+
+#### Scenario: Seite neu geladen
+- **WHEN** das iPad nach einem Wurf neu lädt
+- **THEN** liegt der Würfel am selben Platz mit demselben Wert
 
 ### Requirement: TU-25 Weihnachtsmusik am iPad
 Das iPad MUST leise instrumentale, gemeinfreie Weihnachtslieder im Hintergrund spielen, ohne Internet und ohne Audiodateien. Die Musik MUST getrennt vom übrigen Ton abschaltbar und regelbar sein; die Wahl MUST ein Neuladen überstehen. „Ton aus“ MUST sie verstummen lassen. Sie DARF nur von öffentlichen Daten abhängen und den Spielablauf nicht beeinflussen. Handys SHALL keine Musik spielen.
@@ -261,7 +269,7 @@ Wichtige Effekte MUST über der Musik klar hörbar sein: Die Musik SHALL dafür 
 - **THEN** wird die Musik für den Auflösungsklang leiser und kehrt danach zurück
 
 ### Requirement: TU-27 Bewohner im Winterdorf
-Im Winterdorf des 3D-Bretts MUST kleine Wichtel sichtbar ihrem Alltag nachgehen. Sie MUST rein dekorativ sein: Sie DÜRFEN weder Spielstand noch Ablauf oder Dauer von Animationen beeinflussen, kein Feld betreten und keine Eingaben blockieren. Sie SHALL dem fliegenden Würfel ausweichen und sich über eine Sechs freuen. Bei `prefers-reduced-motion` MUST sie stillstehen.
+Im Winterdorf des 3D-Bretts MUST kleine Wichtel sichtbar ihrem Alltag nachgehen. Sie MUST rein dekorativ sein: Sie DÜRFEN weder Spielstand noch Ablauf oder Dauer von Animationen beeinflussen, kein Feld betreten und keine Eingaben blockieren. Häuser MUST sie durch die geöffnete Tür betreten und verlassen. Sie SHALL dem fliegenden Würfel ausweichen und sich über eine Sechs freuen. Bei `prefers-reduced-motion` MUST sie stillstehen.
 
 #### Scenario: Warten auf den Wurf
 - **WHEN** das Brett auf den nächsten Wurf wartet
@@ -275,6 +283,10 @@ Im Winterdorf des 3D-Bretts MUST kleine Wichtel sichtbar ihrem Alltag nachgehen.
 - **GIVEN** das Gerät verlangt reduzierte Bewegung
 - **WHEN** das Brett angezeigt wird
 - **THEN** stehen die Wichtel still an ihren Plätzen
+
+#### Scenario: Nach Hause gehen
+- **WHEN** ein Wichtel ein Haus erreicht
+- **THEN** öffnet sich die Tür, er geht hindurch und sie schließt sich hinter ihm
 
 ### Requirement: TU-28 Gewinner der Papierabstimmung bestätigen
 Sind bei „Wer würde eher …?“ Papierstimmen eingetragen, MUST das iPad neben „Auflösen“ die Zahl der gewählten Gewinner zeigen. Ist niemand gewählt, MUST es vor dem Auflösen nachfragen; Abbrechen MUST zur Auswahl zurückführen, ohne etwas zu verändern.

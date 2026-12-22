@@ -1,14 +1,14 @@
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import type { BoardField, BoardView, Figure, PlayerSummary } from '../types/views'
+import type { BoardField, BoardView, Figure, LastRoll, PlayerSummary } from '../types/views'
 import { defaultFields } from '../board/fields'
 import { DEFAULT_LOOP, hopPath, loopPoints, stepsBetween } from '../board/layout'
 import { dieRestRotation } from '../board/dice'
-import { DIE_SIZE, dieThrowFor } from '../board/dieThrow'
+import { DIE_SIZE, dieThrowFor, FIRST_PLACE } from '../board/dieThrow'
 import { AnimationTracker } from './anim'
 import { resolvePixelRatio, TIMING } from './config'
 import { createQualityGuard } from './quality'
-import { buildDieTossPath, DIE_HOME, DIE_YAW } from './dieToss'
+import { buildDieTossPath, dieRestAfter } from './dieToss'
 import { buildDie } from './die'
 import { createDieResult } from './dieResult'
 import { createNightEnvironment } from './environment'
@@ -51,8 +51,8 @@ export interface SetStateOptions {
 export interface BoardScene {
   /** Applies a server view. While a roll animation runs, the view is applied after it (unless instant). */
   setState(view: BoardView, opts?: SetStateOptions): void
-  /** Animates die (landing on `value`) and the hop of `seat` from `fromIndex` to `toIndex`. */
-  playRoll(value: number, fromIndex: number, toIndex: number, seat: number): Promise<void>
+  /** Animates the die (landing on the rolled value) and the hops of the figure. */
+  playRoll(roll: LastRoll): Promise<void>
   /** Jumps all running animations to their end state. */
   skipAnimations(): void
   setReducedMotion(reduced: boolean): void
@@ -177,16 +177,13 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   tree.group.position.z = TREE_Z
   scene.add(tree.group)
 
-  const dieYaw = new THREE.Group()
-  dieYaw.rotation.y = DIE_YAW
+  const dieRoot = new THREE.Group()
   const die = buildDie(DIE_SIZE)
-  dieYaw.add(die)
-  dieYaw.position.copy(DIE_HOME).setY(DIE_SIZE / 2)
-  const dieRest = dieRestRotation(1)
-  die.rotation.set(dieRest.x, dieRest.y, dieRest.z)
-  scene.add(dieYaw)
+  dieRoot.add(die)
+  dieRoot.position.set(FIRST_PLACE.x, DIE_SIZE / 2, FIRST_PLACE.z)
+  die.rotation.set(0, 0.45, 0)
+  scene.add(dieRoot)
   const dieResult = createDieResult()
-  dieResult.sprite.position.copy(DIE_HOME).setY(DIE_SIZE + 0.75)
   scene.add(dieResult.sprite)
 
   const marker = createActiveMarker()
@@ -390,13 +387,18 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     fitCamera()
   }
 
-  function setDieValue(value: number) {
+  const restOf = (value: number) => {
     const r = dieRestRotation(value)
-    gsap.killTweensOf(die.rotation)
-    gsap.killTweensOf(dieYaw.position)
-    die.rotation.set(r.x, r.y, r.z)
-    dieYaw.position.copy(DIE_HOME).setY(DIE_SIZE / 2)
-    dieYaw.scale.setScalar(1)
+    return new THREE.Quaternion().setFromEuler(new THREE.Euler(r.x, r.y, r.z))
+  }
+
+  /** Lays the die where the throw of `roll` left it. */
+  function layDie(roll: LastRoll) {
+    const plan = dieThrowFor(roll)
+    gsap.killTweensOf(dieRoot.position)
+    die.quaternion.copy(dieRestAfter(plan.thrown, plan.from, restOf(roll.value)))
+    dieRoot.position.set(plan.x, DIE_SIZE / 2, plan.z)
+    dieRoot.scale.setScalar(1)
     dieResult.hide()
     village.residents.setDieFlying(false)
   }
@@ -407,7 +409,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     ensureFields(view.fields)
     ensureFigures(view.players)
     activeSeat = view.activeSeat
-    if (view.lastRoll) setDieValue(view.lastRoll.value)
+    if (view.lastRoll) layDie(view.lastRoll)
 
     const moving = view.players.filter((p) => positions.get(p.seat) !== p.position)
     const prev = new Map(positions)
@@ -467,11 +469,12 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     applyView(view, true)
   }
 
-  function playRoll(value: number, fromIndex: number, toIndex: number, seat: number): Promise<void> {
+  function playRoll(roll: LastRoll): Promise<void> {
+    const { value, seat } = roll
     if (disposed) return Promise.resolve()
-    let rest: ReturnType<typeof dieRestRotation>
+    let rest: THREE.Quaternion
     try {
-      rest = dieRestRotation(value)
+      rest = restOf(value)
     } catch (e) {
       return Promise.reject(e)
     }
@@ -479,8 +482,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
     const entry = figures.get(seat)
     const n = fields.length
-    const from = ((fromIndex % n) + n) % n
-    const to = ((toIndex % n) + n) % n
+    const from = ((roll.from % n) + n) % n
+    const to = ((roll.to % n) + n) % n
     if (entry && positions.get(seat) !== from) {
       positions.set(seat, from)
       placeAllInstant()
@@ -493,7 +496,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       const finish = () => {
         if (finished) return
         finished = true
-        setDieValue(value)
+        layDie(roll)
         if (entry) positions.set(seat, to)
         placeAllInstant()
         rolling = false
@@ -508,9 +511,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
       const tl = gsap.timeline()
       if (reduced) {
-        die.rotation.set(rest.x, rest.y, rest.z)
-        dieYaw.position.copy(DIE_HOME).setY(DIE_SIZE / 2)
-        tl.fromTo(dieYaw.scale, { x: 1.2, y: 1.2, z: 1.2 }, { x: 1, y: 1, z: 1, duration: 0.2 }, 0)
+        layDie(roll)
+        tl.fromTo(dieRoot.scale, { x: 1.2, y: 1.2, z: 1.2 }, { x: 1, y: 1, z: 1, duration: 0.2 }, 0)
         if (entry) {
           positions.set(seat, to)
           const slot = currentSlots().get(seat)!
@@ -520,11 +522,13 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
         }
       } else {
         // Die toss: picked up, thrown, tumbling to rest on `value` (simulated ahead, see board/dieThrow).
-        const path = buildDieTossPath(dieThrowFor(value, from), DIE_HOME, DIE_YAW, die.quaternion.clone(), new THREE.Quaternion().setFromEuler(new THREE.Euler(rest.x, rest.y, rest.z)))
+        const plan = dieThrowFor(roll)
+        const path = buildDieTossPath(plan.thrown, plan, { position: dieRoot.position, orientation: die.quaternion }, rest)
+        dieResult.sprite.position.set(plan.x, DIE_SIZE + 0.75, plan.z)
         const clock = { t: 0 }
         let contact = 0
         const pose = () => {
-          path.pose(clock.t, dieYaw.position, die.quaternion)
+          path.pose(clock.t, dieRoot.position, die.quaternion)
           for (; contact < path.impacts.length && clock.t >= path.impacts[contact]!.at; contact++) {
             const hit = path.impacts[contact]!
             particles.puff(hit.x, 0, hit.z, hit.power * 0.9)
@@ -540,7 +544,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
         tl.to(number, { fade: 0, duration: 0.3, onUpdate: showNumber }, TIMING.dieToss + TIMING.dieHold + 0.2)
         if (value === 6) {
           tl.call(() => {
-            particles.stars(DIE_HOME.x, DIE_SIZE, DIE_HOME.z)
+            particles.stars(plan.x, DIE_SIZE, plan.z)
             village.residents.celebrate()
           }, undefined, path.duration)
         }
@@ -783,8 +787,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     }
     marker.mesh.visible = marked
     while (blob < MAX_SEATS) contacts.set(blob++, 0, 0, 0, 0)
-    const dieLift = Math.max(0, dieYaw.position.y - DIE_SIZE / 2)
-    contacts.set(MAX_SEATS, dieYaw.position.x, 0.032, dieYaw.position.z, DIE_SIZE * 2.1 * Math.max(0.25, 1 - dieLift / 2.4))
+    const dieLift = Math.max(0, dieRoot.position.y - DIE_SIZE / 2)
+    contacts.set(MAX_SEATS, dieRoot.position.x, 0.032, dieRoot.position.z, DIE_SIZE * 2.1 * Math.max(0.25, 1 - dieLift / 2.4))
     contacts.commit()
   }
 
@@ -887,7 +891,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       disposed = true
       cancelAnimationFrame(raf)
       tracker.killAll()
-      gsap.killTweensOf([die.rotation, dieYaw.position, dieYaw.scale])
+      gsap.killTweensOf([dieRoot.position, dieRoot.scale])
       pendingResolve?.()
       pendingResolve = null
       resizeObserver?.disconnect()

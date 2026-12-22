@@ -38,7 +38,7 @@ Feldsymbole: Stern gold, Frage violett `#7b3fa8`, Aktion rot `#b0283a` (Glocke),
 
 - 24 Holzplatten mit dickem Schneerand und eingelegter Fläche auf einem Superellipsen-Rundweg mit gleichen Abständen; Rahmen in der Feldfarbe, Symbole plastisch und glänzend. Startfeld: bordeauxfarbene Seiten und Wimpel.
 - Mitte: dichte Tanne aus hängenden Zweigen mit dunklem Inneren und Schneelast, Glaskugeln, Glöckchen, Zuckerstangen und Strohsternen, dazu gemusterte Geschenke mit Schleifen (nur Deko). 5 Lichterketten (unten = Etappe 1): unbeleuchtet mattes Glas, beleuchtet warm mit Halo und Schein auf den Zweigen. Bei 5/5 bekommt der Stern Strahlen und einen stärkeren Halo.
-- Bewohner: elf Wichtel (Skater, Schlittenzieher, Marktleute, Kinder mit Schneeball, Feuerstelle, Holzhacker, Spaziergänger), nur Dekoration. Sie bleiben von Feldern und Würfelbahn fern (`residentLife.ts`).
+- Bewohner: elf Wichtel (Skater, Schlittenzieher, Marktleute, Kinder mit Schneeball, Feuerstelle, Holzhacker, Spaziergänger), nur Dekoration. Sie bleiben von Feldern und Würfelbahn fern (`residentLife.ts`). Häuser betreten sie durch bewegliche Türen (`houses.ts`, `villageDoors.ts`); im Türrahmen werden sie kleiner und flacher, damit Mütze und Körper nicht sichtbar angeschnitten werden.
 - Im Rundweg: zwei bestückte Marktstände (Lebkuchen, Punsch), zugefrorener Teich, Feuerkorb mit Bänken, kleine Tannen und Büsche. Baum und Würfelbahn bleiben frei.
 - Dahinter: drei Fachwerkhaustypen mit dicken Schneedächern und Rauch, Lichtergirlanden zwischen den Laternen, Kirche hinten links, verschneite Tannen und Hügel. Vorn an den Rändern: Schlitten, Holzstapel, Zäune, Fußspuren. Nichts davon verdeckt Felder.
 
@@ -68,7 +68,7 @@ Farben stecken als Vertexfarben in der Geometrie. Höchstens 4 Meshes je Figur, 
 
 ## Bewegung
 
-- Würfel: wird vom Liegeplatz links vor dem Baum aufgenommen, holt über dem Teich aus und rollt aus. Aufprall, Kippen und Reibung stammen aus einer eigenen deterministischen Simulation (`web/src/board/dieThrow.ts`, zwölf geprüfte Würfe). Den Wert liefert der Server; die Simulation wird nur passend beschriftet. Danach steht die Zahl in Gold über dem Würfel.
+- Würfel: wird dort aufgenommen, wo er liegt, und zur anderen Seite geworfen: abwechselnd vom Teich und vom Feuer aus, vier Liegeplätze vor dem Baum, jeweils sechs Würfe. Aufprall, Kippen und Reibung stammen aus einer eigenen deterministischen Simulation (`web/src/board/dieThrow.ts`, 24 geprüfte Würfe). Den Wert liefert der Server; die Simulation wird nur passend beschriftet. Danach steht die Zahl in Gold über dem Würfel.
 - Ruhebewegung (TU-21): Figuren wiegen sich leicht, die aktive freut sich ab und zu; Rauch, Feuer und Lichter bewegen sich. Hüpfer mit Ausholen, Strecken und federnder Landung, Schneewölkchen und kurz nachgebender Platte (`motion.ts`, `particles.ts`), rein dekorativ.
 - Figur hüpft Feld für Feld (0,3 s je Feld), auch über 23 → 0; andere Figuren rücken zusammen.
 - Lichterkette: Birnen gehen nacheinander an (≈ 1,4 s je Kette).

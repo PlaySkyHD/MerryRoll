@@ -86,7 +86,7 @@ export interface RollTiming {
 /** 3D board with normal motion; mirrors `board3d/config` TIMING and the simulated throw. */
 export const ROLL_TIMING_3D: RollTiming = {
   die(roll) {
-    const thrown = dieThrowFor(roll.value, roll.from)
+    const { thrown } = dieThrowFor(roll)
     return {
       impacts: thrown.impacts.map((i) => ({ at: TIMING.dieWindUp + i.at, power: i.power })),
       restAt: TIMING.dieWindUp + thrown.duration,

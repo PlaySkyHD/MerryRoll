@@ -4,6 +4,8 @@
  * the fields and clear the pond as soon as the die flies.
  */
 
+import { atDoor } from './houses'
+
 export interface ResidentPose {
   x: number
   z: number
@@ -19,8 +21,10 @@ export interface ResidentPose {
   /** Forward lean and sideways sway (radians). */
   lean: number
   sway: number
-  /** 1 = there, 0 = inside a house. */
+  /** Size: 1 = usual, a little smaller while ducking through a door, 0 = inside a house. */
   presence: number
+  /** Front-to-back thickness, 1 = usual: flat while crossing a doorway, so nobody is seen cut in half. */
+  depth: number
   sitting: boolean
 }
 
@@ -49,8 +53,10 @@ interface Stop {
   z: number
   /** Seconds spent here. */
   wait?: number
-  /** Spends the wait inside the house. */
-  inside?: boolean
+  /** Spends the wait inside this house (index in HOUSES); the neighbouring stops are its doorstep. */
+  house?: number
+  /** Reaches for the door handle while waiting. */
+  knocks?: boolean
   /** Direction faced while waiting. */
   face?: number
 }
@@ -68,21 +74,32 @@ function turn(a: number, b: number, t: number): number {
   return a + d * t
 }
 
-const REST: Omit<ResidentPose, 'x' | 'z' | 'yaw'> = { lift: 0, stride: 0, armLeft: 0.1, armRight: 0.1, lean: 0, sway: 0, presence: 1, sitting: false }
+const REST: Omit<ResidentPose, 'x' | 'z' | 'yaw'> = { lift: 0, stride: 0, armLeft: 0.1, armRight: 0.1, lean: 0, sway: 0, presence: 1, depth: 1, sitting: false }
 
 const TURN_TIME = 0.35
+/** Seconds a door takes to swing open or shut. */
 const DOOR_TIME = 0.45
+/** Everybody is this much smaller in a doorway, which is lower than a pointed hat. */
+const DUCKED = 0.72
+/** Height of the step in front of the doors. */
+const STEP = 0.06
+
+interface Round {
+  pose(time: number): ResidentPose
+  /** How far this walker holds the door of `house` open, 0..1. */
+  door(house: number, time: number): number
+}
 
 /** Walks a closed round through `stops` at `speed`, pausing where asked. */
-export function walkRound(stops: readonly Stop[], speed: number, offset = 0): (time: number) => ResidentPose {
+export function walkRound(stops: readonly Stop[], speed: number, offset = 0): Round {
   const legs = stops.map((a, i) => {
     const b = stops[(i + 1) % stops.length]!
     const length = Math.hypot(b.x - a.x, b.z - a.z)
     return { a, b, wait: a.wait ?? 0, walk: length / speed, length, yaw: Math.atan2(b.x - a.x, b.z - a.z) }
   })
   const total = legs.reduce((s, l) => s + l.wait + l.walk, 0)
-  return (time) => {
-    let t = (((time + offset) % total) + total) % total
+  const pose = (time: number): ResidentPose => {
+    let t = cycle(time, total, offset)
     let i = 0
     while (i < legs.length - 1 && t >= legs[i]!.wait + legs[i]!.walk) {
       t -= legs[i]!.wait + legs[i]!.walk
@@ -92,27 +109,53 @@ export function walkRound(stops: readonly Stop[], speed: number, offset = 0): (t
     const before = legs[(i + legs.length - 1) % legs.length]!
     if (t < leg.wait) {
       const face = leg.a.face ?? leg.yaw
-      const away = leg.a.inside ? Math.max(smooth(1 - t / DOOR_TIME), smooth(1 - (leg.wait - t) / DOOR_TIME)) : 1
       const yaw = t < leg.wait / 2 ? turn(before.yaw, face, smooth(t / TURN_TIME)) : turn(face, leg.yaw, smooth(1 - (leg.wait - t) / TURN_TIME))
-      return { ...REST, x: leg.a.x, z: leg.a.z, yaw, presence: away, sway: 0.03 * Math.sin(time * 1.7 + offset) }
+      return { ...REST, x: leg.a.x, z: leg.a.z, yaw, presence: leg.a.house === undefined ? 1 : 0, armRight: leg.a.knocks ? 0.1 + 1.3 * bump(t, 0, leg.wait) : 0.1, sway: 0.03 * Math.sin(time * 1.7 + offset) }
     }
     const w = t - leg.wait
     const p = w / leg.walk
     const phase = (w * speed * TAU) / 0.5
     const stride = Math.sin(phase)
+    // 0 on the doorstep .. 1 inside.
+    const inside = leg.b.house !== undefined ? p : leg.a.house !== undefined ? 1 - p : 0
+    const duck = smooth(inside * 1.7)
     return {
       ...REST,
       x: mix(leg.a.x, leg.b.x, p),
       z: mix(leg.a.z, leg.b.z, p),
       // Corners are rounded off by turning during the first steps.
       yaw: leg.wait > 0 ? leg.yaw : turn(before.yaw, leg.yaw, smooth(w / TURN_TIME)),
-      lift: 0.022 * Math.abs(Math.cos(phase)),
+      lift: 0.022 * Math.abs(Math.cos(phase)) + STEP * smooth((inside - 0.28) / 0.2),
       stride,
       armLeft: -0.5 * stride,
       armRight: 0.5 * stride,
-      lean: 0.06,
+      lean: 0.06 + 0.24 * duck * (1 - smooth((inside - 0.42) / 0.16)),
       sway: 0.05 * stride,
+      presence: mix(1, DUCKED, duck),
+      depth: mix(1, 0.12, smooth((inside - 0.44) / 0.15)),
     }
+  }
+  const visits = legs.flatMap((l, i) => {
+    if (l.a.house === undefined) return []
+    const enters = legs.slice(0, i).reduce((sum, k) => sum + k.wait + k.walk, 0)
+    // Open before the first step towards it, shut once nobody is in the way.
+    const spans = [
+      [enters - legs[i - 1]!.walk - DOOR_TIME, enters],
+      [enters + l.wait - DOOR_TIME, enters + l.wait + l.walk],
+    ] as const
+    return [{ house: l.a.house, spans }]
+  })
+  return {
+    pose,
+    door(house, time) {
+      const t = cycle(time, total, offset)
+      let open = 0
+      for (const v of visits) {
+        if (v.house !== house) continue
+        for (const [from, to] of v.spans) open = Math.max(open, Math.min(smooth((t - from) / DOOR_TIME), 1 - smooth((t - to) / DOOR_TIME)))
+      }
+      return open
+    },
   }
 }
 
@@ -123,19 +166,19 @@ const bump = (t: number, from: number, to: number) => (t <= from || t >= to ? 0 
 
 // ---------- places ----------
 
-/** Out in front, home along the houses. */
-const STREET_Z = { front: -5.18, back: -5.55 }
-const DOORSTEP_Z = -5.72
+/** Lane between the houses and the back row of fields. */
+const STREET_Z = -5.18
 /** Refuge at the back rim of the pond, clear of every throw. */
 export const REFUGE = { x: -4.45, z: 1.35 }
-const POND = { x: -3.55, z: 2.35, rx: 0.82, rz: 0.36 }
+/** Loops on the ice, a little to the back left: the die may lie on the shore. */
+const POND = { x: -3.7, z: 2.35, rx: 0.56, rz: 0.34 }
 const KIDS = { a: { x: -5.35, z: -2.65 }, b: { x: -3.75, z: -2.95 } }
 const FIRE = { x: 3.75, z: 2.35 }
 const facing = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z)
 
 function skater(time: number, alarm: number): ResidentPose {
   // Figure of eight; now and then a pirouette in the middle.
-  const a = time * 0.95
+  const a = time * 1.15
   const x = POND.x + POND.rx * Math.sin(a)
   const z = POND.z + POND.rz * Math.sin(2 * a)
   const vx = POND.rx * Math.cos(a)
@@ -228,10 +271,22 @@ function chopper(x: number, z: number, yaw: number): (time: number) => ResidentP
   }
 }
 
-const door = (x: number, wait: number): Stop => ({ x, z: DOORSTEP_Z, wait, inside: true })
-const street = (lane: keyof typeof STREET_Z) => (x: number, wait = 0, face?: number): Stop => ({ x, z: STREET_Z[lane], wait, face })
-const front = street('front')
-const back = street('back')
+/** Goes home through the front door for `wait` seconds and comes out again. */
+const home = (house: number, wait: number): Stop[] => [
+  { ...atDoor(house, 0.62), wait: DOOR_TIME + 0.1, knocks: true },
+  { ...atDoor(house, -0.3), wait, house },
+  { ...atDoor(house, 0.62), wait: DOOR_TIME + 0.1 },
+]
+const street = (x: number, wait = 0, face?: number): Stop => ({ x, z: STREET_Z, wait, face })
+const strollers = [
+  walkRound([street(-2.8, 1.8, 0), street(-0.55, 2.4, 0.9), ...home(1, 7), ...home(0, 5)], 0.6),
+  walkRound([street(3.1, 2.2, 0), street(0.6, 2.6, -0.9), ...home(2, 8), ...home(3, 6)], 0.52, 17),
+]
+
+/** How far the front door of `house` stands open, 0..1. */
+export function doorOpen(house: number, time: number): number {
+  return Math.max(...strollers.map((s) => s.door(house, time)))
+}
 
 /** Round behind the tree between the two stalls: out on the outer lane, back on the inner one. */
 const SLEDGE_ROUND: Stop[] = [
@@ -251,7 +306,7 @@ const SLEDGE_ROUND: Stop[] = [
   { x: -2.65, z: -0.6 },
 ]
 const PORTER_SPEED = 0.55
-const porter = walkRound(SLEDGE_ROUND, PORTER_SPEED)
+const porter = walkRound(SLEDGE_ROUND, PORTER_SPEED).pose
 
 const RED = 0xc23238, GREEN = 0x2f7d4f, BLUE = 0x3b6ea8, PLUM = 0x7d3f78, OCHRE = 0xd8962e, TEAL = 0x2d8a8c
 
@@ -265,8 +320,8 @@ export const RESIDENTS: readonly Resident[] = [
   { id: 'warm-a', coat: PLUM, hat: TEAL, scale: 1.17, beard: true, pose: warming(3.14, 2.62, 0) },
   { id: 'warm-b', coat: GREEN, hat: OCHRE, scale: 1.12, beard: false, pose: warming(4.42, 2.36, 2.7) },
   { id: 'chopper', coat: RED, hat: BLUE, scale: 1.27, beard: true, pose: chopper(5.85, 5.6, 0.9) },
-  { id: 'street-a', coat: BLUE, hat: RED, scale: 1.2, beard: true, pose: walkRound([door(-4.5, 5), front(-4.5), front(-2.8, 1.8, 0), front(-0.55, 2.4, 0.9), back(-1.45), door(-1.45, 7), back(-1.45), back(-4.5)], 0.6) },
-  { id: 'street-b', coat: OCHRE, hat: GREEN, scale: 1.15, beard: false, pose: walkRound([door(5, 6), front(5), front(3.4, 2.2, 0), front(0.6, 2.6, -0.9), back(1.95), door(1.95, 8), back(1.95), back(5)], 0.52, 17) },
+  { id: 'street-a', coat: BLUE, hat: RED, scale: 1.1, beard: true, pose: strollers[0]!.pose },
+  { id: 'street-b', coat: OCHRE, hat: GREEN, scale: 1.08, beard: false, pose: strollers[1]!.pose },
 ]
 
 /** The gift sledge on its short rope rides exactly in the porter's track, `ROPE` behind them. */

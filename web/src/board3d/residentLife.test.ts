@@ -1,10 +1,11 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { DIE_SIZE, simulateThrow, THROW_SEEDS } from '../board/dieThrow'
+import { DIE_SIZE, simulateThrow, THROWS } from '../board/dieThrow'
 import { loopPoints } from '../board/layout'
 import { TIMING } from './config'
-import { buildDieTossPath, DIE_HOME, DIE_YAW } from './dieToss'
-import { cheered, RESIDENTS, sledgeAt, snowballAt } from './residentLife'
+import { buildDieTossPath } from './dieToss'
+import { doorSpot, HOUSES, houseYaw } from './houses'
+import { cheered, doorOpen, RESIDENTS, sledgeAt, snowballAt } from './residentLife'
 
 const EVENING = 180
 const samples = (step: number) => Array.from({ length: Math.round(EVENING / step) }, (_, i) => i * step)
@@ -24,14 +25,14 @@ describe('village residents (TU-27)', () => {
       jump = Math.max(jump, Math.hypot(p.x - last.x, p.z - last.z))
       if (fields.some((f) => Math.abs(p.x - f.x) < 0.75 && Math.abs(p.z - f.z) < 0.7)) onField.push(t)
       tree = Math.min(tree, Math.hypot(p.x, p.z - 0.4))
-      die = Math.min(die, Math.hypot(p.x - DIE_HOME.x, p.z - DIE_HOME.z))
+      for (const h of THROWS) die = Math.min(die, Math.hypot(p.x - h.x, p.z - h.z))
       last = p
     }
     expect(broken).toEqual([])
     expect(onField).toEqual([])
     expect(jump).toBeLessThan(0.08)
     expect(tree).toBeGreaterThan(1.8)
-    expect(die).toBeGreaterThan(0.9)
+    expect(die).toBeGreaterThan(0.75)
   })
 
   it('never lets two of them stand in one another', () => {
@@ -43,18 +44,49 @@ describe('village residents (TU-27)', () => {
     expect([...close]).toEqual([])
   })
 
+  it('enters and leaves houses only through an open door', () => {
+    const visits = HOUSES.map(() => 0)
+    const throughWall = new Set<string>()
+    for (const t of samples(1 / 30)) {
+      for (const r of RESIDENTS) {
+        const p = r.pose(t, 0)
+        HOUSES.forEach((h, i) => {
+          const yaw = houseYaw(h)
+          const [dx, dz] = [(p.x - h.x) / h.scale, (p.z - h.z) / h.scale]
+          const [x, z] = [dx * Math.cos(yaw) - dz * Math.sin(yaw), dx * Math.sin(yaw) + dz * Math.cos(yaw)]
+          const door = doorSpot(h.type)
+          if (Math.abs(x) > 1 || z > door.z + 0.15 || z < -1) return
+          if (p.presence === 0) return void visits[i]!++
+          if (z < door.z - 0.2) return // out of sight behind the wall
+          if (Math.abs(x - door.x) > 0.02 || doorOpen(i, t) < 0.95) throughWall.add(`${r.id} at house ${i}, ${t.toFixed(1)} s`)
+        })
+      }
+    }
+    expect([...throughWall]).toEqual([])
+    expect(visits.slice(0, 4).every((v) => v > 0)).toBe(true)
+  })
+
+  it('shuts the doors again', () => {
+    HOUSES.forEach((_, i) => {
+      const open = samples(1 / 30).filter((t) => doorOpen(i, t) > 0).length / (EVENING * 30)
+      expect(open).toBeLessThan(0.3)
+    })
+  })
+
   it('clears the way for every throw', () => {
     const p = new THREE.Vector3()
     const q = new THREE.Quaternion()
     const still = new THREE.Quaternion()
     const hits = new Set<string>()
-    for (const [n, seed] of THROW_SEEDS.entries()) {
-      const path = buildDieTossPath(simulateThrow(seed)!, DIE_HOME, DIE_YAW, still, still)
-      for (const start of [0, 1.1, 2.2, 3.3, 4.4, 5.5]) {
+    for (const [n, plan] of THROWS.entries()) {
+      const from = THROWS[(n + THROWS.length - 6) % THROWS.length]!
+      const start = { position: new THREE.Vector3(from.x, DIE_SIZE / 2, from.z), orientation: still }
+      const path = buildDieTossPath(simulateThrow(plan.seed)!, plan, start, still)
+      for (const begin of [0, 1.1, 2.2, 3.3, 4.4, 5.5]) {
         for (let t = 0; t <= path.duration; t += 1 / 30) {
           path.pose(t, p, q)
           for (const r of RESIDENTS) {
-            const who = r.pose(start + t, Math.min(1, t / TIMING.dieWindUp))
+            const who = r.pose(begin + t, Math.min(1, t / TIMING.dieWindUp))
             if (p.y - DIE_SIZE * 0.7 > 0.75 * r.scale + who.lift) continue
             const far = Math.hypot(p.x - who.x, p.z - who.z)
             if (far < 0.5) hits.add(`${r.id}, throw ${n}: ${far.toFixed(2)} at ${t.toFixed(1)}`)

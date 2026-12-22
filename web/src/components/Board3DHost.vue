@@ -76,7 +76,7 @@ watch(
     lastView = view
     if (roll) {
       emit('animating', true)
-      const done = s.playRoll(roll.value, roll.from, roll.to, roll.seat)
+      const done = s.playRoll(roll)
       s.setState(view) // applied once the roll animation has finished
       await done
       emit('animating', false)

@@ -102,6 +102,12 @@ export interface PlumeSpec {
   kind: 'smoke' | 'steam' | 'spark'
 }
 
+/** Front door: frame of its hinge (leaf towards +x, street towards +z). */
+export interface DoorSpec {
+  hinge: THREE.Matrix4
+  color: number
+}
+
 /** Everything the builders contribute to, by material and effect. */
 export class Kit {
   readonly paint = new Batch('faces', 1.4)
@@ -112,6 +118,7 @@ export class Kit {
   readonly halos: HaloSpec[] = []
   readonly pools: PoolSpec[] = []
   readonly plumes: PlumeSpec[] = []
+  readonly doors: DoorSpec[] = []
   readonly bulbs: THREE.Vector3[] = []
 
   box(w: number, h: number, d: number, x: number, y: number, z: number, tint: Tint, m?: THREE.Matrix4, rx = 0, rz = 0): void {

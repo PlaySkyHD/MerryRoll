@@ -7,7 +7,7 @@
  * re-labels the faces so the right one ends up on top (see board3d/dieToss).
  *
  * Only + − × ÷ and sqrt are used, which IEEE 754 defines exactly: a seed gives
- * the same throw in every browser. THROW_SEEDS are picked by a search
+ * the same throw in every browser. THROWS are picked by a search
  * (dieThrow.test.ts states the criteria).
  */
 import { mulberry32 } from '../components/skill/contract'
@@ -204,19 +204,80 @@ function normalize(q: Quat): void {
   for (let i = 0; i < 4; i++) q[i as 0 | 1 | 2 | 3]! *= n
 }
 
-/** Lively throws that keep clear of tree, stall, lantern and the front fields. */
-export const THROW_SEEDS = [20908, 22604, 23194, 1921, 7624, 20933, 22416, 30307, 23586, 15650, 22200, 37697] as const
+/** One way to throw the die: simulated motion, resting place on the board and side it comes in from. */
+export interface ThrowPlan {
+  seed: number
+  /** Resting place: open snow between two front fields, so no figure hides the result. */
+  x: number
+  z: number
+  /** Where the throw comes from (angle from +x towards +z, radians). */
+  from: number
+}
+
+/**
+ * Lively throws that keep clear of tree, stalls, fire, lanterns, residents and
+ * the front fields, in groups of `THROWS_PER_PLACE`. Neighbouring groups lie
+ * on opposite sides: the die is thrown from where it lies to the other side.
+ */
+export const THROWS_PER_PLACE = 6
+export const THROWS: readonly ThrowPlan[] = [
+  // right of the middle, from the pond
+  { seed: 23138, x: 0.99, z: 2.31, from: 3.15 },
+  { seed: 20908, x: 0.96, z: 2.19, from: 2.84 },
+  { seed: 49814, x: 0.86, z: 2.1, from: 2.96 },
+  { seed: 892, x: 0.9, z: 2.23, from: 3.51 },
+  { seed: 11991, x: 1.05, z: 2.21, from: 2.74 },
+  { seed: 13043, x: 0.94, z: 2.28, from: 3.27 },
+  // left of the middle, from the fire
+  { seed: 29130, x: -1, z: 2.18, from: -0.02 },
+  { seed: 38351, x: -0.8, z: 2.06, from: 0.08 },
+  { seed: 5427, x: -0.83, z: 2.13, from: -0.36 },
+  { seed: 7861, x: -1.08, z: 2.04, from: 0.15 },
+  { seed: 8366, x: -0.88, z: 2.27, from: 0.42 },
+  { seed: 32697, x: -1.06, z: 2.25, from: 0.18 },
+  // far right, from the pond
+  { seed: 11435, x: 2.14, z: 2.03, from: 2.85 },
+  { seed: 42756, x: 1.96, z: 2.15, from: 3.2 },
+  { seed: 39895, x: 2.11, z: 2.13, from: 3.08 },
+  { seed: 53899, x: 1.93, z: 1.96, from: 2.86 },
+  { seed: 43883, x: 1.92, z: 2.15, from: 3 },
+  { seed: 5947, x: 2.13, z: 2.14, from: 3.2 },
+  // far left, from the fire
+  { seed: 57029, x: -2.14, z: 2.31, from: 0.11 },
+  { seed: 37918, x: -2.27, z: 2.18, from: 0.24 },
+  { seed: 29087, x: -2.26, z: 2.22, from: -0.1 },
+  { seed: 52291, x: -2.18, z: 2.24, from: 0.17 },
+  { seed: 30371, x: -2.24, z: 2.15, from: -0.01 },
+  { seed: 49160, x: -2.33, z: 2.14, from: 0.27 },
+]
+/** Where the die lies before the first roll. */
+export const FIRST_PLACE = { x: -0.95, z: 2.15 }
+
+const SEATS = 5
+const ROUNDS_PER_STAGE = 2
+
+/** Running number of a turn from its id `s{stage}-r{round}-p{seat}`. */
+function turnNumber(turnId: string): number {
+  const m = /^s(\d+)-r(\d+)-p(\d+)/.exec(turnId)
+  return m ? ((Number(m[1]) - 1) * ROUNDS_PER_STAGE + Number(m[2]) - 1) * SEATS + Number(m[3]) : 0
+}
 
 const cache = new Map<number, DieThrow>()
 
-/** The throw shown for a roll: varies from roll to roll, equal for board and sound. */
-export function dieThrowFor(value: number, from: number): DieThrow {
-  const seed = THROW_SEEDS[(value * 5 + from * 7) % THROW_SEEDS.length]!
-  let t = cache.get(seed)
-  if (!t) {
-    t = simulateThrow(seed) ?? undefined
-    if (!t) throw new Error(`die throw ${seed} does not settle`)
-    cache.set(seed, t)
+/**
+ * The throw shown for a roll: another place and another motion every turn, but
+ * the same for board, sound and a reloaded page.
+ */
+export function dieThrowFor(roll: { turnId: string; value: number }): ThrowPlan & { thrown: DieThrow } {
+  const turn = turnNumber(roll.turnId)
+  const places = THROWS.length / THROWS_PER_PLACE
+  const variant = (roll.value + Math.floor(turn / places)) % THROWS_PER_PLACE
+  const plan = THROWS[(turn % places) * THROWS_PER_PLACE + variant]!
+  let thrown = cache.get(plan.seed)
+  if (!thrown) {
+    thrown = simulateThrow(plan.seed) ?? undefined
+    if (!thrown) throw new Error(`die throw ${plan.seed} does not settle`)
+    cache.set(plan.seed, thrown)
   }
-  return t
+  return { ...plan, thrown }
 }

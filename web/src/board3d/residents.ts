@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createContactShadows } from './glow'
-import { cheered, RESIDENTS, sledgeAt, snowballAt, type ResidentPose } from './residentLife'
+import { HOUSES } from './houses'
+import { cheered, doorOpen, RESIDENTS, sledgeAt, snowballAt, type ResidentPose } from './residentLife'
 
 /** Bodies for the villagers of residentLife.ts: one instanced mesh per body part. */
 
@@ -143,7 +144,8 @@ export interface Residents {
 
 const STILL_TIME = 2
 
-export function createResidents(height: (x: number, z: number) => number): Residents {
+/** `openDoor` swings the door of a house (index in HOUSES) open by 0..1. */
+export function createResidents(height: (x: number, z: number) => number, openDoor: (house: number, amount: number) => void): Residents {
   const count = RESIDENTS.length
   const group = new THREE.Group()
   group.name = 'residents'
@@ -211,7 +213,7 @@ export function createResidents(height: (x: number, z: number) => number): Resid
   function place(i: number, p: ResidentPose) {
     const scale = RESIDENTS[i]!.scale * p.presence
     const ground = height(p.x, p.z)
-    root.compose(at.set(p.x, ground + p.lift, p.z), q.setFromEuler(e.set(p.lean, p.yaw, p.sway, 'YXZ')), size.setScalar(Math.max(1e-4, scale)))
+    root.compose(at.set(p.x, ground + p.lift, p.z), q.setFromEuler(e.set(p.lean, p.yaw, p.sway, 'YXZ')), size.set(1, 1, p.depth).multiplyScalar(Math.max(1e-4, scale)))
     heads.setMatrixAt(i, root)
     coats.setMatrixAt(i, root)
     hats.setMatrixAt(i, root)
@@ -236,6 +238,7 @@ export function createResidents(height: (x: number, z: number) => number): Resid
 
   function show(time: number) {
     RESIDENTS.forEach((r, i) => place(i, cheered(r.pose(time, alarm), joy, i, time)))
+    HOUSES.forEach((_, i) => openDoor(i, doorOpen(i, time)))
     const s = sledgeAt(time)
     sledge.position.set(s.x, height(s.x, s.z), s.z)
     sledge.rotation.y = s.yaw

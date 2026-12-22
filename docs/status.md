@@ -20,6 +20,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Weihnachtsmusik und vollere Klänge (Change `christmas-music`): neun Lieder, Stimmung je Phase, eigener Regler | 🟡 Vitest, Playwright komplett (15, auf dem PC), Pegel und Übergänge im Browser gemessen. 🔒 Klang, Lautstärke und Störfreiheit am echten iPad offen |
 | Bewohner im Winterdorf (Change `village-residents`): elf Wichtel mit eigenem Alltag | 🟡 Vitest und Playwright komplett (Wege, Abstände zu Feldern und Würfelbahn), Nahaufnahmen angesehen, 117 Draw Calls. 🔒 Bildrate am echten iPad offen |
 | Rückfrage bei Papierabstimmung ohne Gewinner (Change `confirm-empty-paper-winners`, TU-28) | ✅ | Vitest (475 gesamt), Playwright Papierabstimmung 4/4, Tisch und Abend 7/7 (22.12.) |
+| Abwechslungsreiche Würfe und echte Haustüren (Change `varied-throws-and-doors`, TU-24/TU-27) | 🟡 | Vitest (526 gesamt), Playwright Tisch und Abend 7/7 (22.12.), Bildfolgen von vier Liegeplätzen und vier Türen angesehen. 🔒 Bildrate und Eindruck am echten iPad offen |
 | Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)

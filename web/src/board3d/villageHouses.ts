@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { DOOR, doorSpot, houseYaw, type HouseSpec } from './houses'
 import { paintTexture } from './textures'
 import { at, boxGeo, point, randomizer, roofSnow, roofSnowTint, type Kit, type RoofShape } from './villageKit'
 
@@ -168,19 +169,22 @@ export function wreath(k: Kit, m: THREE.Matrix4, x: number, y: number, z: number
   for (const s of [-1, 1]) k.box(r * 0.62, r * 0.4, r * 0.3, x + s * r * 0.36, y - r * 0.95, z + r * 0.35, 0xc22532, m, 0, s * 0.5)
 }
 
-function door(k: Kit, m: THREE.Matrix4, x: number, color: number, seed: number) {
-  const w = 0.32
-  const h = 0.56
-  for (let i = 0; i < 4; i++) {
-    k.box(w / 4 - 0.006, h, 0.035, x + (i - 1.5) * (w / 4), h / 2 + 0.05, 0.02, new THREE.Color(color).multiplyScalar(i % 2 ? 0.86 : 1), m)
-  }
-  for (const s of [-1, 1]) k.box(0.05, h + 0.08, 0.06, x + s * (w / 2 + 0.025), h / 2 + 0.05, 0.02, 0x5a3322, m)
-  k.paint.add(new THREE.SphereGeometry(0.018, 6, 4).translate(x + 0.11, 0.33, 0.05), 0xe0a526, m)
-  wreath(k, m, x, 0.44, 0.06, 0.075)
+/** Doorway with a warm hall behind it; the leaf itself moves (see villageDoors.ts). */
+function door(k: Kit, m: THREE.Matrix4, x: number, color: number, seed: number, depth = 0.09) {
+  const { width: w, height: h, sill } = DOOR
+  // Hall light, darker towards the floor. Residents vanish behind this pane.
+  const hall = toCell(new THREE.PlaneGeometry(w, h, 1, 3).translate(x, sill + h / 2, 0.045), 0)
+  const uv = hall.getAttribute('uv')
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.09, 0.45)
+  k.glass.add(hall, (_x, y, _z, out) => out.setRGB(0.95, 0.72, 0.42).multiplyScalar(0.45 + 0.5 * THREE.MathUtils.smoothstep(y, sill, sill + h)), m)
+  k.doors.push({ hinge: at(x - w / 2, sill, 0.068, 0, 1, m), color })
+  const z = 0.09 - depth / 2
+  for (const s of [-1, 1]) k.box(0.05, h + 0.08, depth, x + s * (w / 2 + 0.025), h / 2 + sill, z, 0x5a3322, m)
+  k.box(w + 0.1, 0.05, depth, x, h + sill + 0.025, z, 0x5a3322, m)
   k.box(w + 0.22, 0.07, 0.22, x, 0.035, 0.11, 0x8d8a92, m)
   // Little canopy with its own snow cushion.
-  k.box(w + 0.24, 0.035, 0.24, x, h + 0.13, 0.12, 0x5a3322, m, 0.28)
-  k.heap(w + 0.26, 0.11, 0.25, x, h + 0.13, 0.12, m, seed)
+  k.box(w + 0.2, 0.035, 0.24, x, h + 0.14, 0.12, 0x5a3322, m, 0.28)
+  k.heap(w + 0.22, 0.08, 0.25, x, h + 0.14, 0.12, m, seed)
 }
 
 interface RoofOptions {
@@ -267,23 +271,8 @@ function chimney(k: Kit, m: THREE.Matrix4, x: number, y: number, z: number, smok
   if (smoke) k.plumes.push({ position: point(m, x, y + 0.44, z), kind: 'smoke' })
 }
 
-export interface HouseSpec {
-  /** `eaves`: ridge along the street; `gable`: gable to the street; `bakery`: eaves with cross gable and shop window. */
-  type: 'eaves' | 'gable' | 'bakery'
-  x: number
-  z: number
-  scale: number
-  wall: number
-  timber: number
-  roof: number
-  shutters: number
-  door: number
-  smoke?: boolean
-  yaw?: number
-}
-
 export function buildHouse(k: Kit, p: HouseSpec, seed: number) {
-  const m = at(p.x, 0, p.z, p.yaw ?? Math.atan2(-p.x, -p.z), p.scale)
+  const m = at(p.x, 0, p.z, houseYaw(p), p.scale)
   const timber = p.timber
   const roof = (r: RoofShape, y: number, frame: THREE.Matrix4, thickness: number, cover = 1, icicles = 10) =>
     saddleRoof(k, frame, y, r, seed, { color: p.roof, thickness, cover, icicles })
@@ -309,9 +298,9 @@ export function buildHouse(k: Kit, p: HouseSpec, seed: number) {
       timbering(k, wall, D, 0.64, 1.18, 4, timber, false)
       for (const x of [-0.36, 0.36]) windowOn(k, wall, x, 0.93, 0.2, 0.26)
     }
-    door(k, lower, 0.24, p.door, seed)
+    door(k, at(0, 0, doorSpot('gable').z, 0, 1, m), doorSpot('gable').x, p.door, seed, 0.14)
     windowOn(k, lower, -0.26, 0.38, 0.24, 0.26, { shutters: p.shutters })
-    for (const x of [-0.31, 0.31]) windowOn(k, upper, x, 0.93, 0.2, 0.26, { shutters: p.shutters, flowers: true })
+    for (const x of [-0.31, 0.31]) windowOn(k, upper, x, 0.97, 0.2, 0.26, { shutters: p.shutters, flowers: x < 0 })
     windowOn(k, upper, 0, 1.42, 0.2, 0.22, { light: 0.9 })
     const r: RoofShape = { length: D + 0.3, reach: W / 2 + 0.17, slope: 0.86 / (W / 2) }
     roof(r, 1.18 + 0.86 + 0.05, js, 0.15)
@@ -338,12 +327,11 @@ export function buildHouse(k: Kit, p: HouseSpec, seed: number) {
     if (p.type === 'eaves') {
       timbering(k, front, W, 0.09, 0.6, 3, timber, false)
       timbering(k, front, W, 0.58, H, 3, timber, false)
-      door(k, front, 0, p.door, seed)
+      door(k, front, doorSpot('eaves').x, p.door, seed)
       for (const x of [-0.53, 0.53]) {
         windowOn(k, front, x, 0.36, 0.24, 0.26, { shutters: p.shutters })
         windowOn(k, front, x, 0.86, 0.22, 0.26, { shutters: p.shutters, flowers: true })
       }
-      windowOn(k, front, 0, 0.88, 0.2, 0.22)
       roof(r, ridge, m, 0.16, 0.88, 12)
       for (const x of [-0.42, 0.42]) dormer(k, m, x, H + 0.27, p, seed + x * 10)
       chimney(k, m, 0, ridge + 0.05, -0.16, !!p.smoke)
@@ -355,7 +343,7 @@ export function buildHouse(k: Kit, p: HouseSpec, seed: number) {
         k.box(0.1, 0.02, 0.26, -0.42 + (i - 3.5) * 0.1, 0.71, 0.12, i % 2 ? 0xf6ead2 : p.shutters, front, 0.42)
       }
       k.heap(0.8, 0.07, 0.14, -0.42, 0.74, 0.06, front, seed + 3, 10)
-      door(k, front, 0.42, p.door, seed)
+      door(k, front, doorSpot('bakery').x, p.door, seed)
       roof(r, ridge, m, 0.17, 1, 10)
       // Bay with its own gable, resting on brackets in front of the eaves.
       const bay = D / 2 + 0.2
