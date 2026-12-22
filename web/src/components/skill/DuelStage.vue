@@ -197,6 +197,8 @@ const root = ref<HTMLElement>()
 onBeforeUnmount(() => {
   stop?.()
   clearTimeout(stuck)
+  // Taken away in mid-air (round restarted, pause, cancel): nobody may wait for the landing.
+  if (flying.value) emit('flying', false)
   releaseCanvas(...(root.value?.querySelectorAll('canvas') ?? []))
 })
 </script>

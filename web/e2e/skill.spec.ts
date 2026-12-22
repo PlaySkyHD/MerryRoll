@@ -6,7 +6,7 @@
  */
 import { mkdirSync } from 'node:fs'
 import { expect, test, type Browser, type Page } from '@playwright/test'
-import { playSkillGame } from './duelDriver'
+import { flick, playSkillGame } from './duelDriver'
 import { HostDriver } from './phoneHost'
 import type { CreatedSession } from '../src/net/api'
 
@@ -231,6 +231,33 @@ test.describe('live replay', () => {
     await expect(stage).toHaveAttribute('data-mode', 'done')
     await expect(page.getByTestId(`skill-score-${a}`)).toContainText(String(points().reduce((x, y) => x + y, 0)))
     await expect(page.getByTestId(`skill-enter-${b}`)).toBeEnabled()
+    await host.stop()
+  })
+
+  test('a round restarted while a shot is in the air begins at zero', async ({ page, browser, baseURL }) => {
+    const { host, a, b, pa, stage, points } = await openRound(page, browser, baseURL!, 'TargetThrow')
+    const pips = page.getByTestId(`skill-lane-${a}`).locator('.pips li.filled')
+    await playSkillGame(pa, 1)
+    await expect(pips).toHaveCount(1)
+    await expect(stage).toHaveAttribute('data-flying', 'false')
+
+    const taskId = host.view.minigame!.taskId
+    const inAir = page.waitForFunction((id) => document.querySelector(`[data-testid=${id}]`)?.getAttribute('data-flying') === 'true', `skill-stage-${a}`)
+    // A single throw: the next one would clean up.
+    const field = pa.getByTestId('target-throw')
+    await expect(field).toHaveAttribute('data-phase', 'aim')
+    await flick(field, 0, 0.36)
+    await inAir
+    await host.send({ type: 'ReplayDuelRound', taskId })
+    await expect(page.locator('.duel')).toHaveAttribute('data-round', '2')
+    expect(points()).toEqual([])
+    await expect(pips).toHaveCount(0)
+    await expect(page.getByTestId(`skill-score-${a}`)).toContainText(/^0/)
+
+    // Nothing is in the air any more, so the result does not wait for a landing either.
+    await page.waitForTimeout(1500)
+    for (const seat of [a, b]) await host.send({ type: 'SubmitSkillResult', taskId, round: 2, seat, score: 5, attemptPoints: [] })
+    await expect(page.locator('.reveal')).toBeVisible({ timeout: 2000 })
     await host.stop()
   })
 
