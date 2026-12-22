@@ -10,4 +10,4 @@
 
 ## 3. Abschluss
 
-- [ ] 3.1 Sichtprüfung beim Wurf und beim Tragen, Playwright 3D-Brett und Hauptabend
+- [x] 3.1 Sichtprüfung beim Wurf und beim Tragen, Playwright 3D-Brett und Hauptabend
