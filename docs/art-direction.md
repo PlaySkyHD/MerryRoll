@@ -6,7 +6,7 @@ Umsetzung: `web/src/board3d/` (Three.js + GSAP), 2D-Fallback `web/src/board2d/`,
 
 ## Kamera
 
-- Perspektive, FOV 30°, Blick von vorn, ca. 45° erhöht („leicht isometrische“ Tischsicht), keine Kamerafahrten im Spiel.
+- Perspektive, FOV 30°, Blick von vorn, ca. 45° erhöht („leicht isometrische“ Tischsicht), keine freien Kamerafahrten im Spiel. Ausnahmen: ein kleines Heranrücken in besonderen Momenten (TU-34) und die Siegerehrung (TU-32). Bei `prefers-reduced-motion` bleibt die Kamera stehen.
 - Start (Feld 0) vorn Mitte, Zählrichtung nach rechts und hinten herum.
 - Der Rundweg wird bei jeder Größe automatisch eingepasst; der Bereich unter dem HTML‑HUD (oben 64 px, unten 172 px) wird freigehalten. Hauptziel ist das iPad Pro 12,9″ (1366×1024 CSS‑px), 1024×768 und 1180×820 müssen ebenfalls passen.
 - Freier Platz in der Höhe geht zu 80 % nach oben: hinter dem Brett erscheint die Häuserreihe vollständig; nur die Kirche in der Ecke darf angeschnitten sein.

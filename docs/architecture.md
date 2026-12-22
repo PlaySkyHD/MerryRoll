@@ -141,7 +141,7 @@ Nie öffentlich: Schätzwerte vor `CloseInput`, Zuordnung von Stimmen (auch nach
 ## Transport
 
 - REST: `GET /health`, `GET /api/sessions/main` (existiert? Phase, Version), `POST /api/sessions {replaceExisting}` (neu, liefert Host-Token; 409 `ActiveGameExists`), `POST /api/sessions/trial` (gestartete Proberunde), `GET /api/sessions/{id}/join-info` (Header `X-Host-Token`; LAN-URL, Code, QR als SVG, belegte Plätze), `GET /api/join/{code}` (Plätze mit Name/Figur/belegt), `POST /api/join {code, seat}` (Geräte-Token; 409 `SeatTaken`), `POST /api/sessions/{id}/seats/{seat}/release` (Host).
-- SignalR `/hub`: `AttachBoard(sessionId, hostToken)`, `AttachController(sessionId, deviceToken)`, `Send(envelope) → CommandResult`, `RequestSecret(seat)` (Host). Server → Client: `Board(BoardView)`, `Player(PlayerView)`.
+- SignalR `/hub`: `AttachBoard(sessionId, hostToken)`, `AttachController(sessionId, deviceToken)`, `Send(envelope) → CommandResult`, `RequestSecret(seat)` (Host), `ShareShot(shot)` (Handy im offenen Geschicklichkeitsduell; nur zur Ansicht, ohne Punkte, nicht gespeichert, nicht geloggt). Server → Client: `Board(BoardView)`, `Player(PlayerView)`, `Shot(SkillShotView)` (nur an das iPad).
 - Wiederverbindung: SignalR `withAutomaticReconnect` + nach jedem Reconnect erneut `Attach*`, das sofort die aktuelle Ansicht liefert. Ohne Verbindung deaktiviert der Client schreibende Knöpfe.
 
 ## Speicherung

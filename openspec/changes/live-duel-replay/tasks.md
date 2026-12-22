@@ -8,6 +8,7 @@
 - [x] 2.1 Tests: nachgespielt gleich Original, Reihenfolge, Lücke, doppelt, verspätet, Neuladen
 - [x] 2.2 `spectator` und `replay` in allen vier Spielen, Handygefühl unverändert
 - [x] 2.3 `DuelStage` und Aufteilung in `SkillLive`
+- [x] 2.4 Letzter Wurf wird zu Ende gezeigt (`duelHold`), Tests zuerst
 
 ## 3. Abschluss
 

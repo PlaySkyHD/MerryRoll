@@ -18,3 +18,7 @@ In einer offenen Runde eines Geschicklichkeitsduells SHALL das iPad jeden Wurf e
 #### Scenario: Älteres Handy
 - **WHEN** ein Handy keine Würfe überträgt
 - **THEN** zeigt die Spur Punkte und Versuche wie bisher
+
+#### Scenario: Letzter Wurf der Runde
+- **WHEN** der letzte Wurf die Runde entscheidet, während er am iPad noch fliegt
+- **THEN** bleibt die Spur stehen, bis er gelandet und kurz zu lesen ist, höchstens 4 Sekunden, und erst dann erscheint die Auflösung

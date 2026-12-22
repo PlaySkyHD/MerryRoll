@@ -461,10 +461,12 @@ test.describe('iPad table', () => {
     await act(page, 'Auflösen')
 
     await expect(board(page)).toHaveAttribute('data-phase', 'GroupReveal')
+    // A snowstorm on the way here doubles the minigame.
+    const eachWins = (await page.getByText('doppelt durch Schneesturm').count()) ? /je \+4 Sterne/ : /je \+2 Sterne/
     const totals = page.getByRole('list', { name: 'Stimmen' })
     await expect(totals.getByRole('listitem')).toHaveCount(2)
     await expect(totals.getByRole('listitem').first()).toContainText('2 Stimmen')
-    await expect(page.getByText(/je \+2 Sterne/)).toBeVisible()
+    await expect(page.getByText(eachWins)).toBeVisible()
     await shoot(page, 'wouldrather-reveal')
 
     // Correction: back to input keeps the game in the same minigame.
@@ -477,7 +479,7 @@ test.describe('iPad table', () => {
     await expect(page.locator('.votes').nth(2)).toContainText('2')
     await winnerBtn(0).click()
     await act(page, 'Auflösen')
-    await expect(page.getByText(/je \+2 Sterne/)).toHaveCount(0)
+    await expect(page.getByText(eachWins)).toHaveCount(0)
     await act(page, 'Sterne vergeben')
     // Stage 2 continues with round 2.
     await expect(board(page)).toHaveAttribute('data-phase', 'AwaitRoll')

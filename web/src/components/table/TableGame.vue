@@ -64,10 +64,10 @@
           <FieldPanel v-else-if="view.phase === 'ResolveField'" :key="view.turnId ?? ''" :view="view" :disabled="disabled" :act="act" />
           <MinigameIntroPanel v-else-if="view.phase === 'MinigameIntro'" :view="view" :disabled="disabled" :act="act" />
           <GroupInputPanel
-            v-else-if="view.phase === 'GroupInput'"
+            v-else-if="view.phase === 'GroupInput' || heldDuel"
             :key="view.minigame?.taskId"
-            :view="view"
-            :disabled="disabled"
+            :view="heldDuel ?? view"
+            :disabled="disabled || heldDuel !== null"
             :act="act"
             :submit="submitDirect"
             @secret="openSecret($event, 'pantomime')"
@@ -141,7 +141,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { GameCommand } from '../../net/commands'
 import type { HostCredentials } from '../../net/storage'
@@ -168,6 +168,7 @@ import GiftPanel from './GiftPanel.vue'
 import FinalePanel from './FinalePanel.vue'
 import FinaleOverlay from './FinaleOverlay.vue'
 import { canShowFinale, createFinaleShow, shouldPlayFinale, type FinaleSetting } from './finaleShow'
+import { createDuelHold, duelHoldKey } from './duelHold'
 import ResultsPanel from './ResultsPanel.vue'
 import HandoverDialog from './HandoverDialog.vue'
 import JoinPanel from './JoinPanel.vue'
@@ -274,8 +275,16 @@ useSoundSettings('board')
 const sounds = new BoardSoundDirector(getSoundOutput(), () =>
   renderer.value === '3d' && !reducedMotion.value ? ROLL_TIMING_3D : ROLL_TIMING_SHORT,
 )
-watch(view, (v) => {
-  if (v) sounds.onView(v)
+// --- last shot of a skill duel (TU-33): its stage stays until the shot has landed, sounds wait with it ---
+const heldDuel = shallowRef<BoardView | null>(null)
+const duelHold = createDuelHold((held) => {
+  heldDuel.value = held
+  if (!held && view.value) sounds.onView(view.value)
+})
+provide(duelHoldKey, duelHold)
+onBeforeUnmount(() => duelHold.release())
+watch(view, (v, prev) => {
+  if (v && !duelHold.onView(prev, v)) sounds.onView(v)
 })
 
 // --- finale (TU-32): the board celebrates before the results open ---
@@ -316,6 +325,7 @@ watch(
   (s) => {
     // After a reconnect the first view only restores the state, it does not replay events.
     if (s !== 'online') {
+      duelHold.release()
       sounds.reset()
       lastView = null
     }

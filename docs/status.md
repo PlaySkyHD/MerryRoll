@@ -23,6 +23,8 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Abwechslungsreiche Würfe und echte Haustüren (Change `varied-throws-and-doors`, TU-24/TU-27) | 🟡 | Vitest (526 gesamt), Playwright Tisch und Abend 7/7 (22.12.), Bildfolgen von vier Liegeplätzen und vier Türen angesehen. 🔒 Bildrate und Eindruck am echten iPad offen |
 | Holzhacker mit Arbeitsablauf, Eisläufer mit verblassender Spur (Change `woodcutter-work`, TU-27) | 🟡 | Vitest (535 gesamt), Playwright Tisch und Abend (22.12.), Bildfolgen nah und aus der Spielkamera angesehen. 🔒 Eindruck am echten iPad offen |
 | Zwei Holzstapel, Eisläufer fährt beim Wurf weiter (Change `two-woodpiles-calm-skater`, TU-27) | 🟡 | Vitest (579 gesamt), Playwright 3D-Brett und Hauptabend, Bildfolgen von Wurf und Holzarbeit angesehen. 🔒 Eindruck am echten iPad offen |
+| Großes Finale auf dem 3D-Brett, kleine Kamerabewegungen (Change `grand-finale`, TU-32, TU-34) | 🟡 | Vitest, Playwright Hauptabend und 3D-Brett, Bildfolgen angesehen. 🔒 Bildrate, Klang von Raketen und Jubel am echten iPad offen |
+| Geschicklichkeitsduelle live auf dem iPad (Change `live-duel-replay`, TU-33) | 🟡 | Server-Tests `ShotRelayTests`, Vitest, Playwright `skill.spec.ts` mit simulierten Handys. Nach Neuladen des iPads zeigt Plätzchen-Schnippen für diese Runde nur Punkte. 🔒 Mit echten iPhones und iPad offen |
 | Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)

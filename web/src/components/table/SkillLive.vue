@@ -85,13 +85,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import type { BoardView, DuelTip, PlayerSummary, SkillDuel, SkillLane } from '../../types/views'
 import FigureHead, { type FigureMood } from '../duel/FigureHead.vue'
 import type { SkillGameId } from '../skill/contract'
 import DuelStage from '../skill/DuelStage.vue'
 import { lastAttemptText, SKILL_GAMES } from '../skill/registry'
 import { leadText, raceShares } from './duel'
+import { duelHoldKey } from './duelHold'
 import { joinNames } from './logic'
 
 const props = defineProps<{
@@ -119,7 +120,9 @@ const arena = computed(() => props.controls && props.skill.seed !== null && !!pr
 
 /** While a shot is in the air its lane keeps the score of before, so nothing is given away. */
 const held = reactive<Record<number, SkillLane | undefined>>({})
+const duelHold = inject(duelHoldKey, null)
 function hold(seat: number, on: boolean) {
+  duelHold?.flying(seat, on)
   if (!on) delete held[seat]
   else held[seat] = props.skill.lanes.find((l) => l.seat === seat)
 }

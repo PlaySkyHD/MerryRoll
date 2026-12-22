@@ -101,9 +101,26 @@ test.describe('skill duels', () => {
     await expect(pa.getByTestId('skill-waiting')).toContainText(`warte auf ${names[b]} …`, { timeout: 10_000 })
     await pa.screenshot({ path: `${SHOTS}/phone-se-waiting.png` })
     await expect(page.getByTestId(`skill-lane-${a}`)).toContainText('fertig ✓')
+    // Noted inside the page: from out here the last moment is easily missed.
+    await page.evaluate((id) => {
+      const log = { shown: 0, landed: 0, opened: 0 }
+      ;(window as unknown as { lastThrow: typeof log }).lastThrow = log
+      new MutationObserver(() => {
+        const n = document.querySelector(`[data-testid=${id}]`)?.getAttribute('data-replayed')?.split(',').filter(Boolean).length ?? 0
+        if (n > log.shown) Object.assign(log, { shown: n, landed: performance.now() })
+        if (!log.opened && document.querySelector('.reveal')) log.opened = performance.now()
+      }).observe(document.body, { subtree: true, childList: true, attributes: true })
+    }, `skill-stage-${b}`)
     await playSkillGame(pb, 3)
 
     await expect(board(page)).toHaveAttribute('data-phase', 'GroupReveal', { timeout: 15_000 })
+    // TU-33: the deciding throw was shown to its end, with a moment to read it, before the result opened.
+    await expect(page.locator('.reveal')).toBeVisible()
+    const last = await page.evaluate(() => (window as unknown as { lastThrow: { shown: number; landed: number; opened: number } }).lastThrow)
+    console.log('Letzter Wurf (ms von Landung bis Auflösung):', Math.round(last.opened - last.landed))
+    expect(last.shown).toBe(3)
+    expect(last.opened - last.landed).toBeGreaterThan(1000)
+    expect(last.opened - last.landed).toBeLessThan(5000)
     const duel = host.view.minigame!.duel!
     const [sa, sb] = duel.rounds.at(-1)!.entries.map((e) => e.score!) as [number, number]
     expect(duel.rounds.at(-1)!.entries.every((e) => e.attemptPoints!.length === 3)).toBe(true)
