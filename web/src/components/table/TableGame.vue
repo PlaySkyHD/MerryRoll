@@ -1,5 +1,5 @@
 <template>
-  <div class="board-page" :data-phase="view?.phase ?? 'loading'" :data-version="view?.version ?? -1" :data-busy="disabled || rolling">
+  <div class="board-page" :data-phase="view?.phase ?? 'loading'" :data-version="view?.version ?? -1" :data-busy="disabled || rolling" :data-finale="celebrating || undefined">
     <template v-if="view">
       <Board3DHost
         v-if="renderer === '3d'"
@@ -81,9 +81,17 @@
             :act="act"
             @secret="openSecret($event, 'mission')"
           />
-          <ResultsPanel v-else-if="view.phase === 'Finished'" :view="view" @home="goHome" />
+          <ResultsPanel
+            v-else-if="view.phase === 'Finished' && !celebrating"
+            :view="view"
+            :can-replay="canShowFinale(finaleSetting)"
+            @home="goHome"
+            @replay="celebrate(true)"
+          />
         </template>
       </div>
+
+      <FinaleOverlay v-if="celebrating && view.phase === 'Finished'" :view="view" :again="finaleAgain" @skip="finale.finish()" />
 
       <footer v-if="showStrip" class="hud bottom">
         <PlayerStrip :players="view.players" :active-seat="highlightSeat" />
@@ -133,7 +141,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { GameCommand } from '../../net/commands'
 import type { HostCredentials } from '../../net/storage'
@@ -158,6 +166,8 @@ import GroupInputPanel from './GroupInputPanel.vue'
 import RevealPanel from './RevealPanel.vue'
 import GiftPanel from './GiftPanel.vue'
 import FinalePanel from './FinalePanel.vue'
+import FinaleOverlay from './FinaleOverlay.vue'
+import { canShowFinale, createFinaleShow, shouldPlayFinale, type FinaleSetting } from './finaleShow'
 import ResultsPanel from './ResultsPanel.vue'
 import HandoverDialog from './HandoverDialog.vue'
 import JoinPanel from './JoinPanel.vue'
@@ -267,11 +277,48 @@ const sounds = new BoardSoundDirector(getSoundOutput(), () =>
 watch(view, (v) => {
   if (v) sounds.onView(v)
 })
+
+// --- finale (TU-32): the board celebrates before the results open ---
+const celebrating = ref(false)
+const finaleAgain = ref(false)
+const finaleSetting = computed<FinaleSetting>(() => ({ renderer: renderer.value, reducedMotion: reducedMotion.value, instant }))
+const finale = createFinaleShow({
+  async play() {
+    // The board gets the final view first.
+    await nextTick()
+    await host.value!.playFinale(view.value?.results?.winners ?? [])
+  },
+  skip() {
+    sounds.skip()
+    host.value?.skipFinale()
+  },
+  onChange: (playing) => (celebrating.value = playing),
+})
+function celebrate(again: boolean) {
+  finaleAgain.value = again
+  finale.start()
+  sounds.finale(again)
+}
+/** Last view of this connection; null after a reload or reconnect. */
+let lastView: BoardView | null = null
+watch(view, (v) => {
+  const prev = lastView
+  lastView = v
+  if (!v) return
+  if (shouldPlayFinale(prev, v, finaleSetting.value)) celebrate(false)
+  else if (v.phase !== 'Finished') finale.finish()
+})
+watch(finaleSetting, (s) => {
+  if (!canShowFinale(s)) finale.finish()
+})
 watch(
   () => state.status,
   (s) => {
     // After a reconnect the first view only restores the state, it does not replay events.
-    if (s !== 'online') sounds.reset()
+    if (s !== 'online') {
+      sounds.reset()
+      lastView = null
+    }
   },
 )
 // --- focus inset: a panel taller than the regular HUD lifts the 3D view so the active figure stays visible ---
@@ -306,6 +353,7 @@ watch(dock, (el) => {
 })
 
 onBeforeUnmount(() => {
+  finale.finish()
   dockResize?.disconnect()
   dockChildren?.disconnect()
   media?.removeEventListener('change', onMedia)
@@ -384,6 +432,12 @@ function debugRoll() {
 .board-page :deep(input) {
   user-select: text;
   -webkit-user-select: text;
+}
+.board-page :deep(.hud-title) {
+  transition: opacity 0.8s;
+}
+.board-page[data-finale] :deep(.hud-title) {
+  opacity: 0;
 }
 .vignette {
   position: absolute;

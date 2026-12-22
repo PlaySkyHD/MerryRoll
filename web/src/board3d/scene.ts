@@ -6,6 +6,7 @@ import { DEFAULT_LOOP, hopPath, loopPoints, stepsBetween } from '../board/layout
 import { dieRestRotation } from '../board/dice'
 import { DIE_SIZE, dieThrowFor, FIRST_PLACE } from '../board/dieThrow'
 import { AnimationTracker } from './anim'
+import { PUSH_SECONDS, pushDepth, pushLevel, type Extents } from './cameraPush'
 import { resolvePixelRatio, TIMING } from './config'
 import { createQualityGuard } from './quality'
 import { buildDieTossPath, dieRestAfter } from './dieToss'
@@ -13,6 +14,8 @@ import { buildDie } from './die'
 import { createDieResult } from './dieResult'
 import { createNightEnvironment } from './environment'
 import { buildFigure, createFigureGeometries } from './figures'
+import { createFinale } from './finale'
+import type { Shot, Triple } from './finaleStage'
 import { arrangeCrowd, FIGURE_CROWD_RANK } from './crowd'
 import { createContactShadows, createHaloMaterial, createTreeAura, haloScale } from './glow'
 import { createActiveMarker } from './marker'
@@ -65,6 +68,14 @@ export interface BoardScene {
    * regular framing from `viewInsets`.
    */
   setFocusInset(bottomPx: number): void
+  /**
+   * Plays the ceremony with these winners (TU-32); resolves when the results
+   * may open. Afterwards the board stays festive until a view leaves
+   * `Finished`. Rejects if something goes wrong; resolves at once with reduced motion.
+   */
+  playFinale(winners: readonly number[]): Promise<void>
+  /** Jumps to the calm end of a running ceremony. */
+  skipFinale(): void
   /** Releases renderer, GPU resources, listeners and tweens. */
   dispose(): void
 }
@@ -82,6 +93,8 @@ const MAX_SEATS = 5
 /** Just above the snow rim, so the ring is never cut off by it. */
 const MARKER_Y = TILE_TOP + 0.075
 const NIGHT_FOG = 0x16244a
+/** Bell, elf hat and snowflake: the camera leans in when somebody lands there. */
+const PUSH_FIELDS: ReadonlySet<BoardField['kind']> = new Set(['Action', 'Elf', 'Snow'])
 
 interface Slot {
   pos: THREE.Vector3
@@ -150,7 +163,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   const environment = createNightEnvironment(renderer)
   scene.environment = environment.texture
   scene.environmentIntensity = 0.55
-  scene.add(new THREE.HemisphereLight(0x8fb0ff, 0x4a4470, 0.55))
+  const sky = new THREE.HemisphereLight(0x8fb0ff, 0x4a4470, 0.55)
+  scene.add(sky)
   const key = new THREE.DirectionalLight(0xccdcff, 1.75)
   key.position.set(-8, 13, 6)
   key.castShadow = true
@@ -211,6 +225,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   let fields: BoardField[] = defaultFields()
   let tiles: BoardTiles = buildTiles(fields, mats, loop)
   scene.add(tiles.group)
+
+  const finale = createFinale({ scene, tree, residents: village.residents, particles, sky, die: dieRoot, scale: haloMaterial.uniforms.scale as THREE.IUniform<number> })
 
   const figures = new Map<number, FigureEntry>()
   const positions = new Map<number, number>()
@@ -332,6 +348,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     tiles.settle()
     particles.clear()
     glowLevel = glowTarget
+    // The next frame puts the camera back.
+    pushAge = Math.max(pushAge, PUSH_SECONDS)
   }
 
   /** Jumps to the end state; follow-up decoration of the finished animations is dropped too. */
@@ -343,7 +361,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   function applyPose(f: FigureEntry) {
     const p = f.motion.pose
     const field = positions.get(f.seat)
-    const dip = field === undefined || f.motion.hopping ? 0 : tiles.dip(field)
+    const dip = field === undefined || f.motion.hopping || finale.active ? 0 : tiles.dip(field)
     const width = 1 / Math.sqrt(p.stretch)
     f.pose.position.y = p.y + dip
     f.pose.rotation.set(p.pitch, p.yaw, p.roll)
@@ -418,7 +436,9 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     const prev = new Map(positions)
     for (const p of view.players) positions.set(p.seat, p.position)
 
-    if (!animate || reduced || moving.length === 0) {
+    if (finale.active) {
+      // The figures stand in front of the tree; the finale moves them.
+    } else if (!animate || reduced || moving.length === 0) {
       if (animate && (moving.length > 0 || !reduced)) {
         // Reduced motion: short glide instead of hops; otherwise e.g. a new active figure steps forward.
         const tl = gsap.timeline()
@@ -459,8 +479,10 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
 
   function setState(view: BoardView, o: SetStateOptions = {}) {
     if (disposed) return
+    if (view.phase !== 'Finished') endFinale()
     if (o.instant) {
       pendingView = null
+      endFinale()
       skipAll()
       applyView(view, false)
       settleMotion()
@@ -482,6 +504,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     } catch (e) {
       return Promise.reject(e)
     }
+    endFinale()
     if (rolling) skipAll()
 
     const entry = figures.get(seat)
@@ -549,6 +572,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
         if (value === 6) {
           tl.call(() => {
             particles.stars(plan.x, DIE_SIZE, plan.z)
+            pushIn(dieRoot.position)
             village.residents.celebrate()
           }, undefined, path.duration)
         }
@@ -571,11 +595,38 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
             addHops(tl, entry, hopPath(from, steps, n), end, hopStart)
           }
           tl.addLabel('arrive', '>')
+          if (steps > 0 && PUSH_FIELDS.has(fields[to]!.kind)) tl.call(() => pushIn(end), undefined, 'arrive')
           tl.to(entry.root.scale, { x: endScale, y: endScale, z: endScale, duration: TIMING.rearrange }, 'arrive')
           addRearrange(tl, 'arrive', seat)
         }
       }
       tracker.add({ anim: tl, finish })
+    })
+  }
+
+  // ---------- finale ----------
+
+  /** Back to the regular board, figures on their fields. */
+  function endFinale() {
+    if (!finale.active) return
+    finale.stop()
+    placeAllInstant()
+    settleMotion()
+    finaleLift = 0
+    fitCamera()
+  }
+
+  function playFinale(winners: readonly number[]): Promise<void> {
+    if (disposed || reduced) return Promise.resolve()
+    return new Promise<void>((resolve, reject) => {
+      try {
+        endFinale()
+        skipAll()
+        finale.start([...figures.values()], winners, (seat) => positions.get(seat) ?? 0, tiles, fields.length, resolve)
+      } catch (e) {
+        endFinale()
+        reject(e)
+      }
     })
   }
 
@@ -640,12 +691,14 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
       else lo = mid
     }
     placeCamera(hi)
+    baseDistance = hi
     const e = extents()
     // Anchor the board low in the free band so the spare room shows the village above it.
     const slack = Math.max(0, bandTop - bandBottom - (e.maxY - e.minY))
     const shift = bandTop - slack * FRAME_TOP_BIAS - e.maxY
     baseOffsetY = (shift * h) / 2
     baseOffsetX = ((0 - (e.maxX + e.minX) / 2) * w) / 2
+    boardExtents = { ...e }
     focusShift = focusTarget()
     applyViewOffset()
     // Fog starts behind the board and swallows the village edge and the hills.
@@ -660,6 +713,66 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   }
 
   // ---------- focus inset (optional, wired by the overlay owner) ----------
+
+  // ---------- push-in and finale view ----------
+
+  let baseDistance = 1
+  let boardExtents: Extents = { minX: -1, maxX: 1, minY: -1, maxY: 1 }
+  let pushAge = Infinity
+  let pushBy = 0
+  const pushAnchor = new THREE.Vector3()
+
+  /** Short push-in towards `at`; everything stays in the free band, `at` keeps its place on the screen. */
+  function pushIn(at: THREE.Vector3) {
+    if (reduced || finale.active) return
+    const h = Math.max(1, canvas.clientHeight)
+    placeCamera(baseDistance)
+    camera.clearViewOffset()
+    camera.updateMatrixWorld()
+    pushAnchor.copy(at)
+    ndc.copy(at).project(camera)
+    // Free band in the coordinates of the view without offset.
+    const dx = (2 * baseOffsetX) / Math.max(1, canvas.clientWidth)
+    const dy = (2 * baseOffsetY) / h
+    const free = { minX: -1 - dx, maxX: 1 - dx, minY: -1 + (2 * insets.bottom) / h - dy, maxY: 1 - (2 * insets.top) / h - dy }
+    pushBy = pushDepth(ndc, boardExtents, free)
+    pushAge = 0
+    applyViewOffset()
+  }
+
+  /** Regular view plus the running push-in. */
+  function updatePush(dt: number) {
+    if (pushAge > PUSH_SECONDS + 1) return
+    pushAge += dt
+    if (pushAge > PUSH_SECONDS) pushAge = Infinity
+    placeCamera(baseDistance)
+    camera.position.lerp(pushAnchor, pushBy * pushLevel(pushAge))
+  }
+
+  const baseShot: Shot = { position: [0, 0, 0], target: [0, 0, 0] }
+  const starAt = new THREE.Vector3()
+  /** Upward shift (CSS px) that keeps the star above the results panel, eased. */
+  let finaleLift = 0
+  function updateFinaleView(dt: number) {
+    const w = Math.max(1, canvas.clientWidth)
+    const h = Math.max(1, canvas.clientHeight)
+    placeCamera(baseDistance)
+    camera.position.toArray(baseShot.position)
+    cameraTarget.toArray(baseShot.target)
+    const { shot, share, settled } = finale.camera(baseShot, w / h)
+    camera.position.set(...(shot.position as Triple))
+    camera.lookAt(...(shot.target as Triple))
+    const keep = 1 - share
+    camera.setViewOffset(w, h, -baseOffsetX * keep, (baseOffsetY + focusShift) * keep, w, h)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    starAt.set(0, tree.height - 0.5, TREE_Z).project(camera)
+    const starPx = ((1 - starAt.y) / 2) * h
+    const wanted = settled > 0 ? Math.min(h * 0.35, Math.max(0, starPx - (h - focusBottom - 60))) : 0
+    finaleLift += (wanted - finaleLift) * Math.min(1, dt * 3)
+    camera.setViewOffset(w, h, -baseOffsetX * keep, (baseOffsetY + focusShift) * keep + finaleLift, w, h)
+    camera.updateProjectionMatrix()
+  }
 
   const drawSize = new THREE.Vector2()
   let baseOffsetX = 0
@@ -753,7 +866,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   }
 
   /** Everything here is decoration: it reads the game's positions but never changes them. */
-  function updateDecoration(dt: number) {
+  function updateDecoration(dt: number, finaleDt: number) {
     if (snow) {
       snow.points.visible = !reduced
       if (!reduced) snow.update(dt)
@@ -770,18 +883,27 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     }
     const glow = reduced ? glowLevel : glowLevel * (1 + 0.04 * Math.sin(time * 1.3))
     groundUniforms.treeGlow.value = glow
-    aura.setLevel(glow)
+    aura.setLevel(glow, finale.active ? 1 : 0)
 
+    for (const f of figures.values()) f.motion.update(dt, time, finale.active ? finale.isWinner(f.seat) : f.seat === activeSeat, reduced)
+    if (finale.active) {
+      try {
+        finale.update(finaleDt)
+      } catch (e) {
+        console.error('Finale abgebrochen', e)
+        endFinale()
+      }
+    }
     let blob = 0
     let marked = false
     for (const f of figures.values()) {
-      const active = f.seat === activeSeat
-      f.motion.update(dt, time, active, reduced)
+      const active = f.seat === activeSeat && !finale.active
       applyPose(f)
       const root = f.root.position
-      const lift = Math.max(0, root.y - TILE_TOP + f.pose.position.y)
+      const floor = finale.active ? finale.floor(f.seat, TILE_TOP) : TILE_TOP
+      const lift = Math.max(0, root.y - floor + f.pose.position.y)
       const near = Math.max(0, 1 - lift / (HOP_HEIGHT * 1.6))
-      if (blob < MAX_SEATS) contacts.set(blob++, root.x + 0.03, TILE_TOP + 0.008, root.z + 0.02, 1.15 * f.root.scale.x * near)
+      if (blob < MAX_SEATS) contacts.set(blob++, root.x + 0.03, Math.max(0.034, floor + 0.008), root.z + 0.02, 1.15 * f.root.scale.x * near)
       if (active) {
         marked = true
         marker.mesh.position.set(root.x, MARKER_Y, root.z)
@@ -792,7 +914,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     marker.mesh.visible = marked
     while (blob < MAX_SEATS) contacts.set(blob++, 0, 0, 0, 0)
     const dieLift = Math.max(0, dieRoot.position.y - DIE_SIZE / 2)
-    contacts.set(MAX_SEATS, dieRoot.position.x, 0.032, dieRoot.position.z, DIE_SIZE * 2.1 * Math.max(0.25, 1 - dieLift / 2.4))
+    contacts.set(MAX_SEATS, dieRoot.position.x, 0.032, dieRoot.position.z, DIE_SIZE * 2.1 * dieRoot.scale.x * Math.max(0.25, 1 - dieLift / 2.4))
     contacts.commit()
   }
 
@@ -818,8 +940,13 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     time += dt
     tree.update(time, reduced)
     village.update(time, reduced)
-    updateFocus(dt)
-    updateDecoration(dt)
+    // The ceremony keeps pace with its sounds even if frames are dropped.
+    updateDecoration(dt, Math.min(0.5, interval))
+    if (finale.active) updateFinaleView(dt)
+    else {
+      updatePush(dt)
+      updateFocus(dt)
+    }
     if (shadowsDue) renderer.shadowMap.needsUpdate = true
     shadowsDue = !shadowsDue
     renderer.render(scene, camera)
@@ -838,6 +965,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   const onContextLost = (event: Event) => {
     event.preventDefault()
     cancelAnimationFrame(raf)
+    endFinale()
     skipAll()
     canvas.dispatchEvent(new CustomEvent(CONTEXT_LOST_EVENT))
     opts.onContextLost?.()
@@ -878,6 +1006,10 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   return {
     setState,
     playRoll,
+    playFinale,
+    skipFinale() {
+      if (!disposed) finale.finish()
+    },
     skipAnimations() {
       if (!disposed) skipAll()
     },
@@ -890,13 +1022,17 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     },
     setReducedMotion(b: boolean) {
       reduced = b
-      if (b) skipAll()
+      if (b) {
+        endFinale()
+        skipAll()
+      }
     },
     dispose() {
       if (disposed) return
       disposed = true
       cancelAnimationFrame(raf)
       tracker.killAll()
+      finale.dispose()
       gsap.killTweensOf([dieRoot.position, dieRoot.scale])
       pendingResolve?.()
       pendingResolve = null

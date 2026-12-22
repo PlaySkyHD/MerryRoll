@@ -45,6 +45,7 @@
       >
         {{ showTimeline ? 'Verlauf ausblenden' : 'Ganzen Abend anzeigen' }}
       </button>
+      <button v-if="canReplay" type="button" class="t-btn" @click="emit('replay')">Finale nochmal ansehen</button>
       <span class="t-spacer"></span>
       <button type="button" class="t-btn primary" @click="emit('home')">Zur Startseite</button>
     </div>
@@ -58,8 +59,12 @@ import FigureToken from './FigureToken.vue'
 import ResultsTimeline from './ResultsTimeline.vue'
 import { joinNames, nameOf } from './logic'
 
-const props = defineProps<{ view: BoardView }>()
-const emit = defineEmits<{ home: [] }>()
+const props = defineProps<{
+  view: BoardView
+  /** The 3D board can show the ceremony again (TU-32). */
+  canReplay?: boolean
+}>()
+const emit = defineEmits<{ home: []; replay: [] }>()
 
 type StatKey = 'sixes' | 'minigameWins' | 'duelWins' | 'duelTipsCorrect' | 'elfStarsGiven' | 'quizCorrect'
 /** Column header (short) and full label (screen readers, tooltip, e2e text). */

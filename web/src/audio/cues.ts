@@ -12,6 +12,7 @@ import type { BoardView, DuelBlock, FieldKind, LastRoll, MinigameBlock, Phase, P
 import { stepsBetween } from '../board/layout'
 import { dieThrowFor } from '../board/dieThrow'
 import { TIMING } from '../board3d/config'
+import { CEREMONY_ROCKETS, FINALE } from '../board3d/finaleTimeline'
 
 export type BoardSound =
   | 'dieShake'
@@ -36,6 +37,9 @@ export type BoardSound =
   | 'giftsStart'
   | 'giftOpened'
   | 'finale'
+  | 'rocket'
+  | 'firework'
+  | 'cheer'
   | 'pause'
   | 'resume'
 
@@ -199,6 +203,22 @@ export function boardCues(prev: BoardView | null, next: BoardView, timing: RollT
   if (pg && ng && pg.stage === ng.stage && ng.openedCount > pg.openedCount) push('giftOpened')
 
   return cues
+}
+
+/**
+ * Sounds of the ceremony (TU-32), timed to the fireworks. The fanfare itself
+ * comes with the view; `replay` adds it when the ceremony is shown again.
+ * Independent of who has won.
+ */
+export function finaleCues(replay: boolean): Cue[] {
+  const cues: Cue[] = replay ? [{ sound: 'finale', at: 0 }] : []
+  cues.push({ sound: 'cheer', at: FINALE.climax }, { sound: 'cheer', at: 8.9, gain: 0.8, pitch: 1 })
+  CEREMONY_ROCKETS.forEach((r, i) => {
+    // Not every rocket whistles, and the burst follows the light a little late.
+    if (i % 2 === 0) cues.push({ sound: 'rocket', at: r.launch, gain: 0.35, pitch: (i % 5) - 2 })
+    cues.push({ sound: 'firework', at: r.burst + 0.06, gain: Math.min(1, 0.26 * r.radius), pitch: ((i * 3) % 7) - 3 })
+  })
+  return cues.sort((a, b) => a.at - b.at)
 }
 
 /**

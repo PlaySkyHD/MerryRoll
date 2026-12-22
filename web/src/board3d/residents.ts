@@ -46,8 +46,10 @@ export interface Residents {
   update(time: number, reduced: boolean): void
   /** The die is in the air: the skater throws up her arms. */
   setDieFlying(flying: boolean): void
-  /** Everybody jumps for joy for a moment. */
-  celebrate(): void
+  /** Everybody jumps for joy, for a moment or `seconds`. */
+  celebrate(seconds?: number): void
+  /** Ends the joy at once. */
+  calm(): void
 }
 
 const STILL_TIME = 2
@@ -176,6 +178,9 @@ export function createResidents(height: (x: number, z: number) => number, openDo
   let flying = false
   let alarm = 0
   let joy = 0
+  let joySeconds = JOY
+  /** Arms go up over a moment instead of snapping. */
+  let joyRise = 0
   let last: number | null = null
   let still = false
 
@@ -183,7 +188,7 @@ export function createResidents(height: (x: number, z: number) => number, openDo
     RESIDENTS.forEach((r, i) => {
       const pose = r.pose(time, alarm)
       // The woodcutter keeps working: arms thrown up would leave axe and logs behind.
-      const p = i === chopper ? pose : cheered(pose, joy, i, time)
+      const p = i === chopper ? pose : cheered(pose, Math.min(joy, joyRise), i, time)
       if (i === skater) trail.update(time, p)
       place(i, p)
     })
@@ -220,14 +225,19 @@ export function createResidents(height: (x: number, z: number) => number, openDo
       if (still) trail.clear()
       still = false
       alarm = Math.min(1, Math.max(0, alarm + (flying ? dt / ALARM_UP : -dt / ALARM_DOWN)))
-      joy = Math.max(0, joy - dt / JOY)
+      joy = Math.max(0, joy - dt / joySeconds)
+      joyRise = joy > 0 ? joyRise + dt * 1.5 : 0
       show(time)
     },
     setDieFlying(f) {
       flying = f
     },
-    celebrate() {
+    celebrate(seconds = JOY) {
       joy = 1
+      joySeconds = seconds
+    },
+    calm() {
+      joy = 0
     },
   }
 }

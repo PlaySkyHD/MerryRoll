@@ -35,7 +35,7 @@ export interface Village {
   /** Per-frame ambient motion; `reduced` keeps everything still. */
   update(time: number, reduced: boolean): void
   /** The elves who live here (decoration only). */
-  residents: Pick<Residents, 'setDieFlying' | 'celebrate'>
+  residents: Pick<Residents, 'setDieFlying' | 'celebrate' | 'calm'>
 }
 
 export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOptions): Village {

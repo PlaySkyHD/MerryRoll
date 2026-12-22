@@ -33,6 +33,9 @@ export const ALL_SOUNDS: readonly SoundId[] = [
   'giftsStart',
   'giftOpened',
   'finale',
+  'rocket',
+  'firework',
+  'cheer',
   'pause',
   'resume',
   'phone.turn',
@@ -268,6 +271,44 @@ export function renderSound(id: SoundId, rate: number): Float32Array {
       t.bell(4.1, hz(G4), 0.4, 1.0, CHURCH)
       for (let i = 0; i < 18; i++) t.jingle(2.8 + i * 0.12, 0.28, r)
       return t.finish(0.85)
+    }
+    case 'rocket': {
+      // Hiss from the ground and a thin whistle that climbs and thins out.
+      const t = new Track(rate, 1)
+      t.noise(0, 0.85, 0.5, r, { lp: 4200, hp: 900, shape: (p) => Math.min(1, p * 14) * (1 - p) ** 1.4 })
+      t.tone(0.06, 720, 0.72, 0.16, { harmonics: SOFT, attack: 0.08, release: 0.14, glideTo: 1750, vibrato: 0.012 })
+      return t.finish(0.4)
+    }
+    case 'firework': {
+      // Soft thump far above the roofs, then crackling embers and a little glitter.
+      const t = new Track(rate, 2.2)
+      t.tone(0, 105, 0.05, 0.9, { attack: 0.003, release: 0.3, glideTo: 48 })
+      t.noise(0, 0.5, 0.7, r, { lp: 900, hp: 60, shape: (p) => (1 - p) ** 3 })
+      t.noise(0.01, 0.16, 0.3, r, { lp: 5000, hp: 1200, shape: (p) => (1 - p) ** 3 })
+      let at = 0.22
+      for (let i = 0; i < 46; i++) {
+        const p = i / 46
+        t.noise(at, 0.006 + r() * 0.008, (0.16 + r() * 0.3) * (1 - p) ** 0.8, r, { hp: 2200 + r() * 1800, shape: (q) => (1 - q) ** 3 })
+        at += 0.012 + r() * 0.05
+      }
+      for (let i = 0; i < 5; i++) t.bell(0.2 + i * 0.13 + r() * 0.05, hz(E7) * (0.85 + r() * 0.5), 0.05, 0.14)
+      return t.finish(0.6)
+    }
+    case 'cheer': {
+      // A dozen small voices call „hey“ and clap; sleigh bells underneath.
+      const t = new Track(rate, 3)
+      const voice = [1, 0.7, 0.9, 0.55, 0.3, 0.12, 0.06]
+      for (let i = 0; i < 12; i++) {
+        const at = 0.02 + r() * 0.22
+        const f = 290 * 2 ** (r() * 0.95)
+        const long = 0.35 + r() * 0.4
+        t.tone(at, f * 0.86, long, 0.1, { harmonics: voice, attack: 0.05, release: 0.35, glideTo: f * (1.05 + r() * 0.12), vibrato: 0.018 })
+        if (i % 3 === 0) t.tone(at + 0.95 + r() * 0.2, f, 0.25, 0.07, { harmonics: voice, attack: 0.05, release: 0.35, glideTo: f * 1.12, vibrato: 0.02 })
+      }
+      t.noise(0, 1.3, 0.1, r, { lp: 2600, hp: 500, shape: (p) => Math.min(1, p * 8) * (1 - p) ** 1.5 })
+      for (let i = 0; i < 60; i++) t.noise(0.3 + r() * 2.2, 0.014, (0.08 + r() * 0.14) * (1 - i / 90), r, { lp: 3400, hp: 700, shape: (q) => (1 - q) ** 3 })
+      for (let i = 0; i < 12; i++) t.jingle(0.1 + i * 0.17, 0.13 - i * 0.006, r)
+      return t.finish(0.5)
     }
     case 'pause': {
       const t = new Track(rate, 0.9)

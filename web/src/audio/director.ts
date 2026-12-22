@@ -4,7 +4,7 @@
  * No Vue, no Web Audio – unit tested with a mock output (director.test.ts).
  */
 import type { BoardView, PlayerView } from '../types/views'
-import { boardCues, phoneCues, type BoardSound, type RollTiming } from './cues'
+import { boardCues, finaleCues, phoneCues, type BoardSound, type RollTiming } from './cues'
 import { moodFor } from './mood'
 import type { SoundOutput } from './output'
 
@@ -29,6 +29,11 @@ export class BoardSoundDirector {
       this.output.play(c.sound, c.at, c.gain, c.pitch)
       if (FIELD_SOUNDS.has(c.sound) && c.at > 0) this.pendingField = { sound: c.sound, dueMs: this.clock() + c.at * 1000 }
     }
+  }
+
+  /** The ceremony starts (TU-32); `replay` = shown again from the results. */
+  finale(replay: boolean): void {
+    for (const c of finaleCues(replay)) this.output.play(c.sound, c.at, c.gain, c.pitch)
   }
 
   /** The roll animation was skipped: drop the remaining hops, land at once. */

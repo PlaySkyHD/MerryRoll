@@ -99,7 +99,8 @@ export class WebAudioOutput implements SoundOutput {
   private mood: Mood | null = null
   private readonly pcm = new Map<SoundId, Float32Array>()
   private readonly buffers = new Map<SoundId, AudioBuffer>()
-  private readonly scheduled = new Set<AudioBufferSourceNode>()
+  /** Sources started in the future and when they sound (context time). */
+  private readonly scheduled = new Map<AudioBufferSourceNode, number>()
   private readonly queue: SoundId[] = []
   private warming = false
 
@@ -188,7 +189,7 @@ export class WebAudioOutput implements SoundOutput {
       } else src.connect(this.bus)
       src.start(ctx.currentTime + Math.max(0, at))
       if (at > 0) {
-        this.scheduled.add(src)
+        this.scheduled.set(src, ctx.currentTime + at)
         src.onended = () => this.scheduled.delete(src)
       }
     } catch {
@@ -197,7 +198,10 @@ export class WebAudioOutput implements SoundOutput {
   }
 
   cancelScheduled(): void {
-    for (const src of this.scheduled) {
+    const now = this.ctx?.currentTime ?? 0
+    for (const [src, at] of this.scheduled) {
+      // What already sounds rings out; cutting it off would click.
+      if (at <= now) continue
       try {
         src.stop()
       } catch {

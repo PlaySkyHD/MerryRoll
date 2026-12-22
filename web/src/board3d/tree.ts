@@ -32,6 +32,8 @@ export interface ChristmasTree {
   height: number
   setLights(lit: number, animate: boolean): Animated | null
   setGifts: GiftPile['set']
+  /** Extra radiance of star and lights in the ceremony: 0 = none, 1 = full, slightly above for a flash. */
+  setFlare(value: number): void
   /** Per-frame twinkle; `reduced` keeps the lights steady. */
   update(time: number, reduced: boolean): void
 }
@@ -116,6 +118,7 @@ export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): 
   const speed = bulbs.map(() => 0.9 + rnd() * 1.7)
   const phase = bulbs.map(() => rnd() * Math.PI * 2)
   let shown = 0
+  let flare = 0
   const level = { value: 0 }
   let dirty = true
 
@@ -145,10 +148,10 @@ export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): 
     const f = v / GARLAND_COUNT
     // The star joins in while the last bulbs light up.
     const full = THREE.MathUtils.smoothstep(v, GARLAND_COUNT - 0.45, GARLAND_COUNT)
-    light.intensity = 0.3 + 2 * f + 0.7 * full
-    backGlow.material.opacity = 0.03 + 0.12 * f + 0.1 * full
+    light.intensity = 0.3 + 2 * f + 0.7 * full + 0.9 * flare
+    backGlow.material.opacity = 0.03 + 0.12 * f + 0.1 * full + 0.12 * flare
     poolMat.opacity = 0.14 * f + 0.08 * full
-    star.setLevel(v, full)
+    star.setLevel(v, full, flare)
   }
 
   applyLevel(0)
@@ -158,6 +161,11 @@ export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): 
     group,
     height: (TREE_TOP + 0.5) * SCALE + LIFT,
     setGifts: gifts.set,
+    setFlare(value) {
+      if (value === flare) return
+      flare = value
+      applyLevel(level.value)
+    },
     update(time: number, reduced: boolean) {
       if (dirty || (!reduced && level.value > 0)) refresh(time, !reduced)
       // A fixed moment with a few visible glints when motion is reduced.

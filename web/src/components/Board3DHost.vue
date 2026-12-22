@@ -107,7 +107,16 @@ function jumpTo(view: BoardView) {
   scene.value?.setState(view, { instant: true })
 }
 
-defineExpose({ skipAnimations, jumpTo })
+/** Ceremony of TU-32; rejects when there is no scene to play it. */
+function playFinale(winners: readonly number[]): Promise<void> {
+  return scene.value ? scene.value.playFinale(winners) : Promise.reject(new Error('Kein 3D-Brett'))
+}
+
+function skipFinale() {
+  scene.value?.skipFinale()
+}
+
+defineExpose({ skipAnimations, jumpTo, playFinale, skipFinale })
 
 onBeforeUnmount(() => {
   unmounted = true

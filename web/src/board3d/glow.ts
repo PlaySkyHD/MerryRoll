@@ -178,8 +178,8 @@ export function createContactShadows(count: number): ContactShadows {
   }
 }
 
-/** Large, faint warm halo in the air around the tree; grows with the lit garlands. */
-export function createTreeAura(): { sprite: THREE.Sprite; setLevel(level: number): void } {
+/** Large, faint warm halo in the air around the tree; grows with the lit garlands. `near` 0..1 shrinks it for a close camera, where it would cover the screen. */
+export function createTreeAura(): { sprite: THREE.Sprite; setLevel(level: number, near?: number): void } {
   const mat = new THREE.SpriteMaterial({
     map: radialTexture(128, [0.8, 0.22, 0]),
     color: 0xff9a3c,
@@ -195,8 +195,8 @@ export function createTreeAura(): { sprite: THREE.Sprite; setLevel(level: number
   sprite.name = 'tree-aura'
   return {
     sprite,
-    setLevel(level) {
-      sprite.scale.setScalar(6 + 3 * level)
+    setLevel(level, near = 0) {
+      sprite.scale.setScalar((6 + 3 * level) * (1 - 0.4 * near))
       mat.opacity = 0.05 + 0.2 * level
     },
   }

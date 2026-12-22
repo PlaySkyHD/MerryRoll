@@ -5,8 +5,8 @@ import { radiusAt, random, TREE_TOP } from './treeFir'
 
 export interface TreeStar {
   group: THREE.Group
-  /** `level` = 0..5 lit garlands, `full` = 0..1 finale glow. */
-  setLevel(level: number, full: number): void
+  /** `level` = 0..5 lit garlands, `full` = 0..1 finale glow, `flare` = 0..1.5 ceremony (TU-32). */
+  setLevel(level: number, full: number, flare: number): void
   update(time: number): void
 }
 
@@ -167,12 +167,12 @@ export function buildStar(scale: THREE.IUniform): TreeStar {
   const u = halo.material.uniforms
   return {
     group,
-    setLevel(level, full) {
-      mat.emissiveIntensity = 0.22 + 0.04 * level + 0.6 * full
-      star.scale.setScalar(1 + 0.06 * full + 0.22 * Math.sin(Math.PI * full))
-      u.size!.value = 1.15 + 1.75 * full
-      u.soft!.value = 0.14 + 0.03 * level + 0.3 * full
-      u.rays!.value = 0.75 * full
+    setLevel(level, full, flare) {
+      mat.emissiveIntensity = 0.22 + 0.04 * level + 0.6 * full + 0.5 * flare
+      star.scale.setScalar(1 + 0.06 * full + 0.22 * Math.sin(Math.PI * full) + 0.2 * flare)
+      u.size!.value = 1.15 + 1.75 * full + 1.0 * flare
+      u.soft!.value = 0.14 + 0.03 * level + 0.3 * full + 0.14 * flare
+      u.rays!.value = 0.75 * full + 0.55 * flare
       glints.visible = full > 0
       glints.material.uniforms.amount!.value = full
     },
