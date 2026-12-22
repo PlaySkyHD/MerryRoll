@@ -269,7 +269,7 @@ export function buildSleigh(k: Kit, x: number, y: number, z: number, yaw: number
   k.heap(0.16, 0.045, 0.3, -0.24, 0.29, 0.38, m, 5, 8)
 }
 
-/** Stacked firewood between two posts under a thick cap of snow, with a chopping block. */
+/** Stacked firewood between two posts under a thick cap of snow. */
 export function buildWoodpile(k: Kit, x: number, y: number, z: number, yaw: number) {
   const m = at(x, y, z, yaw)
   const rnd = randomizer(12)
@@ -287,6 +287,40 @@ export function buildWoodpile(k: Kit, x: number, y: number, z: number, yaw: numb
   mound(k.drift, m, 0.02, -0.22, 1.75, 0.2, 0.8, 5)
   mound(k.drift, m, 0, 0.2, 1.5, 0.05, 0.36, 9)
   for (const [px, tilt] of [[0.4, 0.12], [0.49, -0.08], [0.31, 0.05]] as const) k.rod(V(px, 0, 0.37), V(px + tilt, 0.42, 0.26), 0.017, 0x7a5234, m, 5)
+}
+
+/** Split firewood, pale side out: half logs in rows between two posts, the top row still unfinished and free of snow. */
+export function buildSplitPile(k: Kit, x: number, y: number, z: number, yaw: number) {
+  const m = at(x, y, z, yaw)
+  const rnd = randomizer(31)
+  const depth = 0.4
+  const rows = [8, 7, 8, 5]
+  rows.forEach((n, row) => {
+    for (let i = 0; i < n; i++) {
+      const r = 0.07 + rnd() * 0.012
+      // Mostly flat side up, some tipped over.
+      const roll = row < 3 && (i + row) % 3 === 0 ? Math.PI + (rnd() - 0.5) * 0.5 : (rnd() - 0.5) * 0.7
+      const px = (i - (n - 1) / 2) * 0.132 + (row === 3 ? -0.17 : 0)
+      halfLog(k, new THREE.Matrix4().multiplyMatrices(m, at(px, 0.075 + row * 0.108, (rnd() - 0.5) * 0.05, 0)).multiply(new THREE.Matrix4().makeRotationZ(roll)), depth, r, 0.88 + rnd() * 0.24)
+    }
+  })
+  for (const s of [-1, 1]) k.box(0.055, 0.6, 0.055, s * 0.59, 0.29, 0, TIMBER, m)
+  for (const s of [-1, 1]) k.heap(0.09, 0.05, 0.09, s * 0.59, 0.585, 0, m, s + 3, 8)
+  mound(k.drift, m, 0, -0.2, 1.5, 0.12, 0.6, 7)
+}
+
+/** Half a log along z: round bark below, pale split face on top, sawn ends. */
+function halfLog(k: Kit, m: THREE.Matrix4, length: number, r: number, tone: number) {
+  const bark = new THREE.CylinderGeometry(r, r, length, 7, 1, true, Math.PI / 2, Math.PI).rotateX(-Math.PI / 2)
+  const split = new THREE.PlaneGeometry(r * 2, length, 4, 1).rotateX(-Math.PI / 2)
+  const drop = r * 0.42
+  k.paint.add(bark.translate(0, drop, 0), new THREE.Color(BARK).multiplyScalar(tone), m)
+  k.paint.add(split.translate(0, drop, 0), (px, _y, _z, out) => out.set(0xf0cb97).multiplyScalar(tone * (0.94 + 0.08 * Math.sin(px * 130))), m)
+  for (const s of [-1, 1]) {
+    const end = new THREE.CircleGeometry(r, 8, Math.PI, Math.PI)
+    if (s < 0) end.scale(-1, 1, 1).setIndex([...end.getIndex()!.array].reverse())
+    k.paint.add(end.translate(0, drop, (s * length) / 2), new THREE.Color(CUT).multiplyScalar(tone), m)
+  }
 }
 
 /** Rustic fence along a line of posts: round posts, split rails that sag a little, snow on both. */

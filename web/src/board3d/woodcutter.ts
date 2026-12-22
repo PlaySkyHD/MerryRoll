@@ -3,8 +3,8 @@ import { mix, resting, smooth, turn, type ResidentPose } from './residentPose'
 /**
  * The woodcutter's work as a pure function of time (no three.js): takes a log
  * from the supply, stands it on the block, splits it with both hands on the
- * axe, and after four logs carries the split wood to the pile and fetches new
- * logs. Every piece of wood is accounted for at any moment.
+ * axe, and after four logs carries the split wood to one pile and fetches new
+ * logs from the other. Every piece of wood is accounted for at any moment.
  */
 
 /** A piece of wood: `yaw` = direction it falls to, `tilt` 0 = upright, PI/2 = lying. */
@@ -106,10 +106,14 @@ const across = TO_BLOCK + HALF_TURN
 const HEAPS = [add(BLOCK_AT, dir(across, 0.33)), add(BLOCK_AT, dir(across, -0.33))] as const
 const TO_SUPPLY = 0.95
 const SUPPLY = add(WORKPLACE, dir(TO_SUPPLY, REACH + 0.04))
-const PILE = { x: 6.55, z: 5.15, yaw: 0.3 }
-/** In front of the pile, facing it. */
-const AT_PILE = add(add(PILE, dir(PILE.yaw, 0.6)), dir(PILE.yaw + HALF_TURN, -0.2))
-const TO_PILE = PILE.yaw + Math.PI
+/** Whole logs on the right, split wood on the left. */
+export const RAW_PILE = { x: 6.55, z: 5.15, yaw: 0.3 }
+export const SPLIT_PILE = { x: 4.2, z: 5.42, yaw: -0.12 }
+type Pile = typeof RAW_PILE
+/** In front of a pile, `side` along it; facing it. */
+const before = (pile: Pile, side: number) => ({ at: add(add(pile, dir(pile.yaw, 0.65)), dir(pile.yaw + HALF_TURN, side)), yaw: pile.yaw + Math.PI })
+const AT_RAW = before(RAW_PILE, -0.4)
+const AT_SPLIT = before(SPLIT_PILE, 0.15)
 const stand = (heap: { x: number; z: number }) => {
   const yaw = towards(WORKPLACE, heap)
   return { at: add(heap, dir(yaw, -REACH)), yaw }
@@ -187,35 +191,52 @@ const chopLimbs: Key<Limbs>[] = [
 const lastLimbs: Key<Limbs>[] = [...chopLimbs.slice(0, -1), [4.6, FREE], [CHOP, FREE]]
 const LET_GO = 4.05
 
-/** Carrying round, seconds after the last log. */
-const G1 = 1.0, G2 = 2.7, PUSH = 5.2, PULL = 6.2, DROP = 8.5, AXE_BACK = 9.9
-const ROUND = 10.7
+/** Carrying round, seconds after the last log: back heap, front heap, split pile, raw pile, supply. */
+const G1 = 1.0, G2 = 2.7, PUSH = 5.5, PULL = 10.0, DROP = 12.4, AXE_BACK = 13.8
+const ROUND = 14.6
+const [FRONT, BACK] = [GATHER_AT[0]!, GATHER_AT[1]!]
+/** Around the front of the block. */
+const VIA = add(BLOCK_AT, dir(across, 0.37))
+const setOff = (u: number) => u * u
+const arrive = (u: number) => u * (2 - u)
 const walk: Key<{ x: number; z: number }>[] = [
   [0, WORKPLACE],
-  [0.5, GATHER_AT[0]!.at],
-  [1.5, GATHER_AT[0]!.at],
-  [2.2, GATHER_AT[1]!.at],
-  [3.1, GATHER_AT[1]!.at],
-  [4.8, AT_PILE],
-  [6.6, AT_PILE],
-  [8.1, WORKPLACE],
+  [0.5, BACK.at],
+  [1.5, BACK.at],
+  [2.2, FRONT.at],
+  [3.1, FRONT.at],
+  [3.63, VIA, setOff],
+  [5.1, AT_SPLIT.at, arrive],
+  [6.5, AT_SPLIT.at],
+  [7.93, VIA, setOff],
+  [9.6, AT_RAW.at, arrive],
+  [10.6, AT_RAW.at],
+  [12.0, WORKPLACE],
 ]
 const walkYaw: Key<number>[] = [
   [0, TO_BLOCK],
-  [0.45, GATHER_AT[0]!.yaw],
-  [1.5, GATHER_AT[0]!.yaw],
-  [2.1, GATHER_AT[1]!.yaw],
-  [3.05, GATHER_AT[1]!.yaw],
-  [3.5, towards(GATHER_AT[1]!.at, AT_PILE)],
-  [4.4, towards(GATHER_AT[1]!.at, AT_PILE)],
-  [4.85, TO_PILE],
-  [6.5, TO_PILE],
-  [6.95, towards(AT_PILE, WORKPLACE)],
-  [7.7, towards(AT_PILE, WORKPLACE)],
-  [8.15, TO_SUPPLY],
-  [8.9, TO_SUPPLY],
-  [9.5, TO_BLOCK],
+  [0.45, BACK.yaw],
+  [1.5, BACK.yaw],
+  [2.1, FRONT.yaw],
+  [3.05, FRONT.yaw],
+  [3.4, towards(FRONT.at, VIA)],
+  [3.85, towards(VIA, AT_SPLIT.at)],
+  [4.7, towards(VIA, AT_SPLIT.at)],
+  [5.15, AT_SPLIT.yaw],
+  [6.4, AT_SPLIT.yaw],
+  [6.9, towards(AT_SPLIT.at, VIA)],
+  [7.7, towards(AT_SPLIT.at, VIA)],
+  [8.2, towards(VIA, AT_RAW.at)],
+  [9.2, towards(VIA, AT_RAW.at)],
+  [9.65, AT_RAW.yaw],
+  [10.5, AT_RAW.yaw],
+  [10.95, towards(AT_RAW.at, WORKPLACE)],
+  [11.6, towards(AT_RAW.at, WORKPLACE)],
+  [12.05, TO_SUPPLY],
+  [12.8, TO_SUPPLY],
+  [13.4, TO_BLOCK],
 ]
+const REACHING: Limbs = { ...CARRY, armLeft: 1.6, armRight: 1.6, lean: 0.3 }
 const walkLimbs: Key<Limbs>[] = [
   [0, FREE],
   [0.5, FREE],
@@ -224,14 +245,17 @@ const walkLimbs: Key<Limbs>[] = [
   [2.2, CARRY],
   [G2, GATHER],
   [3.2, CARRY],
-  [4.8, CARRY],
-  [PUSH + 0.2, { ...CARRY, armLeft: 1.6, armRight: 1.6, lean: 0.3 }],
-  [PULL - 0.2, { ...CARRY, armLeft: 1.6, armRight: 1.6, lean: 0.3 }],
-  [6.6, CARRY],
-  [8.1, CARRY],
-  [DROP, GATHER],
-  [9.0, FREE],
+  [5.1, CARRY],
+  [PUSH + 0.2, REACHING],
+  [PUSH + 0.5, REACHING],
+  [6.5, FREE],
   [9.4, FREE],
+  [PULL - 0.2, REACHING],
+  [10.5, CARRY],
+  [12.0, CARRY],
+  [DROP, GATHER],
+  [12.9, FREE],
+  [13.3, FREE],
   [AXE_BACK, STRIKE],
   [ROUND, STAND],
 ]
@@ -251,8 +275,8 @@ function inHand(p: ResidentPose): Piece {
   return { ...toBoard(p, h.x + 0.02, h.y, h.z + 0.055), yaw: across, tilt: 0.25 }
 }
 
-/** Slid between the logs of the pile, out of sight. */
-const inPile = (n: number): Piece => ({ ...add(AT_PILE, dir(TO_PILE, 0.58)), y: 0.2 + (n % 3) * 0.07, yaw: TO_PILE + HALF_TURN, tilt: HALF_TURN })
+/** Slid between the logs of a pile, out of sight. */
+const inPile = (from: typeof AT_RAW, n: number): Piece => ({ ...add(from.at, dir(from.yaw, 0.63)), y: 0.2 + (n % 3) * 0.07, yaw: from.yaw + HALF_TURN, tilt: HALF_TURN })
 
 function chopping(i: number, t: number): Chopping {
   const last = i === LOGS - 1
@@ -284,9 +308,11 @@ function carrying(t: number): Chopping {
     const length = Math.hypot(b[1].x - a[1].x, b[1].z - a[1].z)
     if (t >= b[0]) way += length
     else if (t > a[0]) {
-      const u = smooth((t - a[0]) / (b[0] - a[0]))
+      const u = (b[2] ?? smooth)((t - a[0]) / (b[0] - a[0]))
       const phase = ((way + length * u) * Math.PI * 2) / 0.5
-      const moving = Math.min(1, 6 * u * (1 - u)) * (length > 0 ? 1 : 0)
+      // Feet come to rest at stops, not at corners passed on the way.
+      const [from, to] = [b[2] === arrive ? 1 : u, b[2] === setOff ? 1 : 1 - u]
+      const moving = Math.min(1, 6 * from * to) * (length > 0 ? 1 : 0)
       pose.stride = Math.sin(phase) * moving
       pose.lift = 0.02 * Math.abs(Math.cos(phase)) * moving
       break
@@ -294,15 +320,15 @@ function carrying(t: number): Chopping {
   }
   const halves = Array.from({ length: LOGS * 2 }, (_, h): Piece | null => {
     const side = h & 1
-    // First the four of the front heap, the others on top.
-    const n = side * LOGS + (h >> 1)
-    const carried = blendPiece(heapSlot(h), inArms(pose, n, LOGS * 2), smooth((t - (side ? G2 : G1)) / 0.2))
-    const stowed = blendPiece(carried, inPile(n), smooth((t - PUSH) / 0.4))
+    // First the four of the back heap, the others on top.
+    const n = (1 - side) * LOGS + (h >> 1)
+    const carried = blendPiece(heapSlot(h), inArms(pose, n, LOGS * 2), smooth((t - (side ? G1 : G2)) / 0.2))
+    const stowed = blendPiece(carried, inPile(AT_SPLIT, n), smooth((t - PUSH) / 0.4))
     return t < PUSH + 0.4 ? stowed : null
   })
   const logs = Array.from({ length: LOGS }, (_, n): Piece | null => {
-    if (t < PUSH + 0.4) return null
-    return blendPiece(blendPiece(inPile(n), inArms(pose, n, LOGS), smooth((t - PULL + 0.4) / 0.4)), supplySlot(n), smooth((t - DROP) / 0.2))
+    if (t < PULL - 0.4) return null
+    return blendPiece(blendPiece(inPile(AT_RAW, n), inArms(pose, n, LOGS), smooth((t - PULL + 0.4) / 0.4)), supplySlot(n), smooth((t - DROP) / 0.2))
   })
   return { pose, axe: t < AXE_BACK ? struck : pose, logs, halves }
 }

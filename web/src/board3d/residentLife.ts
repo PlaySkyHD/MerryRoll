@@ -1,7 +1,7 @@
 /**
  * What the elves of the winter village do all evening – pure functions of time,
- * no three.js. They are decoration only: they never touch game state, keep off
- * the fields and clear the pond as soon as the die flies.
+ * no three.js. They are decoration only: they never touch game state and keep off
+ * the fields and out of the way of the die.
  */
 
 import { atDoor } from './houses'
@@ -138,35 +138,31 @@ const bump = (t: number, from: number, to: number) => (t <= from || t >= to ? 0 
 
 /** Lane between the houses and the back row of fields. */
 const STREET_Z = -5.18
-/** Refuge at the back rim of the pond, clear of every throw. */
-export const REFUGE = { x: -4.45, z: 1.35 }
-/** Loops on the ice, a little to the back left: the die may lie on the shore. */
-const POND = { x: -3.7, z: 2.35, rx: 0.56, rz: 0.34 }
+/** Loops on the left half of the ice, which no throw reaches. */
+const POND = { x: -3.83, z: 2.36, rx: 0.42, rz: 0.27 }
 const KIDS = { a: { x: -5.35, z: -2.65 }, b: { x: -3.75, z: -2.95 } }
 const FIRE = { x: 3.75, z: 2.35 }
 const facing = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, to.z - from.z)
 
+/** Figure of eight; throws up her arms while the die flies, but never leaves her line. */
 function skater(time: number, alarm: number): ResidentPose {
-  // Figure of eight; now and then a pirouette in the middle.
   const a = time * 1.15
-  const x = POND.x + POND.rx * Math.sin(a)
-  const z = POND.z + POND.rz * Math.sin(2 * a)
   const vx = POND.rx * Math.cos(a)
   const vz = 2 * POND.rz * Math.cos(2 * a)
-  const flee = smooth(alarm)
+  const excited = smooth(alarm)
   const glide = Math.sin(time * 3.2)
   const waving = 1.9 + 0.35 * Math.sin(time * 11)
   return {
     ...REST,
-    x: mix(x, REFUGE.x, flee),
-    z: mix(z, REFUGE.z, flee),
-    lift: 0.02 * (1 - flee) + 0.16 * bump(alarm, 0.05, 0.95),
-    yaw: turn(Math.atan2(vx, vz), facing(REFUGE, { x: -1, z: 2.6 }), flee),
-    stride: 0.55 * glide * (1 - flee),
-    armLeft: mix(0.75 + 0.2 * glide, waving, flee),
-    armRight: mix(0.75 - 0.2 * glide, waving, flee),
-    lean: 0.16 * (1 - flee),
-    sway: 0.12 * Math.sin(a * 2) * (1 - flee),
+    x: POND.x + POND.rx * Math.sin(a),
+    z: POND.z + POND.rz * Math.sin(2 * a),
+    lift: 0.02,
+    yaw: Math.atan2(vx, vz),
+    stride: 0.55 * glide,
+    armLeft: mix(0.75 + 0.2 * glide, waving, excited),
+    armRight: mix(0.75 - 0.2 * glide, waving, excited),
+    lean: 0.16,
+    sway: 0.12 * Math.sin(a * 2),
   }
 }
 

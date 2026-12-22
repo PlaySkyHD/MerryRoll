@@ -22,6 +22,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Rückfrage bei Papierabstimmung ohne Gewinner (Change `confirm-empty-paper-winners`, TU-28) | ✅ | Vitest (475 gesamt), Playwright Papierabstimmung 4/4, Tisch und Abend 7/7 (22.12.) |
 | Abwechslungsreiche Würfe und echte Haustüren (Change `varied-throws-and-doors`, TU-24/TU-27) | 🟡 | Vitest (526 gesamt), Playwright Tisch und Abend 7/7 (22.12.), Bildfolgen von vier Liegeplätzen und vier Türen angesehen. 🔒 Bildrate und Eindruck am echten iPad offen |
 | Holzhacker mit Arbeitsablauf, Eisläufer mit verblassender Spur (Change `woodcutter-work`, TU-27) | 🟡 | Vitest (535 gesamt), Playwright Tisch und Abend (22.12.), Bildfolgen nah und aus der Spielkamera angesehen. 🔒 Eindruck am echten iPad offen |
+| Zwei Holzstapel, Eisläufer fährt beim Wurf weiter (Change `two-woodpiles-calm-skater`, TU-27) | 🟡 | Vitest (579 gesamt), Bildfolgen von Wurf und Holzarbeit angesehen. 🔒 Eindruck am echten iPad offen |
 | Simulation 8 kompletter Partien mit Seeds (inkl. Duelle mit Zufallseingaben, jede Person genau 2 Duelle) | ✅ | `SimulationTests` |
 
 ## Server (src/MerryRoll.Server)

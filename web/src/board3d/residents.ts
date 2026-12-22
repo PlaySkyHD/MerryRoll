@@ -44,7 +44,7 @@ export interface Residents {
   group: THREE.Group
   /** `reduced` freezes everyone in a friendly pose. */
   update(time: number, reduced: boolean): void
-  /** The die is in the air: clear the pond! */
+  /** The die is in the air: the skater throws up her arms. */
   setDieFlying(flying: boolean): void
   /** Everybody jumps for joy for a moment. */
   celebrate(): void
@@ -181,10 +181,11 @@ export function createResidents(height: (x: number, z: number) => number, openDo
 
   function show(time: number) {
     RESIDENTS.forEach((r, i) => {
-      const p = r.pose(time, alarm)
-      if (i === skater) trail.update(time, p)
+      const pose = r.pose(time, alarm)
       // The woodcutter keeps working: arms thrown up would leave axe and logs behind.
-      place(i, i === chopper ? p : cheered(p, joy, i, time))
+      const p = i === chopper ? pose : cheered(pose, joy, i, time)
+      if (i === skater) trail.update(time, p)
+      place(i, p)
     })
     chop(time)
     HOUSES.forEach((_, i) => openDoor(i, doorOpen(i, time)))

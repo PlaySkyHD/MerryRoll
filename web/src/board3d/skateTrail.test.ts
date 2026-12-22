@@ -31,15 +31,18 @@ describe('trail of the skater (TU-27)', () => {
     expect(trail.points.length).toBeLessThanOrEqual(SkateTrail.MAX)
   })
 
-  it('ends at the shore and does not jump when the skater returns', () => {
+  it('runs on without a gap while the die flies', () => {
     const trail = new SkateTrail()
-    run(trail, 0, 5, (t) => Math.max(0, Math.min(1, (t - 2) / 0.46)))
-    expect(5 - trail.points.at(-1)!.born).toBeGreaterThan(2)
-    run(trail, 5, 6.5, (t) => Math.max(0, 1 - (t - 5) / 1.3))
-    trail.points.forEach((q, i) => {
-      const before = trail.points[i - 1]
-      if (before && !q.starts) expect(Math.hypot(q.x - before.x, q.z - before.z)).toBeLessThan(0.12)
-    })
+    run(trail, 0, 8, (t) => Math.max(0, Math.min(1, (t - 5) / 0.46)))
+    expect(8 - trail.points[0]!.born).toBeGreaterThan(TRAIL_LIFE - 0.1)
+    expect(trail.points.slice(1).some((q) => q.starts)).toBe(false)
+  })
+
+  it('breaks off while the skater is in the air', () => {
+    const trail = new SkateTrail()
+    for (let t = 0; t <= 3; t += 1 / 60) trail.record(t, { ...skater.pose(t, 0), lift: t > 1 && t < 1.4 ? 0.2 : 0.02 })
+    expect(trail.points.filter((q) => q.starts)).toHaveLength(2)
+    expect(trail.points.some((q) => q.born > 1.01 && q.born < 1.39)).toBe(false)
   })
 
   it('starts afresh when the clock is set back', () => {

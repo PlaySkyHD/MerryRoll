@@ -97,6 +97,15 @@ describe('village residents (TU-27)', () => {
     expect([...hits]).toEqual([])
   })
 
+  it('keeps the skater on her way while the die flies', () => {
+    const skater = RESIDENTS.find((r) => r.id === 'skater')!
+    for (const t of samples(0.05)) {
+      const [calm, startled] = [skater.pose(t, 0), skater.pose(t, 0.5)]
+      expect([startled.x, startled.z, startled.yaw, startled.lift]).toEqual([calm.x, calm.z, calm.yaw, calm.lift])
+    }
+    expect(skater.pose(3, 1).armLeft).toBeGreaterThan(skater.pose(3, 0).armLeft)
+  })
+
   it('pulls the sledge smoothly behind the porter', () => {
     let last = sledgeAt(0)
     let jump = 0

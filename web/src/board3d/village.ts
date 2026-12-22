@@ -13,9 +13,9 @@ import { HOUSES, houseYaw } from './houses'
 import { createDoors } from './villageDoors'
 import { buildChurch, buildHouse, buildLantern, CHURCH_NAVE, CHURCH_TOWER, churchYaw, glassTexture, houseFootprint } from './villageHouses'
 import { buildPond, groundGeometry, groundHeight, meltIntoGround, POND, trackTexture, type GroundPlan, type Spot } from './villageNature'
-import { WORKPLACE } from './woodcutter'
+import { RAW_PILE, SPLIT_PILE, WORKPLACE } from './woodcutter'
 import { createResidents, type Residents } from './residents'
-import { buildBench, buildFence, buildFireplace, buildSleigh, buildStall, buildWoodpile, type StallSpec } from './villageProps'
+import { buildBench, buildFence, buildFireplace, buildSleigh, buildSplitPile, buildStall, buildWoodpile, type StallSpec } from './villageProps'
 import { createBulbs, createFlame, createPlumes } from './villageLife'
 
 /**
@@ -54,7 +54,7 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
       ...STALLS.map((s) => ({ x: s.x, z: s.z, r: 0.75, strength: 0.4 })),
       { x: CHURCH.x, z: CHURCH.z, r: 1.3, strength: 0.4 },
       { x: SLEIGH.x, z: SLEIGH.z, r: 0.5 },
-      { x: WOODPILE.x, z: WOODPILE.z, r: 0.55 },
+      ...[RAW_PILE, SPLIT_PILE].map((p) => ({ x: p.x, z: p.z, r: 0.55 })),
       { x: FIRE.x, z: FIRE.z, r: 0.42, strength: 0.4 },
       ...FIRS.map((f) => ({ x: f.x, z: f.z, r: 0.6 * f.scale })),
       ...SHRUBS.map((s) => ({ x: s.x, z: s.z, r: 0.38 * s.size, strength: 0.45 })),
@@ -72,7 +72,8 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   buildFireplace(kit, FIRE.x, FIRE.z)
   for (const b of BENCHES) buildBench(kit, b.x, b.z, b.yaw)
   buildSleigh(kit, SLEIGH.x, height(SLEIGH.x, SLEIGH.z), SLEIGH.z, SLEIGH.yaw, 0.92)
-  buildWoodpile(kit, WOODPILE.x, height(WOODPILE.x, WOODPILE.z), WOODPILE.z, WOODPILE.yaw)
+  buildWoodpile(kit, RAW_PILE.x, height(RAW_PILE.x, RAW_PILE.z), RAW_PILE.z, RAW_PILE.yaw)
+  buildSplitPile(kit, SPLIT_PILE.x, height(SPLIT_PILE.x, SPLIT_PILE.z), SPLIT_PILE.z, SPLIT_PILE.yaw)
   for (const line of FENCES) buildFence(kit, line.map((p) => new THREE.Vector3(p.x, height(p.x, p.z), p.z)))
   for (const s of SWAGS) kit.swag(new THREE.Vector3(...s[0]), new THREE.Vector3(...s[1]), s[2])
 
@@ -302,7 +303,6 @@ const BENCHES = [
 ]
 const SLEIGH = { x: -6.5, z: 5.15, yaw: 0.85 }
 const SLED_TRACK: Spot[] = [{ x: -6.9, z: 4.85 }, { x: -8.2, z: 4.0 }, { x: -9.3, z: 3.1 }, { x: -10.2, z: 1.2 }]
-const WOODPILE = { x: 6.55, z: 5.15, yaw: 0.3 }
 
 const FENCES: Spot[][] = [
   [{ x: -5.6, z: 6.3 }, { x: -4.6, z: 6.5 }, { x: -3.6, z: 6.55 }, { x: -2.6, z: 6.5 }],
@@ -318,7 +318,7 @@ const SHRUBS: (Spot & { size: number })[] = [
   { x: -7.9, z: 5.7, size: 0.95 },
   { x: 7.95, z: 5.35, size: 0.95 },
   { x: -5.3, z: 5.8, size: 0.65 },
-  { x: 4.15, z: 5.75, size: 0.62 },
+  { x: 3.1, z: 5.8, size: 0.62 },
   { x: -6.35, z: -5.7, size: 0.8 },
   { x: 6.4, z: -5.6, size: 0.8 },
 ]

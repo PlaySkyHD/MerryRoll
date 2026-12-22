@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axeEdge, BLOCK, BLOCK_AT, chopAt, CYCLE, HIT, LOG, type Piece } from './woodcutter'
+import { axeEdge, BLOCK, BLOCK_AT, chopAt, CYCLE, HIT, LOG, RAW_PILE, SPLIT_PILE, type Piece } from './woodcutter'
 
 const CHOP = 4.9
 const times = Array.from({ length: Math.round(CYCLE * 60) }, (_, i) => i / 60)
@@ -60,8 +60,32 @@ describe('woodcutter (TU-27)', () => {
     expect(worst.wood).toBeLessThan(0.08)
   })
 
+  it('stacks split wood on one pile and takes whole logs from the other', () => {
+    expect(flat(RAW_PILE, SPLIT_PILE)).toBeGreaterThan(1.8)
+    const round = times.filter((t) => t > 4 * CHOP).map((t) => chopAt(t))
+    const stacked = round.filter((w) => w.halves.some(Boolean)).at(-1)!
+    for (const h of stacked.halves) expect(flat(h!, SPLIT_PILE)).toBeLessThan(0.45)
+    const fetched = round.find((w) => w.logs.some(Boolean))!
+    for (const l of fetched.logs) expect(flat(l!, RAW_PILE)).toBeLessThan(0.45)
+    // Nothing is conjured up: the logs are fetched after the halves are gone.
+    expect(round.some((w) => w.logs.some(Boolean) && w.halves.some(Boolean))).toBe(false)
+  })
+
+  it('walks around block and piles', () => {
+    const inside = (p: { x: number; z: number }, pile: typeof RAW_PILE) => {
+      const [dx, dz] = [p.x - pile.x, p.z - pile.z]
+      const [x, z] = [dx * Math.cos(pile.yaw) - dz * Math.sin(pile.yaw), dx * Math.sin(pile.yaw) + dz * Math.cos(pile.yaw)]
+      return Math.abs(x) < 0.7 && Math.abs(z) < 0.34
+    }
+    const bumps = times.filter((t) => {
+      const p = chopAt(t).pose
+      return flat(p, BLOCK_AT) < BLOCK.radius + 0.12 || inside(p, RAW_PILE) || inside(p, SPLIT_PILE)
+    })
+    expect(bumps).toEqual([])
+  })
+
   it('leaves the axe in the block while carrying wood', () => {
-    for (let t = 4 * CHOP; t < 4 * CHOP + 9; t += 0.5) {
+    for (let t = 4 * CHOP; t < 4 * CHOP + 12; t += 0.5) {
       const e = axeEdge(chopAt(t).axe)
       expect(flat(e, BLOCK_AT)).toBeLessThan(0.001)
     }
