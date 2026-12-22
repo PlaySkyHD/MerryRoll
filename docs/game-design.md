@@ -87,12 +87,12 @@ Zwei Personen treten gegeneinander an, die anderen drei schauen zu und tippen.
 
 ## Bescherung
 
-- Nach Lichterkette `s` öffnet jede Person **ein** Geschenk. Beginn rotiert: Etappe `s` beginnt bei Platz `(s-1) mod 5`.
-- In Etappe 5 öffnen Personen mit 6 Geschenken nach dem ersten Durchgang ihr sechstes (gleiche Reihenfolge).
+- Nach Lichterkette `s` öffnet jede Person einen gleichmäßigen Anteil: Rest geteilt durch verbleibende Etappen, abgerundet, mindestens **ein** Geschenk. Bei 4 bis 6 Geschenken ist das immer eines. Beginn rotiert: Etappe `s` beginnt bei Platz `(s-1) mod 5`.
+- In Etappe 5 öffnet jede Person alle übrigen. Mehrere Geschenke werden in Durchgängen geöffnet (gleiche Reihenfolge), z. B. 12 Geschenke als 2, 2, 2, 3, 3.
 - Jede Öffnung wird einzeln mit „Geschenk geöffnet“ bestätigt. Es gibt einen „Rückgängig“-Knopf für die letzte Bestätigung derselben Bescherung.
 - Keine Zeitbegrenzung, kein Countdown, kein automatisches Schließen.
 - Geschenkfelder auf dem Brett gibt es nicht; nur die Bescherung gibt Geschenke frei.
-- Geschenkzahlen pro Person: 5 oder 6, in der Lobby einstellbar (Annahme A6: 4–6 zulässig; bei 4 bleibt Etappe 5 für diese Person leer).
+- Geschenkzahlen pro Person: 4–15, in der Lobby einstellbar, Voreinstellung 5 (A6; bei 4 bleibt Etappe 5 für diese Person leer).
 
 Prüfsumme: Geschenke 5, 6, 5, 6, 5 → 27 bestätigte Öffnungen.
 
@@ -120,7 +120,7 @@ Minispiele und Brett sind etwa gleich gewichtet; das Brett bleibt Stimmung, Mini
 |---|---|
 | 10 Züge × 35 s | ~6 min |
 | 2 Minispiele × 3 min | ~6 min |
-| Bescherung (5–6 Geschenke) | 5–9 min |
+| Bescherung (5–6 Geschenke, bei mehr entsprechend länger) | 5–9 min |
 | **Etappe** | **17–21 min** |
 | 5 Etappen | 85–105 min |
 | Einstieg + Finale | 10–15 min |
@@ -146,6 +146,6 @@ Alle Zahlen stehen in `GameRules` (`src/MerryRoll.Domain/GameRules.cs`): Stages 
 | A4 | Feste Minispielreihenfolge, je Etappe ein Gruppenspiel und ein Duell (s. Tabelle) | bestätigt (21.12.) |
 | A5 | Pantomime-Darsteller rotiert (`PantomimesPlayed mod 5`, also Platz 0 und 1) | offen |
 | A9 | Duelle: Paarung nach wenigsten Duellen/Sternen, Sieger +2, richtiger Tipp +1, Unentschieden je +1 | bestätigt (21.12.) |
-| A6 | Geschenke 4–6 zulässig | offen |
+| A6 | Geschenke 4–15 zulässig (mindestens 4, genaue Zahl noch offen) | bestätigt (22.12.) |
 | A7 | Frage-/Aktionsfelder bewertet der Tisch am iPad | offen |
 | A8 | Sechs = genau ein Bonusstern; Geschenke nur bei der Bescherung (kein Sofort-Geschenk wie früher, damit niemand früh leerläuft und der Abend nicht verkürzt) | bestätigt (20.12.) |

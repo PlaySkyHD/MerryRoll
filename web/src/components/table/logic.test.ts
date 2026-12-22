@@ -192,7 +192,8 @@ describe('lobby', () => {
   it('validates names and gifts', () => {
     expect(lobbyError(draft)).toBeNull()
     expect(lobbyError(draft.map((p, i) => (i === 2 ? { ...p, name: '  ' } : p)))).toBe('Platz 3 braucht einen Namen.')
-    expect(lobbyError(draft.map((p, i) => (i === 2 ? { ...p, giftCount: 7 } : p)))).toMatch(/Geschenke/)
+    expect(lobbyError(draft.map((p, i) => (i === 2 ? { ...p, giftCount: 16 } : p)))).toMatch(/Geschenke/)
+    expect(lobbyError(draft.map((p, i) => (i === 2 ? { ...p, giftCount: 15 } : p)))).toBeNull()
   })
 })
 

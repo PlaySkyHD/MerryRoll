@@ -5,12 +5,12 @@
 1. Raspberry Pi ans Heim-WLAN, Strom an. Nach ca. 1 Minute läuft das Spiel.
 2. Am iPad in Safari `http://<Pi-Adresse>:8080` öffnen (Lesezeichen bzw. Home-Bildschirm-Symbol „Weihnachtswelt“).
 3. iPad quer hinlegen, Bildschirmsperre in den Einstellungen auf „Nie“, Ton an (Lautstärketasten; der Stummschalter bzw. „Stumm“ im Kontrollzentrum muss aus sein).
-4. Geschenke beschriftet bereitlegen: jede Person 5 oder 6.
+4. Geschenke beschriftet bereitlegen: jede Person mindestens 4, höchstens 15. Vorher zählen.
 
 ## Spielstart
 
 1. **Neues Spiel** tippen. Läuft schon ein Spiel, fragt das iPad nach – nur **Ja, neues Spiel** ersetzt es (das alte bleibt gespeichert).
-2. In der Lobby Namen, Figur und Geschenkzahl prüfen. Jede Figur gibt es nur einmal. „Geheime Missionen“ ist schon eingeschaltet (jede Person bekommt eine kleine geheime Aufgabe aufs Handy); wer nicht mag, schaltet es hier aus.
+2. In der Lobby Namen, Figur und die echte Geschenkzahl jeder Person eintragen. Genau so viele liegen dann unter dem Baum auf dem iPad. Jede Figur gibt es nur einmal. „Geheime Missionen“ ist schon eingeschaltet (jede Person bekommt eine kleine geheime Aufgabe aufs Handy); wer nicht mag, schaltet es hier aus.
 3. Optional **Handys verbinden**: QR-Code mit der iPhone-Kamera scannen, eigenen Namen tippen. Ohne Handy geht alles auch am iPad.
 4. **Los geht's!**
 
@@ -73,7 +73,7 @@ Ein **Schneesturm** (Schneefeld) verdoppelt die Sterne des nächsten Minispiels 
 
 Eine Lichterkette am Baum leuchtet auf. Das iPad zeigt die Reihenfolge. Die genannte Person öffnet ein eigenes Geschenk, dann **Geschenk geöffnet** tippen. Kein Zeitdruck. Vertippt: **Rückgängig**. Wenn alle durch sind: **Weiter zur nächsten Etappe**.
 
-In der letzten Etappe öffnen alle mit sechs Geschenken ihr sechstes nach der ersten Runde.
+Wer mehr als fünf Geschenke hat, ist in manchen Bescherungen mehrmals dran. Das iPad verteilt sie gleichmäßig über den Abend.
 
 ## Finale
 

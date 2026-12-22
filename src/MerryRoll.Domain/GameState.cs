@@ -277,8 +277,13 @@ public sealed class GameState
 
     public string ToJson() => JsonSerializer.Serialize(this, Json);
 
-    public static GameState FromJson(string json) =>
-        JsonSerializer.Deserialize<GameState>(json, Json) ?? throw new InvalidOperationException("Invalid state JSON");
+    public static GameState FromJson(string json)
+    {
+        var state = JsonSerializer.Deserialize<GameState>(json, Json) ?? throw new InvalidOperationException("Invalid state JSON");
+        // Evenings saved while the limit was still 6 gifts accept the wider range, too.
+        if (state.Rules.MaxGifts == 6) state.Rules = state.Rules with { MaxGifts = GameRules.Default.MaxGifts };
+        return state;
+    }
 
     public GameState Clone() => FromJson(ToJson());
 

@@ -451,6 +451,7 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     glowTarget = Math.min(1, Math.max(0, view.lightsLit / GARLAND_COUNT))
     if (!animate || reduced) glowLevel = glowTarget
     tracker.add(tree.setLights(view.lightsLit, animate && !reduced))
+    tracker.add(tree.setGifts(view.players, animate && !reduced))
   }
 
   function setState(view: BoardView, o: SetStateOptions = {}) {

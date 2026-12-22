@@ -129,7 +129,7 @@ export interface PlayerSummary {
   /** Total stars, never negative. */
   stars: number
   giftsOpened: number
-  /** Gift count configured in the lobby (4–6). */
+  /** Gift count configured in the lobby (4–15; 1 in the trial). */
   giftsTotal: number
   /** True while a controller device for this seat is connected. */
   connected: boolean

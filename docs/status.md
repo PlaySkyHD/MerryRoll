@@ -53,6 +53,7 @@ Stand: 21.12.2026 (Geschicklichkeitsduelle mit vier Spielen, Geräuschen und Üb
 | Handy-Layout auf SE 375×667, 320×568, 15 Pro, 16 Pro Max | ✅ `e2e/phone-sizes.spec.ts` |
 | iPad-Layout 1366×1024 (iPad Pro 12,9″) | ✅ Standard-Viewport aller iPad-Tests |
 | 3D-Brett 2. Generation (Change `lively-board-visuals`): neue Figuren, Baum, Dorf, Licht, Ruhebewegung, Auflösungsautomatik | 🟡 Vitest (Bewegung, Figuren, Auflösung); Nahaufnahmen und Übersicht 1366×1024 angesehen (Software-Grafik); 98 Draw Calls, 457 k Dreiecke. 🔒 Bildrate am echten iPad offen: `/board?kind=Trial&debug` zeigt sie |
+| Echte Geschenke unter dem Baum (Change `real-gift-counts`): 4–15 pro Person, gleichmäßig verteilt, Würfe mit mehr Abstand zum Baum | 🟡 Domain-Tests (Verteilung, Grenzen, alter Spielstand), Vitest `giftPile.test.ts` (genaue Zahl, Stapel, kein Treffer durch Würfel/Wichtel), Öffnen/Rückgängig im Browser geprüft, Bilder mit 20 bis 75 Geschenken angesehen; Playwright 3D-Brett und Hauptabend. 🔒 Am echten iPad nicht geprüft |
 | Ton (Change `add-board-sounds`): synthetisierte Klänge am iPad, Ton-Knopf mit Lautstärke/Kaminknistern, leise Handy-Hinweise | 🟡 79 Vitest (Zuordnung, Geheimhaltung, Synthese, Einstellungen, Director); Playwright nur mit Protokoll statt Ton (kein AudioContext, Ton aus bleibt nach Reload); Web-Audio-Weg einmal in Chromium auf dem Pi per Skript geprüft (Wiedergabe ohne Fehler, Abbrechen, Stumm, Knistern, Fortsetzen nach suspend). **Nicht gehört**, nicht am iPad/iPhone geprüft |
 
 ## Betrieb

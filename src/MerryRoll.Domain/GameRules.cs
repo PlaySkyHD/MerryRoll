@@ -26,7 +26,7 @@ public sealed record GameRules
     public int PantomimeSeconds { get; init; } = 45;
     public int BlizzardMultiplier { get; init; } = 2;
     public int MinGifts { get; init; } = 4;
-    public int MaxGifts { get; init; } = 6;
+    public int MaxGifts { get; init; } = 15;
     public int MaxNameLength { get; init; } = 20;
 
     // Duels: winner gets MinigameStarsPerWinner, each correct spectator tip DuelTipStars, a draw DuelDrawStars per duelist.

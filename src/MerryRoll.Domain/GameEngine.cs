@@ -962,26 +962,22 @@ public sealed class GameEngine(ContentLibrary content)
         private void StartGifting()
         {
             var stage = s.Stage;
-            var isLast = stage == R.Stages;
+            var stagesLeft = R.Stages - stage + 1;
             var start = (stage - 1) % R.SeatCount;
-            var order = Enumerable.Range(0, R.SeatCount).Select(i => (start + i) % R.SeatCount).ToList();
-            var queue = new List<GiftSlot>();
-            var remaining = s.Players.ToDictionary(p => p.Seat, p => p.GiftCount - p.GiftsOpened);
-            var opened = s.Players.ToDictionary(p => p.Seat, p => p.GiftsOpened);
-            // Normal stages: one gift each. Last stage: repeat passes until everybody is done.
-            do
+            var order = Enumerable.Range(0, R.SeatCount).Select(i => s.Players[(start + i) % R.SeatCount]).ToList();
+            // An even share of what is left, at least one; the last stage takes the rest (RG-03).
+            var share = order.ToDictionary(p => p.Seat, p =>
             {
-                var any = false;
-                foreach (var seat in order)
-                {
-                    if (remaining[seat] <= 0) continue;
-                    remaining[seat]--;
-                    opened[seat]++;
-                    queue.Add(new GiftSlot($"g{seat}-{opened[seat]}", seat, opened[seat]));
-                    any = true;
-                }
-                if (!any) break;
-            } while (isLast);
+                var remaining = Math.Max(0, p.GiftCount - p.GiftsOpened);
+                return Math.Min(remaining, Math.Max(1, remaining / stagesLeft));
+            });
+            // In passes: nobody opens a second gift before everybody else had a turn.
+            var queue = new List<GiftSlot>();
+            for (var pass = 1; pass <= share.Values.Max(); pass++)
+            {
+                foreach (var p in order.Where(p => share[p.Seat] >= pass))
+                    queue.Add(new GiftSlot($"g{p.Seat}-{p.GiftsOpened + pass}", p.Seat, p.GiftsOpened + pass));
+            }
             s.Gifting = new GiftingState { Stage = stage, Queue = queue };
             s.Phase = Phase.GiftOpening;
         }

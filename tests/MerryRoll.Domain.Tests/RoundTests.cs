@@ -110,4 +110,56 @@ public class RoundTests
         var q = d.State.Gifting!.Queue.Select(g => g.GiftId).ToArray();
         Assert.Equal(["g4-5", "g0-5", "g1-5", "g2-5", "g3-5", "g1-6", "g3-6"], q);
     }
+
+    /// <summary>Gifts per stage for a person with <paramref name="count"/> gifts (RG-05).</summary>
+    [Theory]
+    [InlineData(4, new[] { 1, 1, 1, 1, 0 })]
+    [InlineData(5, new[] { 1, 1, 1, 1, 1 })]
+    [InlineData(6, new[] { 1, 1, 1, 1, 2 })]
+    [InlineData(7, new[] { 1, 1, 1, 2, 2 })]
+    [InlineData(9, new[] { 1, 2, 2, 2, 2 })]
+    [InlineData(12, new[] { 2, 2, 2, 3, 3 })]
+    [InlineData(15, new[] { 3, 3, 3, 3, 3 })]
+    public void Many_gifts_are_spread_over_the_evening(int count, int[] expected)
+    {
+        var d = new GameDriver(gifts: [count, 5, 4, 6, 5]);
+        d.Start();
+        var perStage = new List<int>();
+        for (var stage = 1; stage <= 5; stage++)
+        {
+            d.PlayRound(); d.PlayMinigameNeutral(); d.PlayRound(); d.PlayMinigameNeutral();
+            var q = d.State.Gifting!.Queue;
+            perStage.Add(q.Count(g => g.Seat == 0));
+            // In passes: nobody opens a second gift before everybody else had a turn.
+            var pass = new int[5];
+            var lastPass = 0;
+            foreach (var g in q)
+            {
+                pass[g.Seat]++;
+                Assert.True(pass[g.Seat] >= lastPass);
+                lastPass = pass[g.Seat];
+            }
+            d.OpenAllGifts();
+        }
+        Assert.Equal(expected, perStage);
+        Assert.All(d.State.Players, p => Assert.Equal(p.GiftCount, p.GiftsOpened));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(16)]
+    public void Gift_counts_outside_4_to_15_are_rejected(int count)
+    {
+        var d = new GameDriver();
+        var setups = d.State.Players.Select(p => new PlayerSetup(p.Name, p.Figure, count)).ToArray();
+        Assert.Equal(ErrorCode.InvalidPayload, d.Try(new ConfigurePlayers(setups, false)).Error);
+    }
+
+    [Fact]
+    public void Lobby_saved_with_the_old_limit_accepts_more_gifts()
+    {
+        var old = GameState.NewLobby(GameRules.Default with { MaxGifts = 6 });
+        Assert.Equal(15, GameState.FromJson(old.ToJson()).Rules.MaxGifts);
+        Assert.Equal(1, GameState.FromJson(GameState.NewLobby(GameRules.Trial).ToJson()).Rules.MaxGifts);
+    }
 }

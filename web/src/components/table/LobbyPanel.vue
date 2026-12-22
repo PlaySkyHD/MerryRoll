@@ -2,7 +2,7 @@
   <section class="t-panel wide enter lobby" aria-labelledby="lobby-title">
     <div class="head">
       <h2 id="lobby-title" class="t-title">Wer spielt mit?</h2>
-      <p class="t-muted">Namen, Figur und Geschenkzahl prüfen. Jede Figur gibt es nur einmal.</p>
+      <p class="t-muted">Namen, Figur und Geschenkzahl prüfen. Jede Figur gibt es nur einmal. Unter dem Baum liegen dann {{ giftTotal }} Geschenke.</p>
     </div>
     <div class="t-panel-body">
       <ol class="seats">
@@ -115,6 +115,7 @@ watch(serverDraft, (next, prev) => {
 function setName(i: number, name: string) {
   draft.value = draft.value.map((p, k) => (k === i ? { ...p, name } : p))
 }
+const giftTotal = computed(() => draft.value.reduce((n, p) => n + p.giftCount, 0))
 function setGifts(i: number, n: number) {
   draft.value = draft.value.map((p, k) => (k === i ? { ...p, giftCount: clampGifts(n) } : p))
 }

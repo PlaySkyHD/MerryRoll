@@ -11,7 +11,7 @@ public class SimulationTests
     public void Random_full_game_is_consistent(int seed)
     {
         var rnd = new Random(seed);
-        var gifts = Enumerable.Range(0, 5).Select(_ => rnd.Next(4, 7)).ToArray();
+        var gifts = Enumerable.Range(0, 5).Select(_ => rnd.Next(4, 16)).ToArray();
         var d = new GameDriver(gifts: gifts, seed: seed, missions: seed % 2 == 0);
         d.Start();
         var steps = 0;

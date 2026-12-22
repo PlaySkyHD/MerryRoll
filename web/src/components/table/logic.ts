@@ -8,7 +8,7 @@ import type { BoardView, DuelBlock, Figure, MinigameFormat, MinigameReveal, Play
 
 /** Gift count range offered in the lobby (GameRules.Default). */
 export const MIN_GIFTS = 4
-export const MAX_GIFTS = 6
+export const MAX_GIFTS = 15
 export const MAX_NAME_LENGTH = 20
 
 export type PrimaryCommand = GameCommand | 'home' | null

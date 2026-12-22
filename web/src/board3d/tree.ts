@@ -5,18 +5,22 @@ import type { Animated } from './anim'
 import { createHalos, createLightPools, radialTexture } from './glow'
 import { buildFir, coreGeometry, random, TREE_TOP } from './treeFir'
 import { buildBulbs, layoutGarlands } from './treeGarlands'
-import { moundGeometry, ornamentGeometry, paperTexture, presentGeometry } from './treeDecor'
+import { buildGiftPile, type GiftPile } from './gifts'
+import { moundGeometry, ornamentGeometry } from './treeDecor'
 import { bakeGlow, createTreeGlow, receiveGlow } from './treeGlow'
 import { buildStar } from './treeStar'
 
 export const GARLAND_COUNT = 5
+/** The tree is modelled standing on the ground at full size. */
+const SCALE = 0.9
+const LIFT = 0.24
 /** Halos float slightly towards the raised camera, so needles do not cut them. */
 const HALO_SHIFT = new THREE.Vector3(0, 0.7, 0.7)
 
 /**
  * The central Christmas tree. Everything static is merged per material: drooping
- * snow-laden fronds (treeFir), glass and straw ornaments, wrapped presents and the
- * snow mound (treeDecor). Five fairy-light garlands (treeGarlands, bottom = stage 1)
+ * snow-laden fronds (treeFir), glass and straw ornaments and the snow mound
+ * (treeDecor). The family's presents lie around it (gifts). Five fairy-light garlands (treeGarlands, bottom = stage 1)
  * with additive halos light the surfaces around them through a baked shader term
  * (treeGlow). Unlit bulbs stay visible as frosted glass; lit ones twinkle gently
  * (steady in reduced motion). At 5/5 the star bursts into rays (treeStar).
@@ -27,6 +31,7 @@ export interface ChristmasTree {
   /** Height of the star tip, for camera framing. */
   height: number
   setLights(lit: number, animate: boolean): Animated | null
+  setGifts: GiftPile['set']
   /** Per-frame twinkle; `reduced` keeps the lights steady. */
   update(time: number, reduced: boolean): void
 }
@@ -34,10 +39,16 @@ export interface ChristmasTree {
 export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): ChristmasTree {
   const group = new THREE.Group()
   group.name = 'tree'
+  // The tree itself stands a little higher and slimmer, so the presents below stay visible.
+  const standing = new THREE.Group()
+  standing.scale.setScalar(SCALE)
+  standing.position.y = LIFT
   const rnd = random(41)
   const { geometry: firGeometry, branches } = buildFir()
   const { bulbs, cable } = layoutGarlands(branches)
   const glow = createTreeGlow()
+  /** Bulbs as seen from the ground, for everything that lies there. */
+  const above = bulbs.map((b) => ({ ...b, position: b.position.clone().multiplyScalar(SCALE).setY(b.position.y * SCALE + LIFT) }))
 
   // ---------- static meshes ----------
 
@@ -49,18 +60,20 @@ export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): 
   const fir = new THREE.Mesh(bakeGlow(firGeometry, bulbs), lit({ roughness: 0.92, emissive: 0x030d07 }, 1.3))
   const core = new THREE.Mesh(coreGeometry(), new THREE.MeshStandardMaterial({ color: 0x0a2417, roughness: 1 }))
   core.castShadow = true
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.6, 10), mats.darkBrown)
-  trunk.position.y = 0.3
-  const mound = new THREE.Mesh(bakeGlow(moundGeometry(), bulbs), lit({ map: mats.snow.map, roughness: 0.95, transparent: true }))
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.9, 10), mats.darkBrown)
+  trunk.position.y = 0.15
+  const mound = new THREE.Mesh(bakeGlow(moundGeometry(), above), lit({ map: mats.snow.map, roughness: 0.95, transparent: true }))
   mound.receiveShadow = true
   const ornaments = new THREE.Mesh(
     bakeGlow(ornamentGeometry(bulbs, branches), bulbs),
     lit({ roughness: 0.16, metalness: 0.45, emissive: 0x120a08 }),
   )
-  const presents = new THREE.Mesh(bakeGlow(presentGeometry(), bulbs), lit({ map: paperTexture(), roughness: 0.55 }))
-  presents.castShadow = true
-  presents.receiveShadow = true
-  group.add(fir, core, trunk, mound, ornaments, presents, new THREE.Mesh(cable, mats.wire))
+  const gifts = buildGiftPile(
+    (map) => lit({ map, roughness: 0.55 }),
+    (geo) => bakeGlow(geo, above),
+  )
+  standing.add(fir, core, trunk, ornaments, new THREE.Mesh(cable, mats.wire))
+  group.add(standing, mound, gifts.mesh)
 
   // ---------- lights ----------
 
@@ -70,7 +83,7 @@ export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): 
     haloMaterial,
   )
   const star = buildStar(haloMaterial.uniforms.scale!)
-  group.add(bulbMesh, halos.points, star.group)
+  standing.add(bulbMesh, halos.points, star.group)
 
   // Warm glow behind the tree, a pool on the snow and one point light; all grow with the lit garlands.
   const backGlow = new THREE.Sprite(
@@ -143,7 +156,8 @@ export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): 
 
   return {
     group,
-    height: TREE_TOP + 0.5,
+    height: (TREE_TOP + 0.5) * SCALE + LIFT,
+    setGifts: gifts.set,
     update(time: number, reduced: boolean) {
       if (dirty || (!reduced && level.value > 0)) refresh(time, !reduced)
       // A fixed moment with a few visible glints when motion is reduced.
