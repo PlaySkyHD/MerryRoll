@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { bellRelief, hatCloth, hatFur, questionRelief, snowflakeRelief, starRelief } from './tileSymbols'
 
 /**
  * Procedural geometries for board symbols. Symbols are built in the XY plane
@@ -38,12 +38,6 @@ export function starShape(outer: number, inner: number, points = 5): THREE.Shape
   return s
 }
 
-function circleShape(cx: number, cy: number, r: number): THREE.Shape {
-  const s = new THREE.Shape()
-  s.absarc(cx, cy, r, 0, Math.PI * 2, false)
-  return s
-}
-
 /** Extrudes shapes into a slab of `depth` and lays it flat (bottom at y = 0). */
 export function flatExtrude(shapes: THREE.Shape | THREE.Shape[], depth: number, bevel = 0.02): THREE.BufferGeometry {
   const g = new THREE.ExtrudeGeometry(shapes, {
@@ -66,130 +60,54 @@ function layFlat(g: THREE.BufferGeometry, lift: number): THREE.BufferGeometry {
   return g
 }
 
-/** Faceted star: ten flat facets rising to the centre catch the light like cut metal. */
+/** Faceted, polished star (about 0.45 outer radius). */
 export function starSymbolGeometry(): THREE.BufferGeometry {
-  const edge = 0.06
-  const peak = 0.19
-  const outline: [number, number][] = []
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 0.44 : 0.205
-    const a = Math.PI / 2 + (i * Math.PI) / 5
-    outline.push([Math.cos(a) * r, Math.sin(a) * r])
-  }
-  const v: number[] = []
-  outline.forEach(([x0, y0], i) => {
-    const [x1, y1] = outline[(i + 1) % 10]!
-    v.push(0, 0, peak, x0, y0, edge, x1, y1, edge)
-    v.push(x0, y0, 0, x1, y1, 0, x1, y1, edge, x0, y0, 0, x1, y1, edge, x0, y0, edge)
-  })
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
-  layFlat(g, 0)
-  g.computeVertexNormals()
-  return g
+  return layFlat(starRelief(), 0)
 }
 
 export function questionSymbolGeometry(): THREE.BufferGeometry {
-  const tube = 0.074
-  const hook = new THREE.TorusGeometry(0.155, tube, 12, 32, Math.PI * 1.62)
-  hook.rotateZ(-Math.PI / 2)
-  hook.translate(0, 0.11, 0)
-  const stem = new THREE.CapsuleGeometry(tube, 0.08, 5, 12)
-  stem.translate(0, -0.08, 0)
-  const dot = new THREE.SphereGeometry(0.088, 16, 10)
-  dot.translate(0, -0.27, 0)
-  // Rounds off the open end of the hook.
-  const tip = new THREE.SphereGeometry(tube, 12, 8)
-  tip.translate(0.155 * Math.cos(Math.PI * 1.12), 0.11 + 0.155 * Math.sin(Math.PI * 1.12), 0)
-  const merged = mergeGeometries([hook, stem, dot, tip])
-  hook.dispose()
-  tip.dispose()
-  stem.dispose()
-  dot.dispose()
-  if (!merged) throw new Error('question symbol merge failed')
-  merged.scale(1.05, 1.05, 0.7)
-  return layFlat(merged, 0.035)
+  return layFlat(questionRelief(), 0.045)
 }
 
-/** Bell in half relief: a turned body, flattened, so its curve carries a highlight. */
+/** Bell in half relief with gold band, lip, clapper and bow. */
 export function bellSymbolGeometry(): THREE.BufferGeometry {
-  const profile = [
-    [0, 0.29], [0.07, 0.285], [0.13, 0.255], [0.175, 0.19], [0.2, 0.08], [0.222, -0.02],
-    [0.265, -0.11], [0.335, -0.165], [0.35, -0.2], [0.325, -0.225], [0, -0.225],
-  ].map(([x, y]) => new THREE.Vector2(x, y))
-  const body = new THREE.LatheGeometry(profile.reverse(), 28)
-  body.scale(1, 1, 0.5)
-  const clapper = new THREE.SphereGeometry(0.085, 14, 10)
-  clapper.translate(0, -0.27, 0)
-  const loop = new THREE.TorusGeometry(0.05, 0.026, 8, 16)
-  loop.translate(0, 0.325, 0)
-  const merged = mergeGeometries([body, clapper, loop])
-  body.dispose()
-  clapper.dispose()
-  loop.dispose()
-  if (!merged) throw new Error('bell merge failed')
-  return layFlat(merged, 0.05)
+  return layFlat(bellRelief(), 0.05)
 }
 
-/** Elf hat: returns the green hat body and the gold brim/pompom separately. */
+/** Elf hat: the felt cone and its fur trim (brim and bobble) separately. */
 export function elfHatGeometries(): { hat: THREE.BufferGeometry; trim: THREE.BufferGeometry } {
-  const hat = new THREE.Shape()
-  hat.moveTo(-0.27, -0.12)
-  hat.bezierCurveTo(-0.24, 0.12, -0.05, 0.3, 0.3, 0.3)
-  hat.bezierCurveTo(0.12, 0.18, 0.2, 0.0, 0.27, -0.12)
-  hat.closePath()
-  const brim = roundedRectShape(0.66, 0.14, 0.06)
-  const brimMoved = brim.getPoints(12).map((p) => new THREE.Vector2(p.x, p.y - 0.19))
-  const trim = [new THREE.Shape(brimMoved), circleShape(0.32, 0.3, 0.08)]
-  return { hat: flatExtrude(hat, 0.03, 0.06), trim: flatExtrude(trim, 0.08, 0.04) }
+  return { hat: layFlat(hatCloth(), 0.03), trim: layFlat(hatFur(), 0.045) }
 }
 
 export function snowflakeSymbolGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = []
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3
-    const arm = new THREE.CapsuleGeometry(0.038, 0.34, 3, 8)
-    arm.translate(0, 0.2, 0)
-    arm.rotateZ(a)
-    parts.push(arm)
-    for (const side of [-1, 1]) {
-      const twig = new THREE.CapsuleGeometry(0.031, 0.11, 3, 8)
-      twig.translate(0, 0.07, 0)
-      twig.rotateZ((side * Math.PI) / 4)
-      twig.translate(0, 0.21, 0)
-      twig.rotateZ(a)
-      parts.push(twig)
-    }
-  }
-  const hub = new THREE.SphereGeometry(0.09, 12, 8)
-  parts.push(hub)
-  const merged = mergeGeometries(parts)
-  for (const p of parts) p.dispose()
-  if (!merged) throw new Error('snowflake merge failed')
-  return layFlat(merged, 0.045)
+  return layFlat(snowflakeRelief(), 0.02)
 }
 
-const RIM_SEGMENTS = 68
-/** Cross-section of the snow rim, outside to inside: inset from the edge, height, share of the wobble. */
-const RIM_PROFILE: readonly (readonly [number, number, number])[] = [
-  [0.05, -0.1, 1],
-  [-0.006, -0.1, 1],
-  [-0.026, -0.07, 1],
-  [-0.026, -0.03, 0.8],
-  [-0.006, 0.01, 0.4],
-  [0.035, 0.036, 0.2],
-  [0.08, 0.04, 0.3],
-  [0.115, 0.024, 0.4],
-  [0.135, -0.012, 0.5],
-  [0.14, -0.06, 0.5],
+const RIM_SEGMENTS = 84
+/** Cross-section of the snow rim, outside to inside: inset from the edge, height, share of the wobble, share of the tongues, brightness. */
+const RIM_PROFILE: readonly (readonly [number, number, number, number, number])[] = [
+  [0.05, -0.1, 1, 1, 0],
+  [-0.008, -0.108, 1, 1, 0.25],
+  [-0.034, -0.082, 1, 1, 0.6],
+  [-0.032, -0.034, 0.8, 0.6, 0.85],
+  [-0.008, 0.012, 0.5, 0.15, 1],
+  [0.034, 0.036, 0.7, 0, 1],
+  [0.078, 0.038, 0.8, 0, 1],
+  [0.114, 0.024, 0.7, 0, 0.9],
+  [0.135, -0.014, 0.6, 0, 0.55],
+  [0.142, -0.06, 0.5, 0, 0.1],
 ]
 
-/** Pillow of snow around the edge of a tile that hangs unevenly over its sides; `top` = crest height. */
+/**
+ * Pillow of snow around the edge of a tile that hangs unevenly over its sides; `top` = crest height.
+ * `hang` = angle around the tile, share of the per-tile tongues, brightness (see rimMaterial).
+ */
 export function snowRimGeometry(width: number, depth: number, corner: number, top: number): THREE.BufferGeometry {
   const outline = roundedRectShape(width, depth, corner).getSpacedPoints(RIM_SEGMENTS).slice(0, RIM_SEGMENTS)
   const v: number[] = []
+  const hang: number[] = []
   const index: number[] = []
-  RIM_PROFILE.forEach(([inset, height, share], j) => {
+  RIM_PROFILE.forEach(([inset, height, share, tongue, light], j) => {
     outline.forEach((p, i) => {
       const before = outline[(i + RIM_SEGMENTS - 1) % RIM_SEGMENTS]!
       const after = outline[(i + 1) % RIM_SEGMENTS]!
@@ -198,11 +116,13 @@ export function snowRimGeometry(width: number, depth: number, corner: number, to
       const l = Math.hypot(tx, ty)
       const a = (i / RIM_SEGMENTS) * Math.PI * 2
       const wave = 0.5 * Math.sin(3 * a + 0.8) + 0.3 * Math.sin(8 * a + 2.1) + 0.2 * Math.sin(13 * a)
-      // Outside the wobble lengthens the overhang, inside it moves the snow line.
+      const heap = 0.6 * Math.sin(4 * a + 0.4) + 0.4 * Math.sin(9 * a + 1.7)
+      // Outside the wobble lengthens the overhang, on top it heaps the snow, inside it moves the snow line.
       const outer = j < 4
-      const d = inset + (outer ? 0 : 0.022 * wave * share)
-      const y = top - 0.04 + height + (outer ? 0.045 * wave * share : 0.008 * wave)
+      const d = inset + (outer ? 0.006 * heap : 0.024 * wave * share)
+      const y = top - 0.04 + height + (outer ? 0.04 * wave * share : 0.007 * heap * share)
       v.push(p.x + (-ty / l) * d, y, -(p.y + (tx / l) * d))
+      hang.push(a, tongue, light)
       const k = (i + 1) % RIM_SEGMENTS
       if (j > 0) {
         const row = j * RIM_SEGMENTS
@@ -213,6 +133,7 @@ export function snowRimGeometry(width: number, depth: number, corner: number, to
   })
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
+  g.setAttribute('hang', new THREE.Float32BufferAttribute(hang, 3))
   g.setIndex(index)
   g.computeVertexNormals()
   return g

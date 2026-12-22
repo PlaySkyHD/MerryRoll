@@ -76,29 +76,60 @@ export function windowTexture() {
   })
 }
 
-/** Tile sides: honey-coloured wood with grain, a gold inlay below the snow and a dark foot. */
+/** Tile sides: honey-coloured wood with grain, a carved band with gold inlay and a dark foot. */
 export function tileEdgeTexture() {
-  const map = paintTexture(128, 64, (g) => {
-    const glaze = g.createLinearGradient(0, 0, 0, 64)
-    glaze.addColorStop(0, '#f3c892')
-    glaze.addColorStop(0.3, '#c98452')
-    glaze.addColorStop(0.72, '#a45f3c')
-    glaze.addColorStop(1, '#43221c')
+  const [W, H] = [512, 128]
+  const map = paintTexture(W, H, (g) => {
+    const glaze = g.createLinearGradient(0, 0, 0, H)
+    glaze.addColorStop(0, '#f0c48e')
+    glaze.addColorStop(0.3, '#cb8754')
+    glaze.addColorStop(0.72, '#a86240')
+    glaze.addColorStop(0.9, '#7a4029')
+    glaze.addColorStop(1, '#3b1e1a')
     g.fillStyle = glaze
-    g.fillRect(0, 0, 128, 64)
-    for (let i = 0; i < 11; i++) {
-      const y = 4 + i * 5.6
-      g.strokeStyle = i % 3 === 0 ? 'rgba(74, 28, 14, 0.42)' : 'rgba(255, 214, 150, 0.2)'
-      g.lineWidth = i % 3 === 0 ? 1.4 : 1
+    g.fillRect(0, 0, W, H)
+    // Grain with whole periods, so the plank repeats without a seam.
+    for (let i = 0; i < 34; i++) {
+      const y = 2 + i * 3.9
+      g.strokeStyle = i % 3 === 0 ? 'rgba(74, 28, 14, 0.38)' : i % 3 === 1 ? 'rgba(255, 220, 160, 0.2)' : 'rgba(96, 40, 20, 0.2)'
+      g.lineWidth = 0.8 + (i % 4) * 0.45
       g.beginPath()
-      g.moveTo(0, y)
-      g.bezierCurveTo(40, y + 4 * Math.sin(i * 2.1), 84, y - 4 * Math.sin(i * 1.3), 128, y)
+      for (let x = 0; x <= W; x += 8) {
+        const u = (x / W) * Math.PI * 2
+        g.lineTo(x, y + 2.6 * Math.sin(u + i * 0.35) + 1.7 * Math.sin(3 * u + i * 0.21) * Math.sin(i * 0.5))
+      }
       g.stroke()
     }
-    g.fillStyle = '#5b2c18'
-    g.fillRect(0, 21, 128, 10)
+    for (const [x, y] of [[96, 100], [330, 92], [452, 106]] as const) {
+      for (let r = 5; r > 0; r--) {
+        g.strokeStyle = `rgba(70, 28, 14, ${0.55 - r * 0.08})`
+        g.lineWidth = 1.2
+        g.beginPath()
+        g.ellipse(x, y, r * 3.4, r * 1.3, 0, 0, Math.PI * 2)
+        g.stroke()
+      }
+    }
+    g.fillStyle = '#6d3216'
+    g.fillRect(0, 38, W, 30)
+    g.fillStyle = 'rgba(255, 214, 150, 0.45)'
+    g.fillRect(0, 68, W, 1.5)
     g.fillStyle = '#ffd56e'
-    g.fillRect(0, 23, 128, 6)
+    g.fillRect(0, 40, W, 5.5)
+    g.fillRect(0, 60.5, W, 5.5)
+    // One lozenge and one bead per twelfth.
+    for (let i = 0; i < 12; i++) {
+      const x = (i + 0.5) * (W / 12)
+      g.beginPath()
+      g.moveTo(x - 12, 53)
+      g.lineTo(x, 46)
+      g.lineTo(x + 12, 53)
+      g.lineTo(x, 60)
+      g.fill()
+      g.beginPath()
+      g.arc(i * (W / 12) + (i === 0 ? W : 0), 53, 3.2, 0, Math.PI * 2)
+      g.arc(i * (W / 12), 53, 3.2, 0, Math.PI * 2)
+      g.fill()
+    }
   })
   map.wrapS = THREE.RepeatWrapping
   map.anisotropy = 4

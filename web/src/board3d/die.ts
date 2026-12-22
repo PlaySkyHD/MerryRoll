@@ -26,36 +26,48 @@ function facesTexture(): THREE.CanvasTexture {
     const x0 = (cell % COLS) * FACE
     const y0 = Math.floor(cell / COLS) * FACE
     const mid = FACE / 2
-    const ivory = g.createRadialGradient(x0 + mid, y0 + mid, FACE * 0.2, x0 + mid, y0 + mid, FACE * 0.72)
-    ivory.addColorStop(0, '#fffaf0')
-    ivory.addColorStop(0.7, '#fbf1de')
-    ivory.addColorStop(1, '#ecd9b8')
+    const ivory = g.createRadialGradient(x0 + mid, y0 + mid, FACE * 0.15, x0 + mid, y0 + mid, FACE * 0.72)
+    ivory.addColorStop(0, '#fffcf6')
+    ivory.addColorStop(0.66, '#fdf6ea')
+    ivory.addColorStop(1, '#f1e2c8')
     g.fillStyle = ivory
     g.fillRect(x0, y0, FACE, FACE)
-    const radius = value === 1 ? 37 : 26
+    g.save()
+    g.beginPath()
+    g.rect(x0, y0, FACE, FACE)
+    g.clip()
+    // Growth lines of ivory, faint enough to vanish in the game view.
+    for (let i = 0; i < 15; i++) {
+      g.strokeStyle = i % 2 ? 'rgba(190, 160, 120, 0.06)' : 'rgba(255, 255, 255, 0.4)'
+      g.lineWidth = 1.5 + (i % 3)
+      g.beginPath()
+      g.arc(x0 - 60 + cell * 23, y0 + FACE + 90, 90 + i * 24 + 5 * Math.sin(i * 2.3 + cell), 0, Math.PI * 2)
+      g.stroke()
+    }
+    g.restore()
+    const radius = value === 1 ? 38 : 27
+    const red = value === 1
     for (const [col, row] of PIPS[value]!) {
       const x = x0 + mid + (col - 1) * 64
       const y = y0 + mid + (row - 1) * 64
-      // Drilled cup: bright lower lip, dark upper wall, glossy paint at the bottom.
-      g.fillStyle = 'rgba(120, 84, 60, 0.35)'
+      const disc = (dy: number, r: number, fill: string | CanvasGradient) => {
+        g.fillStyle = fill
+        g.beginPath()
+        g.arc(x, y + dy, r, 0, Math.PI * 2)
+        g.fill()
+      }
+      // Drilled cup: shaded chamfer, bright lower lip, dark upper wall, glossy paint at the bottom.
+      disc(-1.5, radius + 4, 'rgba(120, 84, 60, 0.4)')
+      disc(3, radius + 2, '#ffffff')
+      disc(0, radius + 0.5, '#3a0812')
+      const cup = g.createRadialGradient(x, y + radius * 0.5, radius * 0.1, x, y + radius * 0.15, radius * 1.05)
+      cup.addColorStop(0, red ? '#f04a55' : '#b83a50')
+      cup.addColorStop(0.5, red ? '#c41c30' : '#7f1a2e')
+      cup.addColorStop(1, red ? '#5c0a18' : '#340a16')
+      disc(0.5, radius - 1.5, cup)
+      g.fillStyle = 'rgba(255, 238, 228, 0.85)'
       g.beginPath()
-      g.arc(x, y - 2, radius + 4, 0, Math.PI * 2)
-      g.fill()
-      g.fillStyle = '#ffffff'
-      g.beginPath()
-      g.arc(x, y + 4, radius + 1, 0, Math.PI * 2)
-      g.fill()
-      const cup = g.createLinearGradient(x, y - radius, x, y + radius)
-      cup.addColorStop(0, '#2a0a12')
-      cup.addColorStop(0.55, value === 1 ? '#b8152a' : '#6d1426')
-      cup.addColorStop(1, value === 1 ? '#f0525a' : '#a8344a')
-      g.fillStyle = cup
-      g.beginPath()
-      g.arc(x, y, radius, 0, Math.PI * 2)
-      g.fill()
-      g.fillStyle = 'rgba(255, 235, 225, 0.75)'
-      g.beginPath()
-      g.ellipse(x - radius * 0.3, y + radius * 0.42, radius * 0.24, radius * 0.13, -0.5, 0, Math.PI * 2)
+      g.ellipse(x - radius * 0.34, y + radius * 0.44, radius * 0.25, radius * 0.12, -0.6, 0, Math.PI * 2)
       g.fill()
     }
   })
@@ -63,6 +75,20 @@ function facesTexture(): THREE.CanvasTexture {
   tex.colorSpace = THREE.SRGBColorSpace
   tex.anisotropy = 4
   return tex
+}
+
+/** Ivory: polished, with light that seems to come from inside along the silhouette. */
+function dieMaterial(): THREE.MeshPhysicalMaterial {
+  const mat = new THREE.MeshPhysicalMaterial({ map: facesTexture(), vertexColors: true, roughness: 0.36, clearcoat: 0.7, clearcoatRoughness: 0.12 })
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      float graze = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.62) * (0.03 + 0.2 * graze);`,
+    )
+  }
+  return mat
 }
 
 /** Rounded ivory die with bordeaux pips. Face order follows DIE_FACE_VALUES (BoxGeometry groups). */
@@ -77,7 +103,19 @@ export function buildDie(size = DIE_SIZE): THREE.Mesh {
     }
   })
   geo.clearGroups()
-  const die = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: facesTexture(), roughness: 0.22 }))
+  // Handled edges: the rounding is polished pale, a thin honey line marks where it starts.
+  const pos = geo.getAttribute('position')
+  const wear = new Float32Array(pos.count * 3)
+  const c = new THREE.Color()
+  const [honey, pale] = [new THREE.Color(0xf0dfc2), new THREE.Color(0xfffaee)]
+  for (let i = 0; i < pos.count; i++) {
+    const [, middle] = [pos.getX(i), pos.getY(i), pos.getZ(i)].map((x) => Math.abs(x) / (size / 2)).sort((a, b) => b - a) as [number, number, number]
+    const k = THREE.MathUtils.smoothstep(middle, 0.58, 0.66)
+    c.setRGB(1, 1, 1).lerp(honey, k).lerp(pale, THREE.MathUtils.smoothstep(middle, 0.68, 0.86))
+    c.toArray(wear, i * 3)
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(wear, 3))
+  const die = new THREE.Mesh(geo, dieMaterial())
   die.castShadow = true
   die.name = 'die'
   return die

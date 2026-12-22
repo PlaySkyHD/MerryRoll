@@ -37,8 +37,16 @@ export function createActiveMarker(): ActiveMarker {
         float breathe = 1.0 + 0.03 * sin(time * 2.6);
         float d = r - 0.52 * breathe;
         float shimmer = 0.78 + 0.22 * sin(a * 2.0 - time * 1.7);
-        float core = bell(d, 0.042) * shimmer;
+        float edge = fwidth(r);
+        // Polished band: light inner bevel, deep outer bevel, and a fine second ring outside.
+        float band = 1.0 - smoothstep(0.026, 0.026 + edge * 1.5, abs(d));
+        float fine = 1.0 - smoothstep(0.007, 0.007 + edge * 1.5, abs(d - 0.085));
+        // Small rays between the rings turn slowly.
+        float ray = abs(fract((a - time * 0.12) * 24.0 / 6.2831853) - 0.5);
+        fine = max(fine, (1.0 - smoothstep(0.1, 0.22, ray)) * smoothstep(0.03, 0.045, d) * (1.0 - smoothstep(0.07, 0.085, d)));
+        float core = max(band, fine * 0.85) * shimmer;
         float glow = bell(d, d > 0.0 ? 0.17 : 0.24) * (0.66 + 0.12 * sin(time * 2.6));
+        vec3 metal = mix(vec3(1.0, 0.6, 0.1), vec3(1.0, 0.93, 0.6), smoothstep(0.02, -0.018, d));
         // Eight sparkles drift around the ring, each with its own twinkle.
         float turn = a + time * 0.35;
         float cell = floor(turn / 0.7853982);
@@ -52,7 +60,7 @@ export function createActiveMarker(): ActiveMarker {
         spark += twinkle * bell(s, 0.03);
         spark = min(1.0, spark);
         float alpha = clamp(core + glow, 0.0, 1.0) * smoothstep(1.0, 0.8, r);
-        vec3 color = mix(vec3(1.0, 0.52, 0.05), vec3(1.0, 0.83, 0.3), core) * alpha;
+        vec3 color = mix(vec3(1.0, 0.52, 0.05), metal, core) * alpha;
         color += vec3(1.0, 0.95, 0.75) * spark;
         alpha = max(alpha * 0.92, spark);
         gl_FragColor = vec4(color, alpha) * strength;

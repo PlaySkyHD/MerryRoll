@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { lanternTexture, powderTexture, tileEdgeTexture, windowTexture, woodTexture } from './textures'
-import { FIELD_META } from '../board/fields'
+import { driftTexture, patchGround, type SnowUniforms } from './groundSnow'
+import { frostTexture, plateMaterial, rimMaterial, stoneMaterial, symbolMaterial } from './tileShading'
 
 /** Palette (see docs/art-direction.md): fir green, bordeaux, warm gold, snow white, deep blue. */
 export const COLORS = {
@@ -31,92 +32,28 @@ export const COLORS = {
 const std = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...extra })
 
-/**
- * Snow ground with three cheap extras in the shader: warm light spreading from
- * the tree (`treeGlow` 0..1), a night falloff outside the board that acts as a
- * vignette, and ice crystals that glint (`time` constant = still).
- */
-function groundMaterial(map: THREE.Texture): THREE.MeshStandardMaterial {
-  const mat = std(0xffffff, { vertexColors: true, map, roughness: 0.92 })
-  const uniforms = { treeGlow: { value: 0 }, time: { value: 0 } }
-  mat.userData.uniforms = uniforms
-  mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms)
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;')
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        varying vec2 vGround;
-        uniform float treeGlow;
-        uniform float time;
-        vec3 crystal(vec2 cell) {
-          vec3 h = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
-          h += dot(h, h.yzx + 33.33);
-          return fract((h.xxy + h.yzz) * h.zyx);
-        }`,
-      )
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-        float outside = length(vec2(vGround.x / 9.4, (vGround.y - 0.2) / 6.2));
-        diffuseColor.rgb *= mix(vec3(0.68, 0.79, 0.98), vec3(0.13, 0.21, 0.46), smoothstep(0.72, 1.6, outside));`,
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        float reach = length(vec2(vGround.x, (vGround.y - 0.4) * 1.12));
-        float warm = exp(-reach * reach / mix(5.0, 17.0, treeGlow)) * mix(0.24, 1.0, treeGlow);
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.55, 0.2) * warm;
-        vec2 grid = vGround * 13.0;
-        vec3 ice = crystal(floor(grid));
-        if (ice.z > 0.965) {
-          float d = length(fract(grid) - 0.3 - 0.4 * ice.xy);
-          float glint = 0.5 + 0.5 * sin(time * (0.8 + ice.x) + ice.y * 40.0);
-          totalEmissiveRadiance += vec3(0.9, 0.96, 1.0) * smoothstep(0.24, 0.05, d) * glint * glint * smoothstep(1.9, 0.9, outside);
-        }`,
-      )
-  }
-  return mat
-}
-
-/** Tile inlay: pale polished stone with a frame in the field's colour (instance colour, `frame` attribute). */
-function plateMaterial(): THREE.MeshStandardMaterial {
-  const mat = std(0xffffff, { roughness: 0.34, metalness: 0 })
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float frame;\nvarying float vFrame;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFrame = frame;')
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vFrame;')
-      .replace(
-        '#include <color_fragment>',
-        `float inlay = smoothstep(0.4, 0.6, vFrame);
-        diffuseColor.rgb *= mix(mix(vec3(0.95, 0.91, 0.84), vColor.rgb, 0.1), vColor.rgb, inlay);`,
-      )
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.16;')
-  }
-  return mat
-}
-
 /** All shared materials. Created once per scene and disposed with it. */
 export function createMaterials() {
   const powder = powderTexture()
   const wood = woodTexture()
+  const snowUniforms: SnowUniforms = { treeGlow: { value: 0 }, time: { value: 0 } }
+  const drifts = driftTexture()
+  const frost = frostTexture()
+  const ground = std(0xffffff, { vertexColors: true, map: powder, roughness: 0.92 })
+  patchGround(ground, snowUniforms, drifts)
   return {
-    ground: groundMaterial(powder),
+    // Shader-only textures hang on their material, so they are disposed with it.
+    ground: Object.assign(ground, { drifts }),
     snow: std(0xffffff, { map: powder, roughness: 0.95 }),
-    stone: std(0xffffff, { map: tileEdgeTexture(), roughness: 0.42 }), // tinted per instance
-    plate: plateMaterial(),
-    // Field symbols glow slightly in their own color so they stay readable in the evening light.
-    tileSnow: std(COLORS.snow, { roughness: 0.8, emissive: 0x5a6688, emissiveIntensity: 0.4 }),
-    star: std(0xffb81f, { metalness: 0.45, roughness: 0.24, emissive: 0xc27800, emissiveIntensity: 0.42 }),
-    question: std(FIELD_META.Question.color, { roughness: 0.2, emissive: FIELD_META.Question.color, emissiveIntensity: 0.3 }),
-    action: std(FIELD_META.Action.color, { roughness: 0.2, emissive: FIELD_META.Action.color, emissiveIntensity: 0.3 }),
-    elf: std(FIELD_META.Elf.color, { roughness: 0.3, emissive: FIELD_META.Elf.color, emissiveIntensity: 0.22 }),
-    snowflake: std(FIELD_META.Snow.color, { roughness: 0.18, emissive: FIELD_META.Snow.color, emissiveIntensity: 0.35 }),
+    stone: stoneMaterial(tileEdgeTexture()), // tinted per instance
+    plate: Object.assign(plateMaterial(frost), { frost }),
+    tileSnow: rimMaterial(COLORS.snow, snowUniforms),
+    // Field symbols carry colour, finish and a slight glow per vertex (tileSymbols.ts); here only their light edge differs.
+    star: symbolMaterial(0xffe2a0, 0.3),
+    question: symbolMaterial(0xc99cf0, 0.5),
+    action: symbolMaterial(0xff9a94, 0.32),
+    elf: symbolMaterial(0xa9e0a0, 0.4),
+    snowflake: symbolMaterial(0xd4f1ff, 0.65),
     gold: std(0xf7b733, { metalness: 0.6, roughness: 0.3, emissive: 0x9a6200, emissiveIntensity: 0.4 }),
     fir: std(COLORS.firGreen, { roughness: 0.9 }),
     firDark: std(COLORS.firDark, { roughness: 0.9 }),

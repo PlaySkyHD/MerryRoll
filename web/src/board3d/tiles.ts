@@ -3,8 +3,11 @@ import type { BoardField, FieldKind } from '../types/views'
 import { loopPoints, type LoopShape } from '../board/layout'
 import { FIELD_META } from '../board/fields'
 import { COLORS, type Materials } from './materials'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { tileBedGeometry } from './tileBed'
+import { buildPennant } from './tilePennant'
+import { bedMaterial, PLATE } from './tileShading'
 import { dipOffset, LANDING_SECONDS } from './motion'
-import { paintTexture } from './textures'
 import {
   bellSymbolGeometry,
   elfHatGeometries,
@@ -43,20 +46,6 @@ export interface BoardTiles {
   settle(): void
 }
 
-/** Blurred rounded rectangle: the dark seam where a tile sits in the snow. */
-function seamTexture(): THREE.CanvasTexture {
-  return paintTexture(128, 128, (g) => {
-    // Stacked shapes instead of canvas blur, which Safari lacks.
-    for (let i = 0; i < 16; i++) {
-      const inset = 2 + i * 1.6
-      g.fillStyle = `rgba(255,255,255,${0.025 + i * 0.006})`
-      g.beginPath()
-      g.roundRect(inset, inset, 128 - 2 * inset, 128 - 2 * inset, 34 - i)
-      g.fill()
-    }
-  })
-}
-
 /** Builds the 24 raised snowy tiles (carved sides, snow rim, inlaid plate) with embossed symbols, instanced per kind. */
 export function buildTiles(fields: readonly BoardField[], mats: Materials, loop: LoopShape): BoardTiles {
   const group = new THREE.Group()
@@ -72,20 +61,20 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
     uv.setXY(i, (positions.getX(i) - positions.getZ(i)) * 0.7, positions.getY(i) / (STONE_HEIGHT + 2 * STONE_BEVEL))
   }
   const rimGeo = snowRimGeometry(TILE_WIDTH - 0.02, TILE_DEPTH - 0.02, 0.24, RIM_TOP)
-  const plateGeo = plateGeometry(TILE_WIDTH - 0.23, TILE_DEPTH - 0.23, 0.2, 0.095)
+  const plateGeo = plateGeometry(PLATE.width, PLATE.depth, PLATE.corner, PLATE.frame)
   plateGeo.translate(0, TILE_TOP, 0)
-  const seamGeo = new THREE.PlaneGeometry(TILE_WIDTH + 0.62, TILE_DEPTH + 0.62)
-  seamGeo.rotateX(-Math.PI / 2)
-  const seamMat = new THREE.MeshBasicMaterial({ map: seamTexture(), color: 0x14204a, transparent: true, opacity: 0.9, depthWrite: false })
+  const bedGeo = tileBedGeometry(TILE_WIDTH, TILE_DEPTH, 0.24)
+  const bedMat = bedMaterial()
 
   const stones = new THREE.InstancedMesh(stoneGeo, mats.stone, n)
   const rims = new THREE.InstancedMesh(rimGeo, mats.tileSnow, n)
   const plates = new THREE.InstancedMesh(plateGeo, mats.plate, n)
-  const seams = new THREE.InstancedMesh(seamGeo, seamMat, n)
+  const beds = new THREE.InstancedMesh(bedGeo, bedMat, n)
   stones.castShadow = true
   stones.receiveShadow = true
   rims.receiveShadow = true
   plates.receiveShadow = true
+  beds.receiveShadow = true
 
   /** Instances that move with each field. */
   const parts: { mesh: THREE.InstancedMesh; slot: number; y: number }[][] = pts.map(() => [])
@@ -106,29 +95,30 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
     stones.setMatrixAt(i, m)
     plates.setMatrixAt(i, m)
     plates.setColorAt(i, plateColor.set(FIELD_META[fields[i]!.kind].color))
-    m.setPosition(p.x, 0.025, p.z)
-    seams.setMatrixAt(i, m)
     // Every other rim is turned around, so the overhangs do not repeat.
     q.setFromAxisAngle(up, p.heading + (i % 2 === 0 ? -Math.PI / 2 : Math.PI / 2))
     rims.setMatrixAt(i, m.compose(new THREE.Vector3(p.x, 0, p.z), q, one))
+    // The bank of snow stays put when the tile gives way.
+    beds.setMatrixAt(i, m.scale(new THREE.Vector3(1, 0.75 + ((i * 29) % 11) / 20, 1)))
     for (const mesh of [stones, rims, plates]) parts[i]!.push({ mesh, slot: i, y: 0 })
-    // Slight per-tile variation so the stones look hand-laid; start field in bordeaux.
-    const c = i === 0 ? startColor : stoneColor.clone().offsetHSL(0, 0, ((i * 37) % 7) / 100 - 0.03)
+    // Slight per-tile variation so the stones look hand-made; start field in bordeaux.
+    const c = i === 0 ? startColor : stoneColor.clone().offsetHSL(((i * 53) % 9) / 400 - 0.01, 0, ((i * 37) % 7) / 50 - 0.09)
     stones.setColorAt(i, c)
   })
-  group.add(seams, stones, rims, plates)
+  group.add(beds, stones, rims, plates)
 
+  const size = new THREE.Vector3().setScalar(0.96)
   // Symbols, one InstancedMesh per kind (and part).
   const kinds: Record<FieldKind, { geo: THREE.BufferGeometry; mat: THREE.Material }[]> = {
     Star: [{ geo: starSymbolGeometry(), mat: mats.star }],
     Question: [{ geo: questionSymbolGeometry(), mat: mats.question }],
     Action: [{ geo: bellSymbolGeometry(), mat: mats.action }],
     Elf: (() => {
-      const g = elfHatGeometries()
-      return [
-        { geo: g.hat, mat: mats.elf },
-        { geo: g.trim, mat: mats.gold },
-      ]
+      const { hat, trim } = elfHatGeometries()
+      const geo = mergeGeometries([hat, trim])!
+      hat.dispose()
+      trim.dispose()
+      return [{ geo, mat: mats.elf }]
     })(),
     Snow: [{ geo: snowflakeSymbolGeometry(), mat: mats.snowflake }],
   }
@@ -141,7 +131,7 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
       mesh.receiveShadow = false
       indices.forEach((fieldIndex, k) => {
         const p = pts[fieldIndex]!
-        m.makeRotationX(SYMBOL_TILT).setPosition(p.x, TILE_TOP + 0.05, p.z + 0.02)
+        m.makeRotationX(SYMBOL_TILT).scale(size).setPosition(p.x, TILE_TOP + 0.05, p.z + 0.02)
         mesh.setMatrixAt(k, m)
         parts[fieldIndex]!.push({ mesh, slot: k, y: TILE_TOP + 0.05 })
       })
@@ -150,25 +140,11 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
     }
   }
 
-  // Start marker: a small gold-capped post with a bordeaux pennant in front of field 0.
+  // Start marker next to field 0.
   const p0 = pts[0]!
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.0, 8), mats.wood)
-  post.position.set(p0.x + TILE_WIDTH / 2 + 0.12, 0.5, p0.z + 0.35)
-  post.castShadow = true
-  const pennantShape = new THREE.Shape()
-  pennantShape.moveTo(0, 0)
-  pennantShape.lineTo(0.42, -0.12)
-  pennantShape.lineTo(0, -0.26)
-  pennantShape.closePath()
-  const pennant = new THREE.Mesh(
-    new THREE.ShapeGeometry(pennantShape),
-    new THREE.MeshStandardMaterial({ color: COLORS.red, roughness: 0.7, side: THREE.DoubleSide }),
-  )
-  pennant.position.set(post.position.x, 0.98, post.position.z)
-  pennant.castShadow = true
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), mats.gold)
-  knob.position.set(post.position.x, 1.03, post.position.z)
-  group.add(post, pennant, knob)
+  const pennant = buildPennant()
+  pennant.mesh.position.set(p0.x + TILE_WIDTH / 2 + 0.12, 0, p0.z + 0.35)
+  group.add(pennant.mesh)
 
   function move(field: number, y: number) {
     offset[field] = y
@@ -194,14 +170,14 @@ export function buildTiles(fields: readonly BoardField[], mats: Materials, loop:
         age[i] = age[i]! + dt
         move(i, dipOffset(age[i]!, force[i]!))
       }
-      pennant.rotation.y = 0.2 * Math.sin(time * 1.9) + 0.09 * Math.sin(time * 4.7)
+      pennant.update(time, 1)
     },
     settle() {
       for (let i = 0; i < n; i++) {
         age[i] = LANDING_SECONDS
         if (offset[i] !== 0) move(i, 0)
       }
-      pennant.rotation.y = 0
+      pennant.update(0, 0)
     },
     fieldCenter(index: number) {
       const p = pts[((index % n) + n) % n]!
