@@ -8,6 +8,7 @@
  */
 import * as signalR from '@microsoft/signalr'
 import type { BoardView, HostSecretView, PlayerView } from '../types/views'
+import type { LiveShot, ShotMessage } from '../components/skill/replay'
 import { newCommandId, type CommandEnvelope, type CommandResult, type GameCommand } from './commands'
 
 export type ConnectionStatus = 'connecting' | 'online' | 'offline' | 'unauthorized'
@@ -28,6 +29,8 @@ export interface HubLike {
   start(): Promise<void>
   stop(): Promise<void>
   invoke<T>(method: string, ...args: unknown[]): Promise<T>
+  /** Fire and forget. */
+  send?(method: string, ...args: unknown[]): Promise<void>
   on(method: string, handler: (arg: never) => void): void
   onreconnecting(cb: () => void): void
   onreconnected(cb: () => void): void
@@ -57,6 +60,7 @@ interface AttachResult {
 export class GameConnection {
   private hub: HubLike
   private listeners = new Set<(s: ConnectionState) => void>()
+  private shotListeners = new Set<(s: LiveShot) => void>()
   private stopped = false
   private restartTimer: ReturnType<typeof setTimeout> | null = null
   readonly state: ConnectionState = { status: 'connecting', board: null, player: null, busy: false, lastError: null }
@@ -69,6 +73,9 @@ export class GameConnection {
     this.hub = factory()
     this.hub.on('Board', (v: never) => this.patch({ board: v as BoardView }))
     this.hub.on('Player', (v: never) => this.patch({ player: v as PlayerView }))
+    this.hub.on('Shot', (v: never) => {
+      for (const l of this.shotListeners) l(v as LiveShot)
+    })
     this.hub.onreconnecting(() => this.patch({ status: 'offline' }))
     this.hub.onreconnected(() => void this.attach())
     this.hub.onclose(() => {
@@ -151,6 +158,22 @@ export class GameConnection {
     }
   }
 
+  /** Live replay on the iPad (TU-33): cosmetic, so nobody waits for it and every problem is ignored. */
+  shareShot(shot: ShotMessage): void {
+    if (this.state.status !== 'online') return
+    try {
+      this.hub.send?.('ShareShot', shot).catch(() => undefined)
+    } catch {
+      /* the points take their own way */
+    }
+  }
+
+  /** Board only: shots of both duelists as they happen. */
+  onShot(fn: (s: LiveShot) => void): () => void {
+    this.shotListeners.add(fn)
+    return () => this.shotListeners.delete(fn)
+  }
+
   async requestSecret(seat: number): Promise<HostSecretView | null> {
     return this.hub.invoke<HostSecretView | null>('RequestSecret', seat)
   }
@@ -176,6 +199,7 @@ export class GameConnection {
     this.stopped = true
     if (this.restartTimer) clearTimeout(this.restartTimer)
     this.listeners.clear()
+    this.shotListeners.clear()
     await this.hub.stop().catch(() => undefined)
   }
 }

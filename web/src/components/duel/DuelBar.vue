@@ -3,7 +3,7 @@
   <header class="bar">
     <slot name="start" />
     <div class="text">
-      <strong class="title">{{ info.title }}</strong>
+      <strong :key="moment ?? ''" class="title" :class="{ moment }">{{ moment ?? info.title }}</strong>
       <div class="line">
         <span class="count" :data-testid="testId ? `${testId}-count` : undefined">{{ info.attempt[0] }} {{ Math.min(progress.attempts.length + 1, attempts) }}/{{ attempts }}</span>
         <span class="pips" aria-hidden="true">
@@ -30,6 +30,8 @@ const props = defineProps<{
   progress: SkillProgress
   /** Prefix of the test ids `<testId>-count` / `<testId>-score`. */
   testId?: string
+  /** Short word instead of the title („Letzter Wurf!“). */
+  moment?: string | null
 }>()
 
 const info = computed(() => SKILL_GAMES[props.game])
@@ -65,6 +67,22 @@ function pipClass(i: number): string {
   font-size: clamp(0.92rem, 4.5vw, 1.4rem);
   line-height: 1.15;
   color: var(--snow);
+}
+.title.moment {
+  color: var(--gold-light);
+  animation: moment 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+  transform-origin: 0 60%;
+}
+@keyframes moment {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title.moment {
+    animation: none;
+  }
 }
 .line {
   display: flex;

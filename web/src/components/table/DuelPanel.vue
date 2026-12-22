@@ -1,6 +1,6 @@
 <template>
   <div class="t-panel-body duel" :data-format="mg.format" :data-stage="duel.stage" :data-round="duel.round">
-    <div class="title-row">
+    <div v-if="!stages" class="title-row">
       <h2 id="input-title" class="t-title">{{ FORMAT_INFO[mg.format].title }}</h2>
       <span v-if="duel.round > 0 && mg.format !== 'TableDuel' && !skill" class="t-badge">Runde {{ duel.round }}</span>
       <span v-if="skill" class="t-badge">{{ attemptsText(skill.game, skill.attempts) }}</span>
@@ -9,7 +9,7 @@
 
     <!-- The live score of a skill duel shows both figures itself. -->
     <DuelVersus v-if="!skill || duel.stage === 'Tipping'" :view="view" :seats="duel.seats" :score="mg.format === 'ReactionDuel' ? scoreText(duel) : null" :status="versusStatus" />
-    <p class="t-text status" role="status">{{ duelStatusText(view, mg.format, duel) }}</p>
+    <p v-if="!stages" class="t-text status" role="status">{{ duelStatusText(view, mg.format, duel) }}</p>
 
     <!-- Tischduell: the card, big -->
     <article v-if="mg.format === 'TableDuel' && duel.card" class="card" aria-label="Tischduell-Karte">
@@ -68,9 +68,20 @@
         :skill="skill"
         :controls="duel.stage === 'RoundOpen'"
         :disabled="disabled"
+        :task-id="mg.taskId"
+        :round="duel.round"
+        :tips="duel.tips"
+        :hidden="handoverSeat !== null"
         @play="handoverAsk = $event"
         @enter="scoreSeat = $event"
-      />
+      >
+        <template v-if="stages" #title>
+          <div class="title-row stage-title">
+            <h2 id="input-title" class="t-title">{{ FORMAT_INFO[mg.format].title }}</h2>
+            <span class="t-badge">{{ attemptsText(skill.game, skill.attempts) }}</span>
+          </div>
+        </template>
+      </SkillLive>
     </template>
 
     <!-- Reaktionsduell -->
@@ -83,7 +94,7 @@
       <p v-else class="t-muted">Beide spielen am eigenen Handy: Warten auf „JETZT!“, dann tippen.</p>
     </template>
 
-    <DuelTips :view="view" :duel="duel" :task-id="mg.taskId" :disabled="disabled" :act="act" />
+    <DuelTips v-if="!stages" :view="view" :duel="duel" :task-id="mg.taskId" :disabled="disabled" :act="act" />
 
     <section v-if="history.length && !skill" class="history">
       <h3 class="history-title">Bisherige Runden</h3>
@@ -278,6 +289,8 @@ async function submitSnowball(peek: SnowballSpot, aim: SnowballSpot): Promise<bo
 
 // --- skill duels: hand-over, manual points, „Anderes Duell“ ---
 const skill = computed(() => duel.value.skill ?? null)
+/** Open round: the stages of both duelists take the room, tips stand in their lanes (TU-33). */
+const stages = computed(() => !!skill.value && skill.value.seed !== null && duel.value.stage === 'RoundOpen')
 const handoverAsk = ref<number | null>(null)
 const handoverSeat = ref<number | null>(null)
 const scoreSeat = ref<number | null>(null)
@@ -325,8 +338,20 @@ async function cancelDuel() {
   gap: 0.6rem;
   flex-wrap: wrap;
 }
+.stage-title {
+  white-space: nowrap;
+}
+/* The pips of the lanes show the attempts already. */
+.stage-title .t-badge {
+  display: none;
+}
 .title-row .t-badge {
   font-size: 1rem;
+}
+@media (max-width: 1250px) {
+  .stage-title .t-title {
+    font-size: 1.45rem;
+  }
 }
 .status {
   text-align: center;

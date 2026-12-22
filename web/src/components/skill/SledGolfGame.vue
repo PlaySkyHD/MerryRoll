@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { SkillGameEmits, SkillGameProps } from './contract'
+import type { SkillGameEmits, SkillGameProps, SkillReplay, SkillShot } from './contract'
 import { course, maxPull, points, shoot, strokeCap, type Point, type SledEvent } from './sledGolf'
 import { SledScene } from './sledGolfScene'
 import { toCourse } from './sledGolfView'
-import { sfx } from './sfx'
+import { sfx, stageSfx } from './sfx'
+import { pixelRatio, StageLoop } from './stageLoop'
 
 const props = defineProps<SkillGameProps>()
 const emit = defineEmits<SkillGameEmits>()
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-const still = () => props.instant || reduced.matches
+/** Replay without its flight: silent. */
+let skipping = false
+const still = () => props.instant || skipping || reduced.matches
+const play: typeof sfx = (...cue) => (skipping ? undefined : props.spectator ? stageSfx(...cue) : sfx(...cue))
 const root = ref<HTMLElement>()
 const canvas = ref<HTMLCanvasElement>()
 const scores = ref<number[]>([])
@@ -42,12 +46,11 @@ let observer: ResizeObserver | undefined
 let pointer: (Point & { id: number }) | undefined
 let pull: Point | null = null
 let position = hole.value.start
-let frame = 0
 let drawn = 0
 let introTimer = 0
+const loop = new StageLoop({ watch: !!props.spectator, draw, busy: () => !!scene?.playing, fail: () => emit('fail') })
 
-function loop(now: number) {
-  frame = requestAnimationFrame(loop)
+function draw(now: number) {
   if (!scene || (still() && !scene.playing)) return
   // Nothing but twinkling: half the frames are plenty.
   if (!scene.busy && now - drawn < 30) return
@@ -70,7 +73,7 @@ function openHole(i: number) {
 /** Decides about the finger demo; without motion it also redraws the picture. */
 function refresh() {
   if (!scene) return
-  scene.demo = index.value === 0 && strokes.value === 0 && !props.disabled
+  scene.demo = index.value === 0 && strokes.value === 0 && !props.disabled && !props.spectator
   if (still()) scene.draw(true)
 }
 
@@ -80,17 +83,19 @@ onMounted(() => {
     const { width, height } = entry!.contentRect
     if (!width || !height) return
     cancel()
-    scene!.resize(width, height)
+    scene!.resize(width, height, pixelRatio(props.spectator))
     refresh()
+    loop.wake()
   })
   observer.observe(root.value!)
   openHole(0)
-  frame = requestAnimationFrame(loop)
+  loop.wake()
 })
 onBeforeUnmount(() => {
   observer?.disconnect()
-  cancelAnimationFrame(frame)
+  loop.stop()
   clearTimeout(introTimer)
+  if (props.spectator) scene?.release()
   scene = undefined
 })
 
@@ -135,11 +140,11 @@ function lost(e: PointerEvent) {
 }
 
 function knock(e: SledEvent) {
-  if (e.kind === 'bell') sfx('clink', 0.5 + e.gain / 2)
-  else if (e.kind === 'rim') sfx('clink', 0.35)
-  else if (e.kind === 'snowman') sfx('bump', e.gain)
-  else sfx('thud', e.gain)
-  if (e.kind === 'fir') sfx('splat', 0.45 * e.gain, 0.12)
+  if (e.kind === 'bell') play('clink', 0.5 + e.gain / 2)
+  else if (e.kind === 'rim') play('clink', 0.35)
+  else if (e.kind === 'snowman') play('bump', e.gain)
+  else play('thud', e.gain)
+  if (e.kind === 'fir') play('splat', 0.45 * e.gain, 0.12)
 }
 
 function release(e: PointerEvent) {
@@ -148,23 +153,45 @@ function release(e: PointerEvent) {
   const shotPull = pull
   cancel()
   if (!shotPull || props.disabled) return
+  emit('shot', { attempt: index.value, step: strokes.value, input: [shotPull.x, shotPull.y] })
+  push(shotPull)
+}
 
+function replay(shot: SkillShot, instantly: boolean) {
+  skipping = instantly
+  try {
+    loop.wake()
+    if (index.value !== shot.attempt || strokes.value !== shot.step) openHole(shot.attempt)
+    // Holes nobody saw here; their points are the server's business.
+    scores.value = Array.from({ length: shot.attempt }, (_, i) => scores.value[i] ?? 0)
+    push({ x: shot.input[0]!, y: shot.input[1]! })
+  } finally {
+    skipping = false
+  }
+}
+defineExpose<SkillReplay>({ replay })
+
+function push(shotPull: Point) {
+  if (!scene) return
+  intro.value = false
+  result.value = null
   const shot = shoot(hole.value, position, shotPull)
   const earned = points(++strokes.value, shot.holed)
   overshot.value = false
   phase.value = 'moving'
   scene.demo = false
-  sfx('sled', 0.4 + 0.6 * Math.min(1, Math.hypot(shotPull.x, shotPull.y) / maxPull))
+  play('sled', 0.4 + 0.6 * Math.min(1, Math.hypot(shotPull.x, shotPull.y) / maxPull))
 
   /** The points count as soon as the sled has dropped in or stopped for good. */
   const land = () => {
     position = shot.end
     overshot.value = shot.overshot
-    if (shot.holed) sfx('holeIn')
-    if (shot.holed && strokes.value === 1) sfx('bullseye', 0.8, still() ? 0 : 0.35)
-    if (earned === 0) sfx('miss')
+    if (shot.holed) play('holeIn')
+    if (shot.holed && strokes.value === 1) play('bullseye', 0.8, still() ? 0 : 0.35)
+    if (earned === 0) play('miss')
     if (earned === null) {
       phase.value = 'aim'
+      emit('ready')
       return
     }
     phase.value = 'result'
@@ -177,7 +204,11 @@ function release(e: PointerEvent) {
     if (earned === null) return
     if (finished.value) emit('finish', { score: total(), attempts: [...scores.value] })
     else if (still()) openHole(index.value + 1)
-    else scene?.sweep(() => openHole(index.value + 1))
+    else return scene?.sweep(() => {
+      openHole(index.value + 1)
+      emit('ready')
+    }, loop.now())
+    emit('ready')
   }
 
   if (still()) {
@@ -185,7 +216,7 @@ function release(e: PointerEvent) {
     land()
     done()
     refresh()
-  } else scene.launch(shot, shotPull, earned !== null, { hit: knock, land, done })
+  } else scene.launch(shot, shotPull, earned !== null, { hit: knock, land, done }, loop.now())
 }
 const total = () => scores.value.reduce((sum, n) => sum + n, 0)
 </script>
@@ -194,6 +225,7 @@ const total = () => scores.value.reduce((sum, n) => sum + n, 0)
   <section
     ref="root"
     class="golf"
+    :class="{ spectator }"
     role="application"
     aria-label="Rodelbahn mit roter Zielfahne"
     @pointerdown="down"
@@ -221,7 +253,7 @@ const total = () => scores.value.reduce((sum, n) => sum + n, 0)
         <span>{{ hole.tip }}</span>
       </div>
     </Transition>
-    <footer aria-live="polite">
+    <footer v-if="!spectator" aria-live="polite">
       <strong :data-testid="overshot && phase === 'aim' && !pulling ? 'sled-golf-overshot' : undefined">{{ hint }}</strong>
       <small v-if="index === 0 && strokes === 0">Sanft ins Loch – zu schnell rauscht drüber</small>
     </footer>
@@ -254,6 +286,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   padding: .3em .8em; border-radius: 99px; border: 1px solid rgb(255 214 130 / .5);
   background: rgb(9 28 52 / .78); font-size: clamp(14px, 2.2cqh, 21px); font-weight: 700; white-space: nowrap;
 }
+.spectator .name, .spectator .worth { font-size: 17px; }
 .name { color: #ffe3a0; font-family: Georgia, serif; }
 .worth { display: flex; align-items: center; gap: .3em; padding-right: .4em; }
 .worth small { font-size: .8em; margin-right: .2em; color: #cfe8f4; }

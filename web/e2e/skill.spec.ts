@@ -65,6 +65,7 @@ test.describe('skill duels', () => {
     await page.getByRole('button', { name: 'Duell starten' }).click()
     await expect(page.locator('.duel')).toHaveAttribute('data-stage', 'RoundOpen')
     await expect(page.getByTestId('skill-live')).toBeVisible()
+    for (const s of [a, b]) await expect(page.getByTestId(`skill-stage-${s}`)).toHaveAttribute('data-mode', 'waiting')
 
     // Both phones get the same game (same seed) full screen.
     for (const p of [pa, pb]) {
@@ -88,6 +89,10 @@ test.describe('skill duels', () => {
     const first = Number((await pa.getByTestId('skill-play-score').textContent())!.match(/\d+/)![0])
     await expect(page.getByTestId(`skill-score-${a}`)).toContainText(String(first), { timeout: 10_000 })
     await expect(page.getByTestId(`skill-lane-${a}`).locator('.pips li.filled')).toHaveCount(1)
+    // TU-33: that very throw was replayed in the lane of a, nothing happened in the other one.
+    await expect(page.getByTestId(`skill-stage-${a}`)).toHaveAttribute('data-mode', 'live')
+    await expect(page.getByTestId(`skill-stage-${a}`)).toHaveAttribute('data-replayed', String(first))
+    await expect(page.getByTestId(`skill-stage-${b}`)).toHaveAttribute('data-mode', 'waiting')
     await expect(ps.getByTestId('skill-lanes')).toContainText(`${names[a]}: ${first} ${first === 1 ? 'Punkt' : 'Punkte'} (1/3)`)
     await page.screenshot({ path: `${SHOTS}/ipad-live.png` })
 
@@ -113,6 +118,126 @@ test.describe('skill duels', () => {
 
     await page.getByRole('button', { name: 'Wertung bestätigen' }).click()
     await expect(board(page)).not.toHaveAttribute('data-phase', 'GroupReveal')
+    await host.stop()
+  })
+})
+
+/** Live replay on the iPad (TU-33, openspec/changes/live-duel-replay). */
+test.describe('live replay', () => {
+  type Format = 'TargetThrow' | 'CookieFlick' | 'BaublePong' | 'SledGolf'
+
+  async function openRound(page: Page, browser: Browser, baseURL: string, format: Format, prepare?: (p: Page) => Promise<void>) {
+    const created = (await (await page.request.post('/api/sessions/trial')).json()) as CreatedSession
+    await page.addInitScript((c) => {
+      localStorage.setItem('merryroll.host.trial', JSON.stringify({ sessionId: c.sessionId, hostToken: c.hostToken, joinCode: c.joinCode, kind: 'Trial' }))
+    }, created)
+    const host = await HostDriver.attach(baseURL, created.sessionId, created.hostToken)
+    const intro = await host.playRoundToMinigame()
+    const taskId = intro.minigame!.taskId
+    const [a, b] = intro.minigame!.duel!.seats as [number, number]
+    await page.goto('/board?kind=Trial&fallback=1')
+    const pa = await phone(browser, baseURL, 375, 667)
+    await prepare?.(pa)
+    await join(pa, created.joinCode, a)
+    await host.send({ type: 'OpenMinigameInput', taskId })
+    if (format !== 'TargetThrow') await host.send({ type: 'SwapDuel', taskId, kind: format })
+    for (const seat of [0, 1, 2, 3, 4].filter((s) => s !== a && s !== b)) await host.send({ type: 'SubmitDuelTip', taskId, seat, tipSeat: a })
+    await host.send({ type: 'StartDuelRound', taskId })
+    await expect(page.getByTestId(`skill-stage-${a}`)).toHaveAttribute('data-mode', 'waiting')
+    const points = () => host.view.minigame!.duel!.skill!.lanes.find((l) => l.seat === a)!.attemptPoints
+    return { host, a, b, pa, points, stage: page.getByTestId(`skill-stage-${a}`), names: host.view.players.map((p) => p.name) }
+  }
+
+  /** One swipe in real time inside the page. */
+  const swipe = (p: Page, selector: string, y: number, dx: number, dy: number, ms: number) =>
+    p.locator(selector).evaluate(
+      (el, { y, dx, dy, ms }) => {
+        const r = el.getBoundingClientRect()
+        const at = (k: number) => ({ clientX: r.left + r.width / 2 + dx * k, clientY: r.top + r.height * y + dy * k, pointerId: 7, pointerType: 'touch', isPrimary: true, bubbles: true, button: 0 })
+        el.dispatchEvent(new PointerEvent('pointerdown', at(0)))
+        const t0 = performance.now()
+        for (let k = 1; k <= 10; k++) {
+          while (performance.now() < t0 + (ms * k) / 10);
+          el.dispatchEvent(new PointerEvent('pointermove', at(k / 10)))
+        }
+        el.dispatchEvent(new PointerEvent('pointerup', at(1)))
+      },
+      { y, dx, dy, ms },
+    )
+
+  for (const [format, field, y, dy, ms] of [
+    ['CookieFlick', '[data-testid=cookie-flick]', 0.8, -150, 110],
+    ['BaublePong', '[data-testid=bauble-pong]', 0.8, -108, 100],
+    ['SledGolf', '.golf', 0.5, 70, 260],
+  ] as const)
+    test(`${format}: a shot on the phone appears on the iPad`, async ({ page, browser, baseURL }) => {
+      const { host, pa, stage, points } = await openRound(page, browser, baseURL!, format)
+      // One shot; a hole of the sled can take up to four.
+      for (let n = 0; n < 4 && points().length === 0; n++) {
+        if (format === 'SledGolf') await expect(pa.locator('.golf footer')).toContainText(/Zieh|Schade|drüber|Zu schnell/, { timeout: 20_000 })
+        else await expect(pa.locator(field)).toHaveAttribute('data-phase', 'aim', { timeout: 20_000 })
+        await swipe(pa, field, y, 0, dy, ms)
+        await expect(stage).toHaveAttribute('data-mode', 'live')
+        await expect(stage).toHaveAttribute('data-flying', 'true')
+        await expect(stage).toHaveAttribute('data-flying', 'false', { timeout: 25_000 })
+        await pa.waitForTimeout(700)
+      }
+      await expect.poll(() => points().length, { timeout: 15_000 }).toBeGreaterThan(0)
+      await expect(stage).toHaveAttribute('data-replayed', points().join(','))
+      await expect(stage).toHaveAttribute('data-mode', 'live')
+      await host.stop()
+    })
+
+  test('reload of the iPad, hand-over and manual points in the middle of the duel', async ({ page, browser, baseURL }) => {
+    const { host, a, b, pa, stage, points, names } = await openRound(page, browser, baseURL!, 'TargetThrow')
+    await playSkillGame(pa, 1)
+    await expect(stage).toHaveAttribute('data-replayed', /^\d+$/)
+    await expect.poll(() => points().length).toBe(1)
+
+    // The course of before is gone: score and pips as always, then the next throw is replayed again.
+    await page.reload()
+    await expect(stage).toHaveAttribute('data-mode', 'plain')
+    await expect(page.getByTestId(`skill-score-${a}`)).toContainText(String(points()[0]))
+    await expect(page.getByTestId(`skill-lane-${a}`).locator('.pips li.filled')).toHaveCount(1)
+    await playSkillGame(pa, 2, 1)
+    await expect(stage).toHaveAttribute('data-mode', 'live')
+    await expect(page.getByTestId(`skill-lane-${a}`).locator('.pips li.filled')).toHaveCount(2)
+
+    // The other one plays at the iPad while the last throw of the phone comes in.
+    await page.getByTestId(`skill-handover-${b}`).click()
+    await page.getByRole('button', { name: `${names[b]} spielt jetzt` }).click()
+    await expect(page.getByTestId('skill-play')).toBeVisible()
+    await playSkillGame(pa, 3, 2)
+    await expect(pa.getByTestId('skill-waiting')).toBeVisible({ timeout: 15_000 })
+    await page.getByTestId('skill-play-abort').click()
+    await expect(page.getByTestId(`skill-lane-${a}`)).toContainText('fertig ✓')
+    await expect(stage).toHaveAttribute('data-mode', 'done')
+    await expect(page.getByTestId(`skill-score-${a}`)).toContainText(String(points().reduce((x, y) => x + y, 0)))
+    await expect(page.getByTestId(`skill-enter-${b}`)).toBeEnabled()
+    await host.stop()
+  })
+
+  test('reduced motion shows the outcome, a phone without shots keeps the plain score', async ({ page, browser, baseURL }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const { host, a, pa, stage, points } = await openRound(page, browser, baseURL!, 'TargetThrow', (p) =>
+      // From the second throw on this phone behaves like an older page.
+      p.addInitScript(() => {
+        const send = WebSocket.prototype.send
+        let shots = 0
+        WebSocket.prototype.send = function (data) {
+          if (typeof data === 'string' && data.includes('"ShareShot"') && ++shots > 1) return
+          send.call(this, data)
+        }
+      }),
+    )
+    await playSkillGame(pa, 1)
+    await expect.poll(() => points().length).toBe(1)
+    await expect(stage).toHaveAttribute('data-replayed', String(points()[0]))
+    await expect(stage).toHaveAttribute('data-flying', 'false')
+    await playSkillGame(pa, 2, 1)
+    await expect.poll(() => points().length).toBe(2)
+    await expect(stage).toHaveAttribute('data-mode', 'plain')
+    await expect(page.getByTestId(`skill-score-${a}`)).toContainText(String(points()[0]! + points()[1]!))
     await host.stop()
   })
 })

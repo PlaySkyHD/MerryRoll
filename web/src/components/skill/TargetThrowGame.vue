@@ -17,14 +17,14 @@
       <span>{{ windLabel(wind) }}</span>
     </div>
 
-    <ol class="tt-pips" aria-label="Würfe">
+    <ol v-if="!spectator" class="tt-pips" aria-label="Würfe">
       <li v-for="i in attempts" :key="i" :class="{ now: i === points.length + 1 && phase !== 'done', thrown: i <= points.length }">
         {{ points[i - 1] ?? '' }}
       </li>
     </ol>
 
     <!-- Strength of the last swipe against the ideal: the way to learn from the previous throw. -->
-    <div class="tt-power" :class="{ on: lastSpeed !== null }" aria-hidden="true">
+    <div v-if="!spectator" class="tt-power" :class="{ on: lastSpeed !== null }" aria-hidden="true">
       <span class="tt-power-text">Schwung</span>
       <span class="tt-power-bar"><i v-if="lastSpeed !== null" :style="{ bottom: `${powerAt(lastSpeed)}%` }"></i></span>
     </div>
@@ -41,21 +41,24 @@
       <span class="tt-plus">{{ popup.points > 0 ? `+${popup.points}` : '0' }}</span>
       <span>{{ popup.text }}</span>
     </p>
-    <p v-if="popup" class="tt-hint" data-testid="target-throw-reason">
-      <span v-for="r in popup.reason.split(' · ')" :key="r">{{ r }}</span>
-    </p>
-    <p v-else-if="phase === 'aim' && softHint" class="tt-hint soft">Etwas kräftiger nach oben wischen!</p>
-    <p v-else-if="phase === 'aim' && points.length === 0 && !dragging" class="tt-hint">
-      Wische den Schneeball nach oben!
-      <small>Ziel ein wenig gegen den Wind.</small>
-    </p>
+    <template v-if="!spectator">
+      <p v-if="popup" class="tt-hint" data-testid="target-throw-reason">
+        <span v-for="r in popup.reason.split(' · ')" :key="r">{{ r }}</span>
+      </p>
+      <p v-else-if="phase === 'aim' && softHint" class="tt-hint soft">Etwas kräftiger nach oben wischen!</p>
+      <p v-else-if="phase === 'aim' && points.length === 0 && !dragging" class="tt-hint">
+        Wische den Schneeball nach oben!
+        <small>Ziel ein wenig gegen den Wind.</small>
+      </p>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { SkillGameEmits, SkillGameProps } from './contract'
-import { sfx } from './sfx'
+import type { SkillGameEmits, SkillGameProps, SkillReplay, SkillShot } from './contract'
+import { sfx, stageSfx } from './sfx'
+import { pixelRatio, releaseCanvas, StageLoop } from './stageLoop'
 import {
   isThrow,
   landing,
@@ -68,11 +71,17 @@ import {
   windLabel,
   winds,
   type Landing,
+  type Swipe,
 } from './targetThrow'
 import * as scene from './targetThrowScene'
 
 const props = defineProps<SkillGameProps>()
 const emit = defineEmits<SkillGameEmits>()
+
+/** Replay without its flight: no timers, no sound. */
+let skipping = false
+const quick = () => props.instant || skipping
+const play: typeof sfx = (...cue) => (skipping ? undefined : props.spectator ? stageSfx(...cue) : sfx(...cue))
 
 const FLIGHT_MS = 620
 const PAUSE_MS = 1000
@@ -114,10 +123,10 @@ const DROP_MS = 130
 
 const timers = new Set<ReturnType<typeof setTimeout>>()
 function later(fn: () => void, ms: number) {
-  if (props.instant || ms <= 0) return fn()
+  if (quick() || ms <= 0) return fn()
   const id = setTimeout(() => {
     timers.delete(id)
-    fn()
+    loop.guard(fn)
   }, ms)
   timers.add(id)
 }
@@ -177,18 +186,40 @@ function onUp(e: PointerEvent) {
   }
   trace = { pts: samples.map(({ x, y }) => ({ x, y })), at: performance.now() }
   lastSpeed.value = swipeSpeed(swipe)
+  emit('shot', { attempt: points.value.length, step: 0, input: [swipe.dx, swipe.dy, swipe.ms] })
+  throwBall(swipe, at)
+}
+
+function throwBall(swipe: Swipe, from: scene.Point) {
   phase.value = 'flying'
-  sfx('whoosh')
-  flight = { from: at, start: performance.now(), land: landing(swipe, wind.value), wind: wind.value }
+  play('whoosh')
+  flight = { from, start: loop.now(), land: landing(swipe, wind.value), wind: wind.value }
   later(settle, FLIGHT_MS)
 }
+
+function replay(shot: SkillShot, instantly: boolean) {
+  const [dx, dy, ms] = shot.input as [number, number, number]
+  skipping = instantly
+  try {
+    loop.wake()
+    turn.value = shot.attempt
+    // Throws nobody saw here leave no mark; their points are the server's business.
+    points.value = Array.from({ length: shot.attempt }, (_, i) => points.value[i] ?? 0)
+    popup.value = null
+    throwBall({ dx, dy, ms }, { x: g.ball.x, y: g.ball.y })
+    if (skipping) past = burst = null
+  } finally {
+    skipping = false
+  }
+}
+defineExpose<SkillReplay>({ replay })
 
 function settle() {
   if (!flight) return
   const { land, wind: blew, from } = flight
   const end = scene.flightPoint(g, from, land, blew, 1)
   flight = null
-  const now = performance.now()
+  const now = loop.now()
   const n = points.value.length + 1
   const on = scene.impactOf(g, land)
   const seed = props.seed * 31 + n
@@ -213,9 +244,9 @@ function settle() {
   burst = props.instant ? null : { x: spot.x, y: spot.y, r: last.r, at: now + rest, seed, gold: land.points === 10 }
   if (on === 'board') wobbleAt = now
   mood = { kind: on === 'snowman' ? 'hit' : land.points === 10 ? 'cheer' : land.points > 0 ? 'glad' : 'duck', at: now }
-  sfx('splat', on === 'past' ? 0.35 : 1, rest / 1000)
-  if (on === 'board') sfx('thud', 0.6)
-  sfx(land.points >= 10 ? 'bullseye' : land.points > 0 ? 'hit' : 'miss', 1, 0.08)
+  play('splat', on === 'past' ? 0.35 : 1, rest / 1000)
+  if (on === 'board') play('thud', 0.6)
+  play(land.points >= 10 ? 'bullseye' : land.points > 0 ? 'hit' : 'miss', 1, 0.08)
 
   phase.value = 'splat'
   points.value = [...points.value, land.points]
@@ -230,15 +261,19 @@ function settle() {
   emit('progress', progressOf(points.value))
   if (points.value.length >= props.attempts) {
     phase.value = 'done'
-    later(() => emit('finish', progressOf(points.value)), PAUSE_MS)
+    later(() => {
+      emit('finish', progressOf(points.value))
+      emit('ready')
+    }, PAUSE_MS)
   } else {
     later(() => {
       turn.value = points.value.length
-      readyAt = performance.now()
+      readyAt = loop.now()
       if (!props.instant) mood = { kind: 'watch', at: readyAt }
       phase.value = 'aim'
       // The points clear the target, the reason stays until the next swipe (or fades by itself).
       fadePopup(n)
+      emit('ready')
     }, PAUSE_MS)
   }
 }
@@ -254,7 +289,7 @@ function fadePopup(key: number) {
 // ---------- Drawing ----------
 let layers: { far: HTMLCanvasElement; near: HTMLCanvasElement; nearY: number; board: HTMLCanvasElement; bulb: HTMLCanvasElement } | null = null
 let snow = scene.makeSnow(70)
-let raf = 0
+const loop = new StageLoop({ watch: !!props.spectator, draw, busy: () => !!flight, fail: () => emit('fail') })
 let lastNow = 0
 /** Wind as the scene shows it: turns smoothly between two throws. */
 let blowing = 0
@@ -272,11 +307,10 @@ function layer(w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => v
 }
 
 function draw() {
-  raf = requestAnimationFrame(draw)
   const ctx = canvas.value?.getContext('2d')
   if (!ctx || !layers) return
   // One clock for everything (performance.now, not the frame's own timestamp, which can lie before a splat's birth).
-  const now = performance.now()
+  const now = loop.now()
   const dt = Math.min(0.1, (now - (lastNow || now)) / 1000)
   lastNow = now
   const still = !!props.instant
@@ -354,7 +388,7 @@ function draw() {
     ctx.ellipse(g.ball.x, g.ball.y + g.ball.r * 0.92, g.ball.r * 1.15, g.ball.r * 0.32, 0, 0, Math.PI * 2)
     ctx.fill()
     if (drag) scene.drawSwipe(ctx, drag.samples.slice(-24), g.ball.r * 0.9, 1)
-    scene.drawAim(ctx, rest, g.ball.r, drag?.slope ?? 0, t, !!drag)
+    if (!props.spectator) scene.drawAim(ctx, rest, g.ball.r, drag?.slope ?? 0, t, !!drag)
     scene.drawBall(ctx, rest.x, rest.y, g.ball.r * (0.4 + 0.6 * grown), (g.ball.y - rest.y) / g.ball.r)
   }
   if (burst) scene.drawBurst(ctx, burst.x, burst.y, burst.r, now - burst.at, burst.seed, burst.gold)
@@ -369,7 +403,7 @@ function resize() {
   const box = root.value?.getBoundingClientRect()
   if (!c || !box || box.width < 1 || box.height < 1) return
   const next = scene.geometry(box.width, box.height)
-  const scale = Math.min(2, window.devicePixelRatio || 1)
+  const scale = pixelRatio(props.spectator)
   if (layers && next.W === g.W && next.H === g.H && scale === dpr) return
   // Marks on the board and the snowman stick to them; the others are rare enough to move roughly along.
   for (const s of splats) {
@@ -392,6 +426,7 @@ function resize() {
     bulb: layer(48, 48, (ctx) => scene.paintBulbGlow(ctx, 48)),
   }
   snow = scene.makeSnow(g.wide ? 150 : 70)
+  if (props.spectator) loop.wake()
 }
 
 onMounted(() => {
@@ -399,11 +434,12 @@ onMounted(() => {
   resize()
   ro = new ResizeObserver(resize)
   if (root.value) ro.observe(root.value)
-  raf = requestAnimationFrame(draw)
+  loop.wake()
 })
 
 onBeforeUnmount(() => {
-  cancelAnimationFrame(raf)
+  loop.stop()
+  if (props.spectator && layers) releaseCanvas(layers.far, layers.near, layers.board, layers.bulb)
   ro?.disconnect()
   for (const t of timers) clearTimeout(t)
 })

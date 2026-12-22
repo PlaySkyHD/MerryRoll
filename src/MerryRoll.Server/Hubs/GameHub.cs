@@ -44,6 +44,7 @@ public sealed class GameHub(GameSessionService sessions, ConnectionTracker track
     private const string SessionKey = "sessionId";
     private const string HostKey = "isHost";
     private const string SeatKey = "seat";
+    private const string ShotsKey = "shots";
 
     public async Task<AttachResult> AttachBoard(string sessionId, string hostToken)
     {
@@ -91,6 +92,21 @@ public sealed class GameHub(GameSessionService sessions, ConnectionTracker track
         {
             return new CommandResult(false, ex.Code, ex.Message, 0);
         }
+    }
+
+    /// <summary>
+    /// Ephemeral relay of a duelist's shot to the board, for the live replay (TU-33). No game state: points come only
+    /// from <see cref="Send"/>. Anything unexpected is dropped silently; the content is never logged.
+    /// </summary>
+    public async Task<bool> ShareShot(SkillShot? shot)
+    {
+        if (Context.Items[SessionKey] is not string sessionId || Context.Items[SeatKey] is not int seat) return false;
+        if (Context.Items[ShotsKey] is not ShotLimiter limiter) Context.Items[ShotsKey] = limiter = new ShotLimiter();
+        if (!limiter.Allow(clock.NowMs) || !SkillShot.IsWellFormed(shot)) return false;
+        if (await sessions.LoadAsync(sessionId) is not { } s || !shot!.Fits(s.State, seat)) return false;
+        await Clients.Group(HubViewPublisher.BoardGroup(sessionId))
+            .SendAsync("Shot", new SkillShotView(shot.V, seat, shot.TaskId!, shot.Game!, shot.Round, shot.Attempt, shot.Step, shot.Input!));
+        return true;
     }
 
     /// <summary>Host-only: secret of one seat for the protected hand-over screen.</summary>

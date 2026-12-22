@@ -100,6 +100,7 @@
           :figure="figureOf(seat)"
           :disabled="!online"
           :send="send"
+          :share="relay?.shareShot.bind(relay)"
         />
         <div v-if="duel.role === 'Duelist' && duel.roundOpen && myScore !== null" class="mine" data-testid="skill-mine">
           <FigureHead class="mine-head" :figure="figureOf(seat)" mood="happy" />
@@ -134,6 +135,7 @@ import { duelHeader, duelRevealText, duelRoundText, duelScore, skillLaneLines, s
 import SkillDuelPlay from '../skill/SkillDuelPlay.vue'
 import { attemptsText, SKILL_GAMES } from '../skill/registry'
 import type { ReactionInput } from './reactionClock'
+import { useShotRelay } from '../../net/useGameConnection'
 
 const props = defineProps<{
   duel: PlayerDuelView
@@ -144,6 +146,7 @@ const props = defineProps<{
   send: (command: GameCommand) => Promise<CommandResult>
 }>()
 
+const relay = useShotRelay()
 const header = computed(() => duelHeader(props.duel, props.names))
 const skill = computed(() => props.duel.skill ?? null)
 const skillInfo = computed(() => (skill.value ? SKILL_GAMES[skill.value.game] : null))

@@ -4,6 +4,7 @@
  */
 import { HZ, RADIUS, RIM, TABLE, type Game, type PongEvent, type Position, type Shot } from './baublePong'
 import { CANDLES, hutAt, type PongView } from './baublePongView'
+import { pixelRatio } from './stageLoop'
 
 /** Ball drops in (0–0.34 s), mug hops and sparkles (0.3–0.6 s), then lifts away and fades (0.62–1.1 s). */
 const HIT_TIME = 1.1
@@ -171,6 +172,8 @@ export class PongScene {
   /** The next ball lies ready since this moment; null = no ball in the hand. */
   readyAt: number | null = 0
   disabled = false
+  /** Arrow that shows how to flick. */
+  hint = true
   private readonly c: CanvasRenderingContext2D | null
   private view: PongView | null = null
   private game: Game | null = null
@@ -188,10 +191,10 @@ export class PongScene {
     this.c = canvas.getContext('2d')
   }
 
-  resize(view: PongView, w: number, h: number) {
+  resize(view: PongView, w: number, h: number, ratio = pixelRatio()) {
     this.view = view
-    // Two device pixels per CSS pixel at most, and no more than the iPad can refill every frame.
-    const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(3.6e6 / (w * h)))
+    // No more pixels than the iPad can refill every frame.
+    const dpr = Math.min(ratio, Math.sqrt(3.6e6 / (w * h)))
     this.canvas.width = Math.round(w * dpr)
     this.canvas.height = Math.round(h * dpr)
     this.mugs.clear()
@@ -652,7 +655,7 @@ export class PongScene {
     c.beginPath()
     c.ellipse(x, v.ground(0) - 24, o.s * (hand.held ? 0.34 : 0.4) * pop, o.s * 0.13 * pop, 0, 0, TAU)
     c.fill()
-    if (!this.disabled) {
+    if (!this.disabled && this.hint) {
       c.save()
       c.translate(x, y)
       c.rotate((hand.aim * Math.PI) / 180)

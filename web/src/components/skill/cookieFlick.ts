@@ -107,6 +107,14 @@ export function simulate(shot: Cookie[], seed: number): Cookie[][] {
   return frames
 }
 
+/** Where the next cookie lies: a very short flick can block the centre of the baseline. */
+export function launchSpot(cookies: readonly Cookie[]) {
+  const x = [200, 125, 275, 50, 350].find(x =>
+    cookies.every(c => Math.hypot(c.x - x, c.y - 478) >= 2 * radius),
+  )
+  return { x: x ?? width / 2, y: 478 }
+}
+
 export type CookieEvent = {
   frame: number
   kind: 'bump' | 'bounce' | 'fall'

@@ -2,7 +2,7 @@
   <!-- Full screen game for one duelist: phone (own seat) or iPad hand-over (host sends for the seat). -->
   <Teleport to="body">
     <div class="sk-play play" :data-game="game" data-testid="skill-play" @contextmenu.prevent>
-      <DuelBar :game="game" :attempts="attempts" :progress="progress" test-id="skill-play">
+      <DuelBar :game="game" :attempts="attempts" :progress="progress" :moment="moment" test-id="skill-play">
         <template v-if="playerName" #start>
           <span class="who">
             <FigureHead v-if="figure" class="who-head" :figure="figure" mood="ready" />
@@ -19,6 +19,7 @@
           :attempts="attempts"
           :disabled="disabled || finished !== null"
           :instant="instant"
+          @shot="onShot"
           @progress="onProgress"
           @finish="onFinish"
         />
@@ -50,8 +51,9 @@ import DuelBar from '../duel/DuelBar.vue'
 import DuelDone from '../duel/DuelDone.vue'
 import FigureHead from '../duel/FigureHead.vue'
 import '../duel/play.css'
-import type { SkillGameId, SkillProgress } from './contract'
-import { SKILL_GAMES, skillGameComponent } from './registry'
+import type { SkillGameId, SkillProgress, SkillShot } from './contract'
+import { lastAttemptText, SKILL_GAMES, skillGameComponent } from './registry'
+import { SHOT_VERSION, type ShotMessage } from './replay'
 import { sfx } from './sfx'
 
 const props = defineProps<{
@@ -69,6 +71,8 @@ const props = defineProps<{
   figure?: Figure
   disabled?: boolean
   send: (cmd: GameCommand) => Promise<CommandResult | boolean>
+  /** Phone only: shows the shot on the iPad (TU-33). Fire and forget. */
+  share?: (shot: ShotMessage) => void
 }>()
 const emit = defineEmits<{ close: []; finished: [score: number] }>()
 coverBoard()
@@ -81,12 +85,31 @@ const progress = ref<SkillProgress>({ score: 0, attempts: [] })
 const finished = ref<SkillProgress | null>(null)
 const sendState = ref<'sending' | 'sent' | 'failed'>('sending')
 let alive = true
-onBeforeUnmount(() => (alive = false))
+onBeforeUnmount(() => {
+  alive = false
+  clearTimeout(momentTimer)
+})
+
+/** „Letzter Wurf!“ in the header for a moment. */
+const moment = ref<string | null>(null)
+let momentTimer: ReturnType<typeof setTimeout> | undefined
+
+function onShot({ attempt, step, input }: SkillShot) {
+  try {
+    props.share?.({ v: SHOT_VERSION, taskId: props.taskId, game: props.game, round: props.round, attempt, step, input })
+  } catch {
+    /* cosmetic only */
+  }
+}
 
 const accepted = (r: CommandResult | boolean) => (typeof r === 'boolean' ? r : r.accepted)
 
 function onProgress(p: SkillProgress) {
   progress.value = { score: p.score, attempts: [...p.attempts] }
+  if (p.attempts.length === props.attempts - 1) {
+    moment.value = lastAttemptText(props.game)
+    momentTimer = setTimeout(() => (moment.value = null), 2600)
+  }
   if (p.attempts.length >= props.attempts) return // the final result follows right away
   // Live score for the iPad; display only, errors are ignored.
   void props.send({ type: 'SubmitSkillProgress', taskId: props.taskId, round: props.round, seat: props.seat, score: p.score, attemptPoints: [...p.attempts] })

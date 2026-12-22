@@ -1,9 +1,15 @@
 /** Vue wrapper: reactive connection state, auto start/stop, wake on visibility/online. */
-import { onBeforeUnmount, onMounted, reactive } from 'vue'
+import { inject, onBeforeUnmount, onMounted, provide, reactive, type InjectionKey } from 'vue'
 import { GameConnection, type ConnectionState, type HubFactory, type Role } from './connection'
+
+/** Shots of the skill duels, for components far below the page that owns the connection. */
+export type ShotRelay = Pick<GameConnection, 'shareShot' | 'onShot'>
+const shotRelayKey: InjectionKey<ShotRelay> = Symbol('shots')
+export const useShotRelay = (): ShotRelay | null => inject(shotRelayKey, null)
 
 export function useGameConnection(role: Role, factory?: HubFactory) {
   const conn = new GameConnection(role, factory)
+  provide(shotRelayKey, conn)
   const state = reactive<ConnectionState>({ ...conn.state })
   const off = conn.subscribe((s) => Object.assign(state, s))
   const wake = () => {

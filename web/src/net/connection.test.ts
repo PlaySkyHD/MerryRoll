@@ -28,6 +28,14 @@ class FakeHub implements HubLike {
     }
     return null as T
   }
+  shots: unknown[] = []
+  shotFails: 'no' | 'throws' | 'rejects' = 'no'
+  send(_method: string, ...args: unknown[]): Promise<void> {
+    if (this.shotFails === 'throws') throw new Error('closed')
+    this.shots.push(args[0])
+    // A relay that never answers must not hold anything up.
+    return this.shotFails === 'rejects' ? Promise.reject(new Error('gone')) : new Promise(() => {})
+  }
   on(m: string, h: (a: never) => void) {
     this.handlers.set(m, h)
   }
@@ -68,6 +76,34 @@ describe('GameConnection', () => {
     const r = await c.send({ type: 'StartGame' })
     expect(r.error).toBe('Offline')
     expect(hub.sent).toHaveLength(0)
+  })
+
+  it('shares a shot without waiting and survives every failure', async () => {
+    const hub = new FakeHub()
+    const c = new GameConnection(role, () => hub, 1)
+    const shot = { v: 1, taskId: 'mg1', game: 'sledGolf' as const, round: 1, attempt: 0, step: 0, input: [1, 2] }
+    c.shareShot(shot) // offline: dropped, never queued
+    expect(hub.shots).toHaveLength(0)
+    await c.start()
+    expect(c.shareShot(shot)).toBeUndefined()
+    expect(hub.shots).toEqual([shot])
+    hub.shotFails = 'throws'
+    expect(() => c.shareShot(shot)).not.toThrow()
+    hub.shotFails = 'rejects'
+    c.shareShot(shot)
+    expect(c.state).toMatchObject({ busy: false, lastError: null })
+    expect((await c.send({ type: 'StartGame' })).accepted).toBe(true)
+  })
+
+  it('hands incoming shots to the listeners until they leave', () => {
+    const hub = new FakeHub()
+    const c = new GameConnection(role, () => hub, 1)
+    const seen: unknown[] = []
+    const off = c.onShot((s) => seen.push(s))
+    hub.handlers.get('Shot')?.({ seat: 2 } as never)
+    off()
+    hub.handlers.get('Shot')?.({ seat: 3 } as never)
+    expect(seen).toEqual([{ seat: 2 }])
   })
 
   it('reports unauthorized tokens', async () => {

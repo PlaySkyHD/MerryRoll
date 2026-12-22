@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { SkillGameEmits, SkillGameProps } from './contract'
+import type { SkillGameEmits, SkillGameProps, SkillReplay, SkillShot } from './contract'
 import {
-  cookieEvents, flick, fps, height, radius, score, simulate, strength, width,
+  cookieEvents, flick, fps, height, launchSpot, score, simulate, strength,
   type Cookie, type Sample,
 } from './cookieFlick'
 import { drawScene, layout, unproject, type View } from './cookieFlickScene'
 import { Stage } from './cookieFlickStage'
-import { sfx } from './sfx'
+import { sfx, stageSfx } from './sfx'
+import { pixelRatio, StageLoop } from './stageLoop'
 
 const props = defineProps<SkillGameProps>()
 const emit = defineEmits<SkillGameEmits>()
@@ -17,6 +18,10 @@ const table = ref<HTMLElement>()
 const back = ref<HTMLCanvasElement>()
 const front = ref<HTMLCanvasElement>()
 const still = props.instant || matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Replay without its flight: silent. */
+let skipping = false
+const play: typeof sfx = (...cue) => skipping ? undefined : props.spectator ? stageSfx(...cue) : sfx(...cue)
 
 const cookies = shallowRef<Cookie[]>([])
 const result = shallowRef(score([]))
@@ -29,17 +34,20 @@ const message = ref('')
 
 let view: View | null = null
 let stage = new Stage(props.seed, still)
-let raf = 0
+const loop = new StageLoop({
+  watch: !!props.spectator,
+  still: () => still,
+  busy: () => !!flight,
+  draw(now) {
+    advance(now)
+    paint(now)
+  },
+  fail: () => emit('fail'),
+})
 let finishing = 0
 let flight: { frames: Cookie[][]; events: ReturnType<typeof cookieEvents>; next: number; zone: number; started: number } | null = null
 
-// A very short flick can block the centre of the baseline.
-const launch = computed(() => {
-  const x = [200, 125, 275, 50, 350].find(x =>
-    cookies.value.every(c => Math.hypot(c.x - x, c.y - 478) >= 2 * radius),
-  )
-  return { x: x ?? width / 2, y: 478 }
-})
+const launch = computed(() => launchSpot(cookies.value))
 
 const hint = computed(() => {
   if (message.value) return message.value
@@ -105,17 +113,33 @@ function release(event: PointerEvent) {
     redraw()
     return
   }
+  emit('shot', { attempt: cookies.value.length, step: 0, input: [velocity.vx, velocity.vy] })
+  launchCookie(velocity)
+}
+
+function launchCookie(velocity: { vx: number; vy: number }) {
   const shot = cookies.value.length
   const frames = simulate([...cookies.value, { ...launch.value, ...velocity }], props.seed)
   released = { angle: Math.atan2(velocity.vx, -velocity.vy), power: strength(velocity) }
   last.value = released.power
   message.value = ''
   moving.value = true
-  sfx('slide')
+  play('slide')
   stage.launched(shot, velocity.vx, velocity.vy)
-  flight = { frames, events: cookieEvents(frames), next: 0, zone: 0, started: performance.now() }
-  if (still) land()
+  flight = { frames, events: cookieEvents(frames), next: 0, zone: 0, started: loop.now() }
+  if (still || skipping) land()
 }
+
+function replay(shot: SkillShot, instantly: boolean) {
+  skipping = instantly
+  try {
+    loop.wake()
+    launchCookie({ vx: shot.input[0]!, vy: shot.input[1]! })
+  } finally {
+    skipping = false
+  }
+}
+defineExpose<SkillReplay>({ replay })
 
 let released: { angle: number; power: number } | null = null
 const aim = computed(() => {
@@ -141,13 +165,13 @@ function advance(now: number) {
   }))
   for (; flight.next < events.length && events[flight.next]!.frame <= index; flight.next++) {
     const event = events[flight.next]!
-    sfx(event.kind, event.gain)
+    play(event.kind, event.gain)
     stage.hit(view, event, a)
   }
   // A soft tick for every border the creeping cookie still reaches
   const shot = a.at(-1)!
   const zone = score([shot]).score
-  if (zone > flight.zone && Math.hypot(shot.vx, shot.vy) < 380) sfx('clink', 0.12 + zone * 0.05)
+  if (zone > flight.zone && Math.hypot(shot.vx, shot.vy) < 380) play('clink', 0.12 + zone * 0.05)
   flight.zone = zone
   if (index >= frames.length - 1) land()
 }
@@ -155,7 +179,7 @@ function advance(now: number) {
 function land() {
   if (!flight || !view) return
   const before = result.value.attempts
-  if (still) for (const event of flight.events) stage.hit(view, event, flight.frames.at(-1)!)
+  if (still || skipping) for (const event of flight.events) stage.hit(view, event, flight.frames.at(-1)!)
   cookies.value = flight.frames.at(-1)!
   flight = null
   released = null
@@ -163,9 +187,9 @@ function land() {
   const progress = score(cookies.value)
   const points = progress.attempts.at(-1)!
   const fallen = (cookies.value.at(-1)!.fall ?? 0) > 0
-  if (points === 5) sfx('bullseye', 0.9)
-  else if (points) sfx('hit', 0.7)
-  else if (!fallen) sfx('miss', 0.6)
+  if (points === 5) play('bullseye', 0.9)
+  else if (points) play('hit', 0.7)
+  else if (!fallen) play('miss', 0.6)
   const pushed = before.findIndex((old, i) => old !== progress.attempts[i])
   message.value = points === 5 ? 'Perfekt! Haarscharf vor der Kante!'
     : pushed >= 0 ? `Weggestupst: aus ${before[pushed]} wird ${progress.attempts[pushed]}!`
@@ -176,6 +200,7 @@ function land() {
   result.value = progress
   redraw()
   emit('progress', progress)
+  emit('ready')
   if (remaining.value > 0) return
   // Leave a moment for the last reaction before the shell shows its result card.
   if (still) emit('finish', progress)
@@ -191,27 +216,23 @@ function paint(now: number) {
     launch: moving.value || remaining.value <= 0 ? null : launch.value,
     held: pointer.value !== undefined,
     aim: aim.value ?? released,
-    last: last.value,
+    last: props.spectator ? null : last.value,
+    demo: !props.spectator,
   }, now)
   table.value!.style.transform = stage.camera()
 }
 
-function loop(now: number) {
-  raf = requestAnimationFrame(loop)
-  advance(now)
-  paint(now)
-}
 
 /** Without the animation loop (reduced motion) every change is painted once. */
 function redraw() {
-  if (still) paint(performance.now())
+  if (still) paint(loop.now())
 }
 
 function resize() {
   const box = root.value
   const ctx = back.value?.getContext('2d')
   if (!box || !ctx || !front.value || !box.clientWidth || !box.clientHeight) return
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const dpr = pixelRatio(props.spectator)
   view = layout(box.clientWidth, box.clientHeight)
   for (const canvas of [back.value!, front.value]) {
     canvas.width = Math.round(view.w * dpr)
@@ -220,7 +241,7 @@ function resize() {
   }
   drawScene(ctx, view, props.seed)
   stage.resized(view)
-  paint(performance.now())
+  paint(loop.now())
 }
 
 let observer: ResizeObserver | undefined
@@ -228,10 +249,10 @@ onMounted(() => {
   resize()
   observer = new ResizeObserver(resize)
   observer.observe(root.value!)
-  if (!still) raf = requestAnimationFrame(loop)
+  loop.wake()
 })
 onUnmounted(() => {
-  cancelAnimationFrame(raf)
+  loop.stop()
   clearTimeout(finishing)
   observer?.disconnect()
 })
@@ -247,7 +268,7 @@ onUnmounted(() => {
       <canvas ref="back"/>
       <canvas ref="front" role="img" aria-label="Backbrett mit vier Punktzonen. Die Mitte des Plätzchens zählt, über die Kante gibt es null Punkte."/>
     </div>
-    <footer aria-live="polite">
+    <footer v-if="!spectator" aria-live="polite">
       <span>{{ hint }}</span>
       <small v-if="!result.attempts.length && !moving">Zucker rutscht · über die Kante gibt’s 0</small>
     </footer>

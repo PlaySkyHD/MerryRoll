@@ -22,6 +22,21 @@ export interface SkillGameProps {
   /** Disable input (e.g. waiting for the server). */
   disabled?: boolean
   instant?: boolean
+  /** Duel stage on the iPad (TU-33): shows replayed shots, takes no input and draws only while something moves. */
+  spectator?: boolean
+}
+
+/** Input of one shot: exactly the numbers the physics takes, so the same seed gives the same shot anywhere. */
+export interface SkillShot {
+  attempt: number
+  /** Shot within the attempt (sled golf: stroke on the hole), else 0. */
+  step: number
+  input: number[]
+}
+
+/** Exposed by every game for the duel stage. `instantly` = no flight, no sound, only the outcome. */
+export interface SkillReplay {
+  replay(shot: SkillShot, instantly: boolean): void
 }
 
 export interface SkillProgress {
@@ -35,6 +50,12 @@ export interface SkillProgress {
 export interface SkillGameEmits {
   (e: 'progress', p: SkillProgress): void
   (e: 'finish', p: SkillProgress): void
+  /** Right after the release of a shot. */
+  (e: 'shot', s: SkillShot): void
+  /** The next shot may start (duel stage: next replay). */
+  (e: 'ready'): void
+  /** Spectator only: the picture broke, show the plain score instead. */
+  (e: 'fail'): void
 }
 
 /** Small deterministic PRNG (returns floats in [0, 1)). */

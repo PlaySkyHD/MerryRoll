@@ -10,6 +10,7 @@ import {
   frontTop, paintFront, paintGround, sparkle, upCourse,
 } from './sledGolfArt'
 import { fit, ground, pixel, type View } from './sledGolfView'
+import { pixelRatio, releaseCanvas } from './stageLoop'
 
 type Shot = ReturnType<typeof shoot>
 export interface ShotCues {
@@ -73,9 +74,8 @@ export class SledScene {
 
   get layout() { return this.view }
 
-  resize(width: number, height: number) {
+  resize(width: number, height: number, dpr = pixelRatio()) {
     this.view = fit(width, height)
-    const dpr = Math.min(2, window.devicePixelRatio || 1)
     for (const c of [this.canvas, this.base, this.front]) {
       c.width = Math.round(width * dpr)
       c.height = Math.round(height * dpr)
@@ -171,8 +171,13 @@ export class SledScene {
   }
 
   /** Snow sweeps over the picture; `swap` runs while everything is covered. */
-  sweep(swap: () => void) {
-    this.wipe = { start: performance.now() / 1000, swap }
+  sweep(swap: () => void, now = performance.now()) {
+    this.wipe = { start: now / 1000, swap }
+  }
+
+  /** Gives the memory of the prepared layers back. */
+  release() {
+    releaseCanvas(this.base, this.front)
   }
 
   /** Something that must run to its end, even if motion is switched off meanwhile. */

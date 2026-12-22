@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /** Kugel-Pong: input, timing and sounds. Rules in baublePong.ts, pictures in BaublePongBackdrop.vue and baublePongScene.ts. */
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import type { SkillGameProps, SkillGameEmits } from './contract'
+import type { SkillGameEmits, SkillGameProps, SkillReplay, SkillShot } from './contract'
 import BaublePongBackdrop from './BaublePongBackdrop.vue'
 import { flick, HZ, range, startGame, streak, toss, type Miss, type Sample, type Shot } from './baublePong'
 import { flightTime, PongScene, type Flight } from './baublePongScene'
 import { pongView } from './baublePongView'
-import { sfx } from './sfx'
+import { sfx, stageSfx } from './sfx'
+import { pixelRatio, StageLoop } from './stageLoop'
 
 const props = defineProps<SkillGameProps>()
 const emit = defineEmits<SkillGameEmits>()
@@ -27,14 +28,17 @@ const MISS: Record<Miss, string> = { near: 'Knapp!', short: 'Zu kurz!', long: 'Z
 let scene: PongScene | undefined
 let observer: ResizeObserver | undefined
 let motion: MediaQueryList | undefined
-let frame = 0
 let clock = 0
 let pointer: number | undefined
 let samples: Sample[] = []
 /** Throws on screen: the one that counts, and possibly the last miss still rolling away. */
 let live: (Flight & { heard: number; settled: boolean; landed: boolean })[] = []
 
-const still = () => props.instant || motion?.matches === true
+/** Replay without its flight: silent. */
+let skipping = false
+const still = () => props.instant || skipping || motion?.matches === true
+const play: typeof sfx = (...cue) => (skipping ? undefined : props.spectator ? stageSfx(...cue) : sfx(...cue))
+const loop = new StageLoop({ watch: !!props.spectator, draw: tick, still, busy: () => live.length > 0, fail: () => emit('fail') })
 /** Gesture speed on a phone scale: larger devices invite larger gestures. */
 const reach = () => Math.min(1.35, (root.value?.clientHeight || 667) / 667)
 
@@ -42,13 +46,14 @@ onMounted(() => {
   motion = matchMedia('(prefers-reduced-motion: reduce)')
   motion.addEventListener('change', wake)
   scene = new PongScene(canvas.value!)
+  scene.hint = !props.spectator
   scene.start(game.value)
   observer = new ResizeObserver(([entry]) => {
     if (!entry) return
     const { width: w, height: h } = entry.contentRect
     if (!w || !h) return
     view.value = pongView(w, h)
-    scene!.resize(view.value, w, h)
+    scene!.resize(view.value, w, h, pixelRatio(props.spectator))
     wake()
   })
   observer.observe(root.value!)
@@ -56,19 +61,16 @@ onMounted(() => {
 onUnmounted(() => {
   observer?.disconnect()
   motion?.removeEventListener('change', wake)
-  cancelAnimationFrame(frame)
+  loop.stop()
 })
 
 /** Draws now; keeps drawing while anything may move. */
 function wake() {
-  cancelAnimationFrame(frame)
-  tick(performance.now())
+  loop.kick()
 }
 function tick(time: number) {
   // Frame times can lie just before the moment an input was handled; time never runs backwards here.
   const now = (clock = Math.max(clock, time))
-  // First, so that nothing below can stop the game.
-  if (!still()) frame = requestAnimationFrame(tick)
   advance(now)
   if (!scene) return
   scene.disabled = !!props.disabled
@@ -154,14 +156,33 @@ function release(e: PointerEvent) {
     if (still()) wake()
     return
   }
-  throwBall(toss(game.value, v.right / reach(), v.up / reach()), from)
+  const input = [v.right / reach(), v.up / reach()] as const
+  emit('shot', { attempt: game.value.attempts.length, step: 0, input: [...input] })
+  throwBall(toss(game.value, ...input), from)
 }
+
+function replay(shot: SkillShot, instantly: boolean) {
+  const seen = game.value.attempts
+  // Throws nobody saw here were misses (see ShotBook), so the mugs still stand as they are.
+  if (seen.length < shot.attempt) game.value = { ...game.value, attempts: [...seen, ...Array<number>(shot.attempt - seen.length).fill(0)] }
+  skipping = instantly
+  try {
+    throwBall(toss(game.value, shot.input[0]!, shot.input[1]!), { x: 0, y: 0 })
+  } finally {
+    skipping = false
+  }
+  if (instantly) {
+    scene!.flights = []
+    wake()
+  }
+}
+defineExpose<SkillReplay>({ replay })
 
 function throwBall(shot: Shot, from: Flight['from']) {
   playing.value = true
   message.value = ''
-  sfx('whoosh', 0.8)
-  const flight = { shot, start: performance.now(), from, gold: streak(game.value.attempts) >= 2, heard: 0, settled: false, landed: false }
+  play('whoosh', 0.8)
+  const flight = { shot, start: loop.now(), from, gold: streak(game.value.attempts) >= 2, heard: 0, settled: false, landed: false }
   live.push(flight)
   if (scene) {
     scene.flights.push(flight)
@@ -179,8 +200,8 @@ function advance(now: number) {
     const over = quiet || (now - f.start) / 1000 >= flightTime(f)
     for (let e = shot.events[f.heard]; !quiet && e && e.index <= index; e = shot.events[f.heard]) {
       f.heard++
-      if (e.kind === 'snow') sfx('fall', 0.35)
-      else sfx(e.kind === 'bounce' ? 'bounce' : 'clink', e.kind === 'body' ? 0.5 : 0.75)
+      if (e.kind === 'snow') play('fall', 0.35)
+      else play(e.kind === 'bounce' ? 'bounce' : 'clink', e.kind === 'body' ? 0.5 : 0.75)
       scene?.touch(e, shot, now)
     }
     if (!f.landed && index >= shot.resolved) {
@@ -188,11 +209,11 @@ function advance(now: number) {
       const row = streak(shot.next.attempts)
       if (shot.hit) {
         const late = quiet ? 0 : shot.rattle ? 0.36 : 0
-        sfx('cup', 1, late)
-        sfx(row >= 3 ? 'bullseye' : 'hit', 0.9, quiet ? 0 : late + 0.3)
+        play('cup', 1, late)
+        play(row >= 3 ? 'bullseye' : 'hit', 0.9, quiet ? 0 : late + 0.3)
         spoken.value = 'Treffer!'
       } else {
-        sfx('miss', 0.8)
+        play('miss', 0.8)
         spoken.value = MISS[shot.miss ?? 'side']
         if (!quiet) scene?.note(spoken.value, shot.path[shot.resolved]!, now)
       }
@@ -219,6 +240,7 @@ function settle(shot: Shot, now: number, quiet: boolean) {
   const progress = { score: shot.next.score, attempts: [...shot.next.attempts] }
   emit('progress', progress)
   if (done.value) emit('finish', { ...progress })
+  emit('ready')
 }
 </script>
 
@@ -242,7 +264,7 @@ function settle(shot: Shot, now: number, quiet: boolean) {
       <BaublePongBackdrop class="layer" :view="view" :wind="game.wind" />
       <canvas ref="canvas" class="layer" />
     </div>
-    <p v-if="message && !done" class="hint">{{ message }}</p>
+    <p v-if="message && !done && !spectator" class="hint">{{ message }}</p>
     <p class="spoken" aria-live="polite">{{ spoken }}</p>
   </div>
 </template>

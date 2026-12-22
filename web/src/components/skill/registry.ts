@@ -91,6 +91,9 @@ export function attemptsText(id: SkillGameId, n: number): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
+/** „Letzter Wurf!“ / „Letzte Bahn!“. */
+export const lastAttemptText = (id: SkillGameId): string => `Letzte${id === 'sledGolf' ? '' : 'r'} ${SKILL_GAMES[id].attempt[0]}!`
+
 /** „5 Punkte (1/3)“, „18 Punkte – fertig“. */
 export function laneText(lane: { score: number; attemptPoints: readonly number[]; finished: boolean }, attempts: number): string {
   const pts = `${lane.score} ${lane.score === 1 ? 'Punkt' : 'Punkte'}`

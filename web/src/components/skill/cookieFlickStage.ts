@@ -20,6 +20,8 @@ export interface Picture {
   aim: { angle: number; power: number } | null
   /** Strength of the previous flick as orientation. */
   last: number | null
+  /** Shows a newcomer how to flick. */
+  demo: boolean
 }
 
 interface Particle {
@@ -355,7 +357,7 @@ export class Stage {
     ctx.lineCap = 'round'
   }
 
-  private drawLaunch(ctx: Ctx, v: View, { launch, held, aim, last, cookies }: Picture, now: number, dt: number) {
+  private drawLaunch(ctx: Ctx, v: View, { launch, held, aim, last, cookies, demo }: Picture, now: number, dt: number) {
     const ease = this.still ? 1 : Math.min(1, dt * 22)
     if (aim) {
       this.angle += (aim.angle - this.angle) * ease
@@ -420,7 +422,7 @@ export class Stage {
     drawCookie(ctx, kindOf(cookies.length), { scale: p.s * (1 + this.lean * 0.07), flat: flatness(v, p.s) })
     ctx.restore()
     // First use: a fingertip shows the movement.
-    if (!cookies.length && !held && !this.still) {
+    if (demo && !cookies.length && !held && !this.still) {
       const t = (now / 1800) % 1
       if (t < 0.6) {
         const go = clamp((t - 0.12) / 0.38)
