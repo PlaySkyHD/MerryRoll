@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createContactShadows } from './glow'
 import { HOUSES } from './houses'
+import { createSkateTrail, TRAIL_LIFE } from './skateTrail'
+import { AXE, armSpread, axeGrip, BLOCK, BLOCK_AT, chopAt, LOG, type Piece } from './woodcutter'
 import { cheered, doorOpen, RESIDENTS, sledgeAt, snowballAt, type ResidentPose } from './residentLife'
 
 /** Bodies for the villagers of residentLife.ts: one instanced mesh per body part. */
@@ -117,20 +119,40 @@ function sledgeGeometry() {
   return assemble(parts)
 }
 
-/** Axe held in the right hand (arm frame). */
+/** Axe with the hands at the origin, handle towards +z, edge down. */
 const axeGeometry = () =>
   assemble([
-    [new THREE.CylinderGeometry(0.009, 0.009, 0.24, 6).rotateX(Math.PI / 2).translate(-0.05, -0.14, 0.08), 0xa56a40],
-    [new THREE.BoxGeometry(0.018, 0.075, 0.05).translate(-0.05, -0.16, 0.18), 0xb9c0cc],
+    [new THREE.CylinderGeometry(0.0095, 0.012, AXE.reach + 0.09, 7).rotateX(Math.PI / 2).translate(0, 0, AXE.reach / 2 - 0.02), 0xb07a48],
+    [new THREE.BoxGeometry(0.03, 0.045, 0.04).translate(0, 0.004, AXE.reach), 0x7d8794],
+    // Blade: thin wedge, wider towards the edge.
+    [new THREE.CylinderGeometry(0.012, 0.004, AXE.edge * 0.75, 4).rotateY(Math.PI / 4).scale(1, 1, 3.4).translate(0, -AXE.edge * 0.62, AXE.reach), 0xd5dce6],
   ])
+
+const BARK = 0x7a5238
+const CUT = 0xe8bd86
 
 const blockGeometry = () =>
   assemble([
-    [new THREE.CylinderGeometry(0.12, 0.13, 0.13, 12).translate(0, 0.065, 0), 0x6d4630],
-    [new THREE.CylinderGeometry(0.108, 0.108, 0.006, 12).translate(0, 0.132, 0), 0xd9a873],
-    [new THREE.CylinderGeometry(0.035, 0.035, 0.13, 7).rotateZ(Math.PI / 2).translate(0.02, 0.17, 0), 0x8a5a3a],
-    [new THREE.CylinderGeometry(0.035, 0.035, 0.14, 7).rotateX(Math.PI / 2).translate(0.2, 0.035, 0.05), 0x8a5a3a],
+    [new THREE.CylinderGeometry(BLOCK.radius, BLOCK.radius * 1.1, BLOCK.height, 14).translate(0, BLOCK.height / 2, 0), 0x5f402c],
+    [new THREE.CylinderGeometry(BLOCK.radius * 0.93, BLOCK.radius * 0.93, 0.006, 14).translate(0, BLOCK.height, 0), 0xcf9f68],
   ])
+
+/** Log around its middle, upright. */
+function logGeometry() {
+  const { radius: r, length } = LOG
+  const parts: Part[] = [[new THREE.CylinderGeometry(r, r, length, 10), BARK]]
+  for (const s of [-1, 1]) parts.push([new THREE.CylinderGeometry(r * 0.86, r * 0.86, 0.004, 10).translate(0, (s * length) / 2, 0), CUT])
+  return assemble(parts)
+}
+
+/** Half a log, split face towards -z. */
+function halfGeometry() {
+  const { radius: r, length } = LOG
+  const half = (radius: number, h: number) => new THREE.CylinderGeometry(radius, radius, h, 7, 1, false, -Math.PI / 2, Math.PI)
+  const parts: Part[] = [[half(r, length), BARK], [new THREE.PlaneGeometry(r * 2, length).rotateY(Math.PI), CUT]]
+  for (const s of [-1, 1]) parts.push([half(r * 0.86, 0.004).translate(0, (s * length) / 2, 0), CUT])
+  return assemble(parts)
+}
 
 export interface Residents {
   group: THREE.Group
@@ -182,12 +204,17 @@ export function createResidents(height: (x: number, z: number) => number, openDo
   axe.matrixAutoUpdate = false
   const chopper = RESIDENTS.findIndex((r) => r.id === 'chopper')
   const block = single(blockGeometry(), 'block')
-  const spot = RESIDENTS[chopper]!.pose(0, 0)
-  block.position.set(spot.x + Math.sin(spot.yaw) * 0.33, 0, spot.z + Math.cos(spot.yaw) * 0.33)
-  block.position.y = height(block.position.x, block.position.z) - 0.01
+  block.position.set(BLOCK_AT.x, height(BLOCK_AT.x, BLOCK_AT.z), BLOCK_AT.z)
+  const work = chopAt(0)
+  const logs = crowd(logGeometry(), work.logs.length, 'logs', true)
+  const halves = crowd(halfGeometry(), work.halves.length, 'halves', true)
   const contacts = createContactShadows(count + 1)
   contacts.mesh.name = 'resident-contacts'
   group.add(contacts.mesh)
+
+  const skater = RESIDENTS.findIndex((r) => r.id === 'skater')
+  const trail = createSkateTrail()
+  group.add(trail.mesh)
 
   const tint = new THREE.Color()
   RESIDENTS.forEach((r, i) => {
@@ -210,10 +237,17 @@ export function createResidents(height: (x: number, z: number) => number, openDo
     return local.multiplyMatrices(root, limb)
   }
 
+  /** Sets `root` to the body of resident `i`; returns the height of the ground. */
+  function stand(i: number, p: ResidentPose): number {
+    const ground = height(p.x, p.z)
+    const scale = Math.max(1e-4, RESIDENTS[i]!.scale * p.presence)
+    root.compose(at.set(p.x, ground + p.lift, p.z), q.setFromEuler(e.set(p.lean, p.yaw, p.sway, 'YXZ')), size.set(1, 1, p.depth).multiplyScalar(scale))
+    return ground
+  }
+
   function place(i: number, p: ResidentPose) {
     const scale = RESIDENTS[i]!.scale * p.presence
-    const ground = height(p.x, p.z)
-    root.compose(at.set(p.x, ground + p.lift, p.z), q.setFromEuler(e.set(p.lean, p.yaw, p.sway, 'YXZ')), size.set(1, 1, p.depth).multiplyScalar(Math.max(1e-4, scale)))
+    const ground = stand(i, p)
     heads.setMatrixAt(i, root)
     coats.setMatrixAt(i, root)
     hats.setMatrixAt(i, root)
@@ -223,11 +257,27 @@ export function createResidents(height: (x: number, z: number) => number, openDo
     for (const s of [0, 1]) {
       const side = s ? 1 : -1
       legs.setMatrixAt(i * 2 + s, joint(side * 0.05, HIP, 0, p.sitting ? -1.35 : side * 0.75 * p.stride, 0))
-      const arm = joint(side * SHOULDER[0], SHOULDER[1], 0, -(s ? p.armRight : p.armLeft), side * 0.22)
-      arms.setMatrixAt(i * 2 + s, arm)
-      if (s && i === chopper) axe.matrix.copy(arm)
+      arms.setMatrixAt(i * 2 + s, joint(side * SHOULDER[0], SHOULDER[1], 0, -(s ? p.armRight : p.armLeft), side * armSpread(p.grip)))
     }
     contacts.set(i, p.x, ground + 0.012, p.z, 0.4 * scale * (1 - Math.min(0.5, p.sitting ? 0 : p.lift)))
+  }
+
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0)
+  function putWood(mesh: THREE.InstancedMesh, pieces: readonly (Piece | null)[]) {
+    pieces.forEach((w, i) => {
+      if (w) limb.compose(at.set(w.x, height(w.x, w.z) + w.y, w.z), q.setFromEuler(e.set(w.tilt, w.yaw, 0, 'YXZ')), one)
+      mesh.setMatrixAt(i, w ? limb : hidden)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+  }
+
+  function chop(time: number) {
+    const w = chopAt(time)
+    putWood(logs, w.logs)
+    putWood(halves, w.halves)
+    stand(chopper, w.axe)
+    const g = axeGrip(w.axe)
+    axe.matrix.copy(joint(g.x, g.y, g.z, -w.axe.axe, 0))
   }
 
   let flying = false
@@ -237,7 +287,13 @@ export function createResidents(height: (x: number, z: number) => number, openDo
   let still = false
 
   function show(time: number) {
-    RESIDENTS.forEach((r, i) => place(i, cheered(r.pose(time, alarm), joy, i, time)))
+    RESIDENTS.forEach((r, i) => {
+      const p = r.pose(time, alarm)
+      if (i === skater) trail.update(time, p)
+      // The woodcutter keeps working: arms thrown up would leave axe and logs behind.
+      place(i, i === chopper ? p : cheered(p, joy, i, time))
+    })
+    chop(time)
     HOUSES.forEach((_, i) => openDoor(i, doorOpen(i, time)))
     const s = sledgeAt(time)
     sledge.position.set(s.x, height(s.x, s.z), s.z)
@@ -258,10 +314,16 @@ export function createResidents(height: (x: number, z: number) => number, openDo
       last = time
       if (reduced) {
         alarm = joy = 0
-        if (!still) show(STILL_TIME)
+        if (!still) {
+          // A still picture shows the lines skated until this moment.
+          trail.clear()
+          for (let t = STILL_TIME - TRAIL_LIFE; t < STILL_TIME; t += 0.03) trail.update(t, RESIDENTS[skater]!.pose(t, 0))
+          show(STILL_TIME)
+        }
         still = true
         return
       }
+      if (still) trail.clear()
       still = false
       alarm = Math.min(1, Math.max(0, alarm + (flying ? dt / ALARM_UP : -dt / ALARM_DOWN)))
       joy = Math.max(0, joy - dt / JOY)

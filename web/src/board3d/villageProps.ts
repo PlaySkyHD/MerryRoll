@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { at, boxGeo, heapGeometry, point, randomizer, snowTint, surface, wobble, type Kit } from './villageKit'
+import { at, heapGeometry, point, randomizer, snowTint, surface, wobble, type Kit } from './villageKit'
 
 /** Low decoration: market stalls, fire basket, sleigh, woodpile, benches and fences. */
 
@@ -246,12 +246,6 @@ export function buildWoodpile(k: Kit, x: number, y: number, z: number, yaw: numb
   }
   for (const s of [-1, 1]) k.box(0.06, 0.74, 0.06, s * 0.6, 0.36, 0, TIMBER, m)
   k.heap(1.26, 0.17, 0.52, 0, 0.55, 0, m, 8, 16)
-  // Chopping block with an axe.
-  const b = at(-0.95, 0, 0.22, 0.4, 1, m)
-  k.paint.add(new THREE.CylinderGeometry(0.15, 0.17, 0.24, 10, 1, true).translate(0, 0.12, 0), BARK, b)
-  k.paint.add(new THREE.CircleGeometry(0.15, 10).rotateX(-Math.PI / 2).translate(0, 0.24, 0), CUT, b)
-  k.rod(V(0, 0.27, 0), V(0.3, 0.46, 0.05), 0.017, 0xb07a48, b, 5)
-  k.paint.add(boxGeo(0.05, 0.15, 0.03, 0, 0.29, 0, 0, 0.3), 0x9aa4b2, b)
 }
 
 /** Rustic fence along a line of posts, with snow on posts and rails. */

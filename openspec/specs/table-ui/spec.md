@@ -288,6 +288,14 @@ Im Winterdorf des 3D-Bretts MUST kleine Wichtel sichtbar ihrem Alltag nachgehen.
 - **WHEN** ein Wichtel ein Haus erreicht
 - **THEN** öffnet sich die Tür, er geht hindurch und sie schließt sich hinter ihm
 
+#### Scenario: Holz hacken
+- **WHEN** der Holzhacker zuschlägt
+- **THEN** trifft die Axt das Scheit auf dem Klotz, es zerfällt in zwei Hälften, und für den nächsten Schlag stellt er ein neues Scheit auf
+
+#### Scenario: Spur auf dem Eis
+- **WHEN** der Eisläufer über den Teich fährt
+- **THEN** entsteht die Spur direkt hinter seinen Kufen und verblasst nach wenigen Sekunden
+
 ### Requirement: TU-28 Gewinner der Papierabstimmung bestätigen
 Sind bei „Wer würde eher …?“ Papierstimmen eingetragen, MUST das iPad neben „Auflösen“ die Zahl der gewählten Gewinner zeigen. Ist niemand gewählt, MUST es vor dem Auflösen nachfragen; Abbrechen MUST zur Auswahl zurückführen, ohne etwas zu verändern.
 

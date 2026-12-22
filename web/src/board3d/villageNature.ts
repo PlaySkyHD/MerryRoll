@@ -335,17 +335,6 @@ export function buildPond(k: Kit) {
     out.set(e.x, [0.01, 0.06, 0.1, 0.085, 0.04, -0.01][i]! * bump, e.z)
   })
   k.snow.add(closeSeam(bank, seg), (_x, y, _z, out) => out.set(y < 0.02 ? 0xc9d6f4 : 0xf6f8ff))
-  // Loops left by skates.
-  for (const [cx, cz, r, from, len] of [[-0.36, 0.06, 0.27, 0.4, 5.4], [-0.2, 0.75, 0.95, 2.5, 1.5], [0.5, 0.5, 0.75, 2.7, 1.2], [0.55, 0.02, 0.16, 1, 3.4]] as const) {
-    k.ice.add(
-      surface(22, 1, (u, v, out) => {
-        const a = from + u * len
-        const w = r + (v - 0.5) * 0.018
-        out.set(POND.x + cx + Math.sin(a) * w * 1.25, 0.021, POND.z + cz + Math.cos(a) * w * 0.8)
-      }),
-      0xf4faff,
-    )
-  }
   // Dry reeds at the back edge.
   const rnd = randomizer(9)
   for (let i = 0; i < 9; i++) {

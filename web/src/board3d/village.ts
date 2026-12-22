@@ -8,6 +8,7 @@ import { HOUSES } from './houses'
 import { createDoors } from './villageDoors'
 import { buildChurch, buildHouse, buildLantern, glassTexture } from './villageHouses'
 import { buildPond, firGeometry, groundGeometry, groundHeight, hillsGeometry, POND, shrub, trackTexture, type GroundPlan, type Spot } from './villageNature'
+import { WORKPLACE } from './woodcutter'
 import { createResidents, type Residents } from './residents'
 import { buildBench, buildFence, buildFireplace, buildSleigh, buildStall, buildWoodpile, type StallSpec } from './villageProps'
 import { createBulbs, createFlame, createPlumes } from './villageLife'
@@ -41,6 +42,7 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
     level: [
       ...HOUSES.map((h) => ({ x: h.x * 0.93, z: h.z * 0.93, r: 1.9 * h.scale })),
       ...LANTERNS.map((l) => ({ ...l, r: 1.3 })),
+      { ...WORKPLACE, r: 1.7 },
     ],
     contact: [
       ...HOUSES.map((h) => ({ x: h.x, z: h.z, r: 1.05 * h.scale, strength: 0.45 })),
@@ -245,7 +247,7 @@ const WOODPILE = { x: 6.55, z: 5.15, yaw: 0.3 }
 
 const FENCES: Spot[][] = [
   [{ x: -5.6, z: 6.3 }, { x: -4.6, z: 6.5 }, { x: -3.6, z: 6.55 }, { x: -2.6, z: 6.5 }],
-  [{ x: 3.0, z: 6.5 }, { x: 4.0, z: 6.55 }, { x: 5.0, z: 6.5 }, { x: 6.0, z: 6.25 }],
+  [{ x: 3.0, z: 6.5 }, { x: 4.0, z: 6.55 }, { x: 5.0, z: 6.6 }, { x: 6.0, z: 6.5 }],
 ]
 
 const SHRUBS: (Spot & { size: number })[] = [
@@ -257,7 +259,7 @@ const SHRUBS: (Spot & { size: number })[] = [
   { x: -7.9, z: 5.7, size: 0.95 },
   { x: 7.95, z: 5.35, size: 0.95 },
   { x: -5.3, z: 5.8, size: 0.65 },
-  { x: 5.05, z: 5.75, size: 0.62 },
+  { x: 4.15, z: 5.75, size: 0.62 },
   { x: -6.35, z: -5.7, size: 0.8 },
   { x: 6.4, z: -5.6, size: 0.8 },
 ]

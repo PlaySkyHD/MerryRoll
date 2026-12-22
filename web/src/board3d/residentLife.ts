@@ -5,28 +5,10 @@
  */
 
 import { atDoor } from './houses'
+import { mix, resting, smooth, turn, type ResidentPose } from './residentPose'
+import { chopAt, SCALE as CHOPPER_SCALE } from './woodcutter'
 
-export interface ResidentPose {
-  x: number
-  z: number
-  /** Height of the feet above the ground. */
-  lift: number
-  /** Direction faced, 0 = +z (towards the table). */
-  yaw: number
-  /** Leg swing -1..1 while walking, else 0. */
-  stride: number
-  /** Shoulder angles: 0 = hanging, positive = raised to the front (radians). */
-  armLeft: number
-  armRight: number
-  /** Forward lean and sideways sway (radians). */
-  lean: number
-  sway: number
-  /** Size: 1 = usual, a little smaller while ducking through a door, 0 = inside a house. */
-  presence: number
-  /** Front-to-back thickness, 1 = usual: flat while crossing a doorway, so nobody is seen cut in half. */
-  depth: number
-  sitting: boolean
-}
+export type { ResidentPose }
 
 export interface ResidentLook {
   coat: number
@@ -62,19 +44,7 @@ interface Stop {
 }
 
 const TAU = Math.PI * 2
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
-const smooth = (v: number) => {
-  const t = clamp01(v)
-  return t * t * (3 - 2 * t)
-}
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
-/** Interpolates angles the short way round. */
-function turn(a: number, b: number, t: number): number {
-  const d = ((((b - a) % TAU) + TAU + Math.PI) % TAU) - Math.PI
-  return a + d * t
-}
-
-const REST: Omit<ResidentPose, 'x' | 'z' | 'yaw'> = { lift: 0, stride: 0, armLeft: 0.1, armRight: 0.1, lean: 0, sway: 0, presence: 1, depth: 1, sitting: false }
+const REST = resting
 
 const TURN_TIME = 0.35
 /** Seconds a door takes to swing open or shut. */
@@ -260,17 +230,6 @@ function keeper(x: number, z: number, yaw: number, offset: number): (time: numbe
   }
 }
 
-/** Chops wood: slow lift, quick strike. */
-function chopper(x: number, z: number, yaw: number): (time: number) => ResidentPose {
-  return (time) => {
-    const t = cycle(time, 2.6)
-    const rests = cycle(time, 13) > 8.5
-    const up = rests ? 0 : t < 1.1 ? smooth(t / 1.1) : 1 - smooth((t - 1.1) / 0.16)
-    const arm = 0.7 + 2.0 * up
-    return { ...REST, x, z, yaw, armLeft: rests ? 0.2 : arm, armRight: rests ? 0.9 : arm, lean: rests ? 0 : 0.32 - 0.42 * up, sway: rests ? 0.05 * Math.sin(time * 1.5) : 0 }
-  }
-}
-
 /** Goes home through the front door for `wait` seconds and comes out again. */
 const home = (house: number, wait: number): Stop[] => [
   { ...atDoor(house, 0.62), wait: DOOR_TIME + 0.1, knocks: true },
@@ -319,7 +278,7 @@ export const RESIDENTS: readonly Resident[] = [
   { id: 'kid-b', coat: RED, hat: BLUE, scale: 0.88, beard: false, pose: kid('b') },
   { id: 'warm-a', coat: PLUM, hat: TEAL, scale: 1.17, beard: true, pose: warming(3.14, 2.62, 0) },
   { id: 'warm-b', coat: GREEN, hat: OCHRE, scale: 1.12, beard: false, pose: warming(4.42, 2.36, 2.7) },
-  { id: 'chopper', coat: RED, hat: BLUE, scale: 1.27, beard: true, pose: chopper(5.85, 5.6, 0.9) },
+  { id: 'chopper', coat: RED, hat: BLUE, scale: CHOPPER_SCALE, beard: true, pose: (time) => chopAt(time).pose },
   { id: 'street-a', coat: BLUE, hat: RED, scale: 1.1, beard: true, pose: strollers[0]!.pose },
   { id: 'street-b', coat: OCHRE, hat: GREEN, scale: 1.08, beard: false, pose: strollers[1]!.pose },
 ]
