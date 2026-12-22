@@ -350,3 +350,66 @@ Ist die Startseite über `http` geöffnet und die verschlüsselte Adresse vom Ge
 #### Scenario: Laufendes Spiel
 - **WHEN** auf dem iPad unter `http` ein Spiel fortgesetzt werden kann
 - **THEN** erscheint kein Hinweis
+
+### Requirement: TU-32 Großes Finale auf dem Brett
+Wechselt das laufende Spiel zu `Finished`, MUST das 3D-Brett vor der Siegerehrung eine höchstens zwölf Sekunden lange, rein dekorative Zeremonie zeigen, in der alle Siegerfiguren vorn vor dem Baum jubeln. Antippen oder „Zur Siegerehrung“ MUST sie beenden. Nach Neuladen oder erneutem Verbinden, auf dem 2D-Brett und bei `prefers-reduced-motion` MUST die Siegerehrung sofort erscheinen, bei Fehler oder Stillstand spätestens über einen Wächter. „Finale nochmal ansehen“ SHALL sie wiederholen.
+
+#### Scenario: Ende des Abends
+- **GIVEN** das iPad zeigt das 3D-Brett in der Phase `FinalQuiz`
+- **WHEN** das Spiel zu `Finished` wechselt
+- **THEN** versammeln sich die fünf Figuren vor dem Baum, das Feuerwerk steigt auf, und danach öffnet sich die Siegerehrung
+
+#### Scenario: Gleichstand
+- **WHEN** zwei Personen gemeinsam gewinnen
+- **THEN** stehen beide Figuren vorn in der Mitte und jubeln, und beide Namen erscheinen
+
+#### Scenario: Überspringen
+- **WHEN** die Spielleitung während der Zeremonie „Zur Siegerehrung“ tippt
+- **THEN** ist die Siegerehrung sofort zu sehen
+
+#### Scenario: Neu geladen
+- **WHEN** das iPad in der Phase `Finished` neu lädt oder sich neu verbindet
+- **THEN** erscheint die Siegerehrung ohne Zeremonie
+
+#### Scenario: Bild bleibt stehen
+- **WHEN** die Zeremonie nicht zu Ende läuft, weil das Brett nicht mehr zeichnet
+- **THEN** öffnet der Wächter die Siegerehrung nach höchstens 13 Sekunden
+
+#### Scenario: Reduzierte Bewegung
+- **GIVEN** das Gerät verlangt reduzierte Bewegung
+- **WHEN** das Spiel endet
+- **THEN** erscheint die Siegerehrung sofort, ohne Kamerafahrt, Feuerwerk und Hüpfen
+
+### Requirement: TU-34 Kamera betont besondere Momente
+Bei einer Sechs und bei der Landung auf Glocke, Wichtelmütze oder Schneeflocke SHALL die Kamera des 3D-Bretts für etwa eine Sekunde um wenige Prozent näher rücken und in die Ausgangslage zurückkehren. Sie MUST NOT den Ablauf verzögern, die aktive Figur auf dem Bildschirm verschieben oder ein Feld aus dem freien Bereich schieben. Bei `prefers-reduced-motion` MUST sie stillstehen.
+
+#### Scenario: Landung auf der Glocke
+- **WHEN** eine Figur auf einem Glockenfeld landet
+- **THEN** rückt das Bild kurz näher und liegt danach wieder genau wie vorher
+
+#### Scenario: Figur am Rand
+- **WHEN** die Figur auf einem Feld am Bildrand landet
+- **THEN** bleiben alle Felder sichtbar, das Bild rückt dafür weniger weit heran
+
+### Requirement: TU-33 Duelle live auf dem iPad
+In einer offenen Runde eines Geschicklichkeitsduells SHALL das iPad jeden Wurf eines Handys gleich nach dem Loslassen groß in der Spur der Person nachspielen. Die Wiedergabe DARF das Spiel nie aufhalten, Punkte MUST allein vom Server kommen. Fehlt ein Wurf oder schlägt die Wiedergabe fehl, MUST die Spur Punkte und Versuche zeigen. Bei `prefers-reduced-motion` erscheint nur das Ergebnis.
+
+#### Scenario: Wurf am Handy
+- **WHEN** eine Person am Handy wirft
+- **THEN** fliegt derselbe Wurf in ihrer Spur am iPad und endet mit denselben Punkten
+
+#### Scenario: iPad neu geladen
+- **WHEN** das iPad mitten im Duell neu lädt
+- **THEN** zeigt die Spur Punkte und Versuche, und das Duell läuft weiter
+
+#### Scenario: Fremder Wurf
+- **WHEN** ein Handy ohne Platz im Duell oder mit falscher Runde einen Wurf schickt
+- **THEN** verwirft der Server ihn und das iPad zeigt nichts davon
+
+#### Scenario: Älteres Handy
+- **WHEN** ein Handy keine Würfe überträgt
+- **THEN** zeigt die Spur Punkte und Versuche wie bisher
+
+#### Scenario: Letzter Wurf der Runde
+- **WHEN** der letzte Wurf die Runde entscheidet, während er am iPad noch fliegt
+- **THEN** bleibt die Spur stehen, bis er gelandet und kurz zu lesen ist, höchstens 4 Sekunden, und erst dann erscheint die Auflösung
