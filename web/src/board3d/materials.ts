@@ -32,6 +32,9 @@ export const COLORS = {
 const std = (color: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.8, metalness: 0, ...extra })
 
+/** Rough surfaces without highlights (snow, needles, walls): much cheaper per pixel than `std`. */
+export const matte = (extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial(extra)
+
 /** All shared materials. Created once per scene and disposed with it. */
 export function createMaterials() {
   const powder = powderTexture()
@@ -39,12 +42,12 @@ export function createMaterials() {
   const snowUniforms: SnowUniforms = { treeGlow: { value: 0 }, time: { value: 0 } }
   const drifts = driftTexture()
   const frost = frostTexture()
-  const ground = std(0xffffff, { vertexColors: true, map: powder, roughness: 0.92 })
+  const ground = matte({ vertexColors: true, map: powder })
   patchGround(ground, snowUniforms, drifts)
   return {
     // Shader-only textures hang on their material, so they are disposed with it.
     ground: Object.assign(ground, { drifts }),
-    snow: std(0xffffff, { map: powder, roughness: 0.95 }),
+    snow: matte({ map: powder }),
     stone: stoneMaterial(tileEdgeTexture()), // tinted per instance
     plate: Object.assign(plateMaterial(frost), { frost }),
     tileSnow: rimMaterial(COLORS.snow, snowUniforms),

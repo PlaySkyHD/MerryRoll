@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { gsap } from 'gsap'
-import type { Materials } from './materials'
+import { matte, type Materials } from './materials'
 import type { Animated } from './anim'
 import { createHalos, createLightPools, radialTexture } from './glow'
 import { buildFir, coreGeometry, random, TREE_TOP } from './treeFir'
@@ -57,12 +57,12 @@ export function buildTree(mats: Materials, haloMaterial: THREE.ShaderMaterial): 
 
   // Branches would stripe each other in the moonlight: depth comes from vertex colors,
   // the plain core inside casts the shadow.
-  const fir = new THREE.Mesh(bakeGlow(firGeometry, bulbs), lit({ roughness: 0.92, emissive: 0x030d07 }, 1.3))
+  const fir = new THREE.Mesh(bakeGlow(firGeometry, bulbs), receiveGlow(matte({ vertexColors: true, emissive: 0x030d07 }), glow, 1.3))
   const core = new THREE.Mesh(coreGeometry(), new THREE.MeshStandardMaterial({ color: 0x0a2417, roughness: 1 }))
   core.castShadow = true
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.9, 10), mats.darkBrown)
   trunk.position.y = 0.15
-  const mound = new THREE.Mesh(bakeGlow(moundGeometry(), above), lit({ map: mats.snow.map, roughness: 0.95, transparent: true }))
+  const mound = new THREE.Mesh(bakeGlow(moundGeometry(), above), receiveGlow(matte({ vertexColors: true, map: mats.snow.map, transparent: true }), glow))
   mound.receiveShadow = true
   const ornaments = new THREE.Mesh(
     bakeGlow(ornamentGeometry(bulbs, branches), bulbs),

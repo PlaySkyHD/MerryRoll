@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { LoopShape } from '../board/layout'
-import type { Materials } from './materials'
+import { matte, type Materials } from './materials'
 import { createHalos, createLightPools } from './glow'
 import { paintTexture } from './textures'
 import { at, Kit, randomizer } from './villageKit'
@@ -77,7 +77,7 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   for (const s of SWAGS) kit.swag(new THREE.Vector3(...s[0]), new THREE.Vector3(...s[1]), s[2])
 
   // Firs: three shapes, instanced. The dark core alone casts the shadow.
-  const needles = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 })
+  const needles = matte({ vertexColors: true })
   const rnd = randomizer(7)
   const m = new THREE.Matrix4()
   const q = new THREE.Quaternion()
@@ -144,7 +144,7 @@ export function buildVillage(mats: Materials, loop: LoopShape, opts: VillageOpti
   hills.name = 'hills-and-drifts'
   hills.receiveShadow = true
 
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, map: grainTexture(), roughness: 0.82, metalness: 0 })
+  const paint = matte({ vertexColors: true, map: grainTexture() })
   const ice = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0, emissive: 0x16283f, emissiveIntensity: 0.5 })
   const glass = new THREE.MeshBasicMaterial({ map: glassTexture(), vertexColors: true, toneMapped: false })
   group.add(

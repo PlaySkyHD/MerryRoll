@@ -15,7 +15,7 @@ export interface TreeGlow {
 export const createTreeGlow = (): TreeGlow => ({ levels: { value: new THREE.Vector4() }, top: { value: 0 } })
 
 /** Adds the baked garland light to a standard material. */
-export function receiveGlow(mat: THREE.MeshStandardMaterial, glow: TreeGlow, strength = 1): THREE.MeshStandardMaterial {
+export function receiveGlow<M extends THREE.MeshStandardMaterial | THREE.MeshLambertMaterial>(mat: M, glow: TreeGlow, strength = 1): M {
   const uniforms = { garlandLevels: glow.levels, garlandTop: glow.top, glowStrength: { value: strength } }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms)

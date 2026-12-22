@@ -77,7 +77,7 @@ export const GLITTER = /* glsl */ `
 `
 
 /** Patches the shared snow ground: drifts, glitter, the glow around the tree and the night beyond the board. */
-export function patchGround(mat: THREE.MeshStandardMaterial, uniforms: SnowUniforms, drifts: THREE.Texture): void {
+export function patchGround(mat: THREE.MeshLambertMaterial, uniforms: SnowUniforms, drifts: THREE.Texture): void {
   mat.userData.uniforms = uniforms
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { drifts: { value: drifts } })

@@ -131,6 +131,9 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   renderer.toneMappingExposure = 1.0
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
+  // Refreshed every other frame: the lag is invisible and it saves the iPad a second pass over all models.
+  renderer.shadowMap.autoUpdate = false
+  let shadowsDue = true
 
   const scene = new THREE.Scene()
   scene.background = backgroundTexture()
@@ -817,6 +820,8 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     village.update(time, reduced)
     updateFocus(dt)
     updateDecoration(dt)
+    if (shadowsDue) renderer.shadowMap.needsUpdate = true
+    shadowsDue = !shadowsDue
     renderer.render(scene, camera)
     renderedFrames++
     if (debugInfo && now - lastInfo > 2000) {
