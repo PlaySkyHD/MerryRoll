@@ -152,15 +152,15 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
   key.position.set(-8, 13, 6)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
-  key.shadow.camera.left = -14
-  key.shadow.camera.right = 14
-  key.shadow.camera.top = 11
-  key.shadow.camera.bottom = -11
+  key.shadow.camera.left = -12
+  key.shadow.camera.right = 12
+  key.shadow.camera.top = 9
+  key.shadow.camera.bottom = -9
   key.shadow.camera.near = 2
   key.shadow.camera.far = 40
   key.shadow.bias = -0.0006
   key.shadow.normalBias = 0.02
-  key.shadow.radius = 2.2
+  key.shadow.radius = 1.8
   scene.add(key, key.target)
   const fill = new THREE.DirectionalLight(0xffcb96, 1.1)
   fill.position.set(4, 3.2, 14)
