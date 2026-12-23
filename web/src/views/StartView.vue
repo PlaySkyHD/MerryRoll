@@ -16,6 +16,7 @@
         Neues Spiel
       </button>
       <button type="button" class="t-btn big" :disabled="working" @click="trial">Proberunde</button>
+      <RouterLink to="/hilfe" class="t-btn big help-link" data-testid="help-link">So geht’s</RouterLink>
       <RouterLink to="/ueben" class="practice-link" data-testid="practice-link">Duelle üben</RouterLink>
     </div>
 
@@ -179,6 +180,12 @@ h1 {
 }
 .faster .t-btn {
   flex: none;
+  text-decoration: none;
+}
+.help-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   text-decoration: none;
 }
 .practice-link {

@@ -1,0 +1,4 @@
+- [x] 1.1 Tests für den Vorleser: Reihenfolge, Pause, Fortsetzen, Sprung, Fehler, Stimmenwahl (Vitest)
+- [x] 2.1 Vorleser und Hilfeseite, Link auf der Startseite
+- [x] 3.1 Playwright: Seite, Vorlesen mit Teststimme, ohne Sprachausgabe; Sichtprüfung iPad und iPhone SE
+- [ ] 3.2 Hörprobe am iPad und iPhone (offen)

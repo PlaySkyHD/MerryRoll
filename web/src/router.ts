@@ -10,5 +10,7 @@ export const router = createRouter({
     { path: '/play', name: 'play', component: () => import('./views/PlayView.vue') },
     // Practice the skill games alone (TU-20); local only, no session.
     { path: '/ueben', name: 'practice', component: () => import('./views/PracticeView.vue') },
+    // The game explained, optionally read aloud (TU-39); local only.
+    { path: '/hilfe', name: 'help', component: () => import('./views/HelpView.vue') },
   ],
 })

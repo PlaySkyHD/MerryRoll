@@ -14,6 +14,8 @@
 3. Optional **Handys verbinden**: QR-Code mit der iPhone-Kamera scannen, eigenen Namen tippen. Ohne Handy geht alles auch am iPad.
 4. **Los geht's!**
 
+**Allen das Spiel erklären:** Auf der Startseite **So geht’s** → **Vorlesen**. Das iPad liest die Regeln vor (rund drei Minuten), **Anhalten** geht jederzeit, der Lautsprecher an einem Abschnitt startet dort. Geht auch auf jedem Handy.
+
 ## Ein Zug
 
 - Unten steht, wer dran ist („Nic ist dran“). **Würfeln** tippen.
