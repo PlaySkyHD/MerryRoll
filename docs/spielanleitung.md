@@ -23,6 +23,7 @@
   - ❓ **Frage**: vorlesen, antworten lassen, ggf. **Lösung zeigen**, dann **Richtig** / **Daneben** / **Überspringen**.
   - 💬 **Erzähl mal** (Frage ohne Lösung, z. B. Reiseziel): Die Person erzählt einfach, niemand muss raten. Danach **Erzählt** (+1 Stern) oder **Überspringen**.
   - 🔔 **Aktion**: kleine Aufgabe am Tisch. **Geschafft** oder **Überspringen** (ohne Nachteil).
+  - ⏱ **Timer und Zähler**: Nennt eine Aktions- oder Erzählkarte eine Zeit („in 20 Sekunden“), startet ihr den **Timer** durch Antippen; nochmal tippen setzt ihn zurück. Bei „Nenne vier …“ zählt ihr mit **+** und **−** gemeinsam mit. Ist die Anzahl erreicht, hält der Timer an. Beides ist nur eine Hilfe, werten müsst ihr selbst.
   - 🧝 **Wichtel**: Wer dran ist, verschenkt einen Stern – Person antippen.
   - ❄️ **Schnee**: Überraschung, wird automatisch verteilt. **Weiter**. Bei einem **Schneeball** nimmt die Person der führenden Person einen Stern ab (steht direkt auf der Karte).
 

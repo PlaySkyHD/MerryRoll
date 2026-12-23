@@ -77,6 +77,8 @@ Unbekannte Felder auf Kartenebene: Warnung, Feld wird ignoriert, Karte bleibt g�
 | `alternative` | Text | nein | leichtere Variante |
 | `photo` | string | nein | |
 
+Bei `actions` und `questions` mit `prompt` liest das iPad Hilfen aus dem Text: „20 Sekunden“ oder „1 Minute“ (Zahl in Ziffern, höchstens 5 Minuten) ergibt einen Timer, „Nenne … vier …“ (zwei bis zwölf) einen Zähler.
+
 ### `snow` – Schneefeld
 
 | Feld | Typ | Pflicht | Regel |

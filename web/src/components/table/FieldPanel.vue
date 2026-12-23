@@ -56,6 +56,11 @@
         </div>
       </template>
 
+      <div v-if="goal || seconds" class="tools">
+        <CardCounter v-if="goal" v-model="count" :goal="goal" />
+        <CardTimer v-if="seconds" :key="card.turnId" :seconds="seconds" :hold="goal !== null && count >= goal" />
+      </div>
+
       <ul v-if="awards.length" class="awards" aria-label="Sterne">
         <li v-for="a in awards" :key="a.seat" class="t-badge" :class="a.amount > 0 ? 'gold' : 'lost'">{{ a.name }} {{ a.amount > 0 ? '+' : '−' }}{{ Math.abs(a.amount) }} ★</li>
       </ul>
@@ -100,6 +105,9 @@ import { computed, ref, watch } from 'vue'
 import type { FieldOutcome, GameCommand } from '../../net/commands'
 import type { BoardView } from '../../types/views'
 import { FIELD_META } from '../../board/fields'
+import CardCounter from './CardCounter.vue'
+import CardTimer from './CardTimer.vue'
+import { cardGoal, cardSeconds } from './cardTools'
 import FigureToken from './FigureToken.vue'
 import { nameOf } from './logic'
 
@@ -110,6 +118,8 @@ const props = defineProps<{
 }>()
 
 const card = computed(() => props.view.fieldCard)
+const seconds = computed(() => cardSeconds(card.value))
+const goal = computed(() => cardGoal(card.value))
 const active = computed(() => nameOf(props.view, props.view.activeSeat))
 const roll = computed(() => (props.view.lastRoll?.turnId === props.view.turnId ? props.view.lastRoll : null))
 const others = computed(() => props.view.players.filter((p) => p.seat !== props.view.activeSeat))
@@ -127,12 +137,14 @@ const snowball = computed(() => {
 })
 
 const showAnswer = ref(false)
+const count = ref(0)
 const target = ref<number | null>(null)
 watch(
   () => props.view.turnId,
   () => {
     showAnswer.value = false
     target.value = null
+    count.value = 0
   },
 )
 
@@ -144,6 +156,13 @@ function resolve(outcome: FieldOutcome, targetSeat: number | null = null) {
 </script>
 
 <style scoped>
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.2rem;
+}
 .t-kicker {
   display: flex;
   flex-wrap: wrap;
