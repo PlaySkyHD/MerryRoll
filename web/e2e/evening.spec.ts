@@ -8,13 +8,27 @@
  * split-iPad reaction duel and the table duel).
  *
  * Uses the 2D board (`?fallback=1`) for speed – SwiftShader renders the 3D scene too slowly on the Pi.
+ * EVENING_3D=1 plays the same evening on the 3D board with the real GPU (for a PC, not for the Pi), including
+ * the grand finale; EVENING_RELOAD=0 leaves out the reload midway, so that memory is comparable throughout.
  * Step timings are automation timings (how long the clicks took), not a real-time claim for the evening.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { installProbe, readProbe, rendererName, takeSample, type Sample } from './boardProbe'
 import { confirmDuel, playDuel, type DuelInfo, type DuelPlan } from './duelDriver'
 
-const SHOTS = 'screenshots'
+const BOARD_3D = process.env.EVENING_3D === '1'
+const RELOAD = process.env.EVENING_RELOAD !== '0'
+const START = BOARD_3D ? '/' : '/?fallback=1'
+if (BOARD_3D)
+  test.use({
+    launchOptions: {
+      executablePath: process.env.CHROMIUM_PATH ?? '/usr/bin/chromium',
+      args: ['--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])],
+    },
+  })
+
+const SHOTS = process.env.EVENING_SHOTS ?? 'screenshots'
 const TIMELINE_SHOTS = process.env.TIMELINE_SHOTS ?? '/tmp/merryroll-timeline'
 mkdirSync(SHOTS, { recursive: true })
 
@@ -176,8 +190,24 @@ test.describe('Heiligabend', () => {
     timer.start('Gesamt')
     timer.start('Start + Lobby + Handys')
 
+    const problems: string[] = []
+    const samples: Sample[] = []
+    if (BOARD_3D) {
+      await installProbe(page)
+      page.on('console', (m) => {
+        // 404 of the start page = there is no main game yet.
+        if (m.type() === 'error' && !m.location().url.endsWith('/api/sessions/main')) problems.push(`console: ${m.text()} ${m.location().url}`)
+      })
+      page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+    }
+
     // ---------- Start page → Neues Spiel → Lobby ----------
-    await page.goto('/?fallback=1')
+    await page.goto(START)
+    if (BOARD_3D) {
+      const gpu = await rendererName(page)
+      console.log(`3D-Brett auf: ${gpu}`)
+      expect(gpu, 'hardware WebGL').not.toMatch(/SwiftShader|llvmpipe|Basic Render|^none$/i)
+    }
     await btn(page, 'Neues Spiel').click()
     const confirmNew = btn(page, 'Ja, neues Spiel')
     const lobby = page.getByRole('heading', { name: 'Wer spielt mit?' })
@@ -282,6 +312,7 @@ test.describe('Heiligabend', () => {
     for (let guard = 0; guard < 400; guard++) {
       await settled(page)
       const p = await phase(page)
+      if (BOARD_3D) await expect(page.locator('canvas.board3d')).toHaveCount(1) // never fell back to 2D
       if (p === 'Finished') break
 
       switch (p) {
@@ -317,6 +348,7 @@ test.describe('Heiligabend', () => {
             await expect(page.locator('.turn .name')).toHaveText(name(seat))
           }
           await shot(page, 'roll')
+          if (BOARD_3D && rolls % 5 === 0) samples.push(await takeSample(page, `Wurf ${rolls}`))
           await act(page, 'Würfeln')
           rolls++
           break
@@ -547,14 +579,14 @@ test.describe('Heiligabend', () => {
               await expect(panel.getByText(`1 von ${total} geöffnet`)).toBeVisible()
               break
             }
-            if (stage === 3 && opened === 2 && !reloaded) {
+            if (RELOAD && stage === 3 && opened === 2 && !reloaded) {
               reloaded = true
               const version = await board(page).getAttribute('data-version')
               const heading = await panel.getByRole('heading').textContent()
               timer.start('Neuladen + Fortsetzen')
               await page.reload()
               await expect(board(page)).toHaveAttribute('data-version', version!)
-              await page.goto('/?fallback=1')
+              await page.goto(START)
               await btn(page, 'Fortsetzen').click()
               await expect(board(page)).toHaveAttribute('data-version', version!)
               await expect(board(page)).toHaveAttribute('data-phase', 'GiftOpening')
@@ -639,7 +671,9 @@ test.describe('Heiligabend', () => {
     expect(duelResults).toHaveLength(5)
     expect(duelResults[2]).toBe('Unentschieden!')
     expect(duelResults.filter((r) => r.endsWith('gewinnt das Duell!'))).toHaveLength(4)
-    expect(undone && reloaded && paused).toBe(true)
+    expect(undone && (reloaded || !RELOAD) && paused).toBe(true)
+
+    if (BOARD_3D) await watchFinale(page)
 
     await expect(page.getByText('Siegerehrung')).toBeVisible()
     const ranking = page.getByRole('list', { name: 'Rangliste' }).getByRole('listitem')
@@ -665,6 +699,8 @@ test.describe('Heiligabend', () => {
     await expect(page.locator('.timeline')).toHaveCount(0)
     await shot(page, 'results')
     for (const p of phones) await phoneShot(p, 'results')
+
+    if (BOARD_3D) await reloadAndReplayFinale(page)
 
     // ---------- Abendverlauf (TU-17, FR-07) ----------
     await btn(page, 'Ganzen Abend anzeigen').click()
@@ -710,6 +746,16 @@ test.describe('Heiligabend', () => {
     await btn(page, 'Verlauf ausblenden').click()
     await expect(timeline).toHaveCount(0)
 
+    if (BOARD_3D) {
+      samples.push(await takeSample(page, 'Ende'))
+      const probe = await readProbe(page)
+      writeFileSync(`${SHOTS}/evening-3d.json`, JSON.stringify({ samples, probe, problems }, null, 2))
+      for (const s of samples) console.log(`  ${s.at.padEnd(9)} ${JSON.stringify(s)}`)
+      console.log(`  längste Sperre ${Math.round(probe.longestBusyMs)} ms, Kontextverluste ${probe.lost}`)
+      expect(probe.lost).toBe(0)
+      expect(problems).toEqual([])
+    }
+
     await btn(page, 'Zur Startseite').click()
     await expect(page).toHaveURL(/\/(\?.*)?$/)
     await expect(page.getByRole('heading', { name: 'Markforts Weihnachtswelt' })).toBeVisible()
@@ -726,6 +772,51 @@ test.describe('Heiligabend', () => {
     for (const ph of phones) await ph.context.close()
   })
 })
+
+/** The ceremony of TU-32 runs to its own end on the 3D board, then the results open. */
+async function watchFinale(page: Page) {
+  const ceremony = page.locator('section.finale')
+  await expect(board(page)).toHaveAttribute('data-finale', 'true')
+  await expect(page.locator('.results')).toHaveCount(0)
+  await expect(page.locator('.dock > *, .t-modal-backdrop, .hud.bottom')).toHaveCount(0) // nothing covers the board
+  const { start } = (await readProbe(page)).finales.at(-1)!
+  for (const second of [1.5, 3.6, 5.5, 7.5, 9.5]) {
+    await page.waitForFunction((t) => performance.now() >= t, start + second * 1000)
+    await expect(ceremony).toBeVisible()
+    await page.screenshot({ path: `${SHOTS}/evening-finale-${second}s.png` })
+  }
+  await expect(page.locator('.results')).toBeVisible({ timeout: 6000 })
+  await expect(ceremony).toHaveCount(0)
+  const shown = (await readProbe(page)).finales.at(-1)!
+  console.log(`Finale: ${Math.round(shown.end - shown.start)} ms`)
+  // By itself (10.8 s), not through the guard (12.3 s).
+  expect(shown.end - shown.start).toBeGreaterThan(10_000)
+  expect(shown.end - shown.start).toBeLessThan(12_000)
+}
+
+/** Reload during and after the ceremony: the results are there at once (TU-32); showing it again and skipping work. */
+async function reloadAndReplayFinale(page: Page) {
+  const again = btn(page, 'Finale nochmal ansehen')
+  const results = page.locator('.results')
+  for (const during of [true, false]) {
+    if (during) {
+      await again.click()
+      await expect(board(page)).toHaveAttribute('data-finale', 'true')
+      await page.waitForTimeout(4000)
+      await page.screenshot({ path: `${SHOTS}/evening-finale-again.png` })
+      await expect(board(page)).toHaveAttribute('data-finale', 'true')
+    }
+    await page.reload()
+    await expect(results).toBeVisible()
+    await expect(board(page)).toHaveAttribute('data-busy', 'false')
+    expect((await readProbe(page)).finales).toEqual([])
+  }
+  await again.click()
+  await expect(results).toHaveCount(0)
+  await btn(page, 'Zur Siegerehrung').click()
+  await expect(results).toBeVisible()
+  await expect(board(page)).not.toHaveAttribute('data-finale', 'true')
+}
 
 /** Opens the paper entry for one person at the iPad, fills it and saves. */
 async function enterOnIpad(page: Page, who: string, fill: (dialog: Locator) => Promise<unknown>) {
