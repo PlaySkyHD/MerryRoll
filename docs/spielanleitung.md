@@ -83,7 +83,7 @@ Wer mehr als fünf Geschenke hat, ist in manchen Bescherungen mehrmals dran. Das
 
 ## Pause und Fortsetzen
 
-- **⏸** oben rechts pausiert. **Weiterspielen** setzt genau dort fort.
+- **⏸** oben rechts pausiert. **Weiterspielen** setzt genau dort fort. Nur während eines Geschicklichkeitsduells besser nicht pausieren: Das Handy fängt danach wieder beim ersten Wurf an.
 - iPad aus Versehen neu geladen oder Safari geschlossen? Seite öffnen → **Fortsetzen**. Nichts geht verloren, nichts wird doppelt gezählt.
 
 ## Ton
