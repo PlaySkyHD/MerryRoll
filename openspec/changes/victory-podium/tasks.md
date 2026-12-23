@@ -12,5 +12,5 @@
 ## 3. Abschluss
 
 - [x] 3.1 Sichtprüfung ohne und mit Gleichstand
-- [ ] 3.2 Typprüfung, Vitest, Build, Playwright-Finale
+- [x] 3.2 Typprüfung, Vitest, Build, Playwright-Finale
 - [ ] 3.3 Gerätetest am iPad (offen)
