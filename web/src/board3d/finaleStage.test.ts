@@ -148,6 +148,15 @@ describe('cheering', () => {
     expect(Math.max(...heights(false))).toBeLessThan(0.3)
     expect(Math.min(...heights(true), ...heights(false))).toBeGreaterThanOrEqual(0)
   })
+  it('winners stand on their step again and again instead of hovering above it', () => {
+    let longest = 0
+    let run = 0
+    for (let t = 0.01; t < 2.7; t += 0.01) {
+      run = cheerPose(createPose(), t, 0, true, 1).y === 0 ? run + 0.01 : 0
+      longest = Math.max(longest, run)
+    }
+    expect(longest).toBeGreaterThan(0.6)
+  })
   it('leaves the pose alone without weight', () => {
     expect(cheerPose(createPose(), 3, 1, true, 0)).toEqual(createPose())
   })

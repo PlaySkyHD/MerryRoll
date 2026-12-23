@@ -116,7 +116,7 @@ const TAU = Math.PI * 2
 
 /**
  * Adds the joy of a figure `t` seconds after it landed on its spot. Winners
- * leap high and spin on every fourth jump, the others bounce along.
+ * leap high, stand for a moment and spin on every fourth beat, the others bounce along.
  */
 export function cheerPose(p: Pose, t: number, seat: number, winner: boolean, weight: number): Pose {
   if (t <= 0 || weight <= 0) return p
@@ -124,8 +124,8 @@ export function cheerPose(p: Pose, t: number, seat: number, winner: boolean, wei
   const clock = (t + seat * 0.13) / beat
   const n = Math.floor(clock)
   const b = clock - n
-  // The others pause every third beat.
-  const size = weight * (winner ? 1 : n % 3 === seat % 3 ? 0 : 0.36)
+  // Winners stand still for one beat before the leap with the spin, the others pause every third beat.
+  const size = weight * (winner ? (n % 4 === 2 ? 0 : 1) : n % 3 === seat % 3 ? 0 : 0.36)
   if (b < 0.2) {
     p.stretch -= 0.17 * size * Math.sin((b / 0.2) * Math.PI)
     return p
