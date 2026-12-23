@@ -38,6 +38,20 @@
           @change="preview"
         />
       </label>
+      <label class="row">
+        <span>Uhr (Ticken)</span>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="5"
+          :value="Math.round(settings.clockVolume * 100)"
+          :disabled="!settings.enabled"
+          aria-label="Lautstärke der Uhr"
+          @input="onClockVolume"
+          @change="previewClock"
+        />
+      </label>
       <label class="row check">
         <input type="checkbox" :checked="settings.music" :disabled="!settings.enabled" @change="onMusic" />
         <span>Weihnachtsmusik</span>
@@ -70,7 +84,7 @@
 import { ref } from 'vue'
 import { getSoundOutput, useSoundSettings } from '../../audio'
 
-/** Speaker button in the iPad HUD (TU-07): on/off, volume, carols (TU-25), optional crackle; persisted. */
+/** Speaker button in the iPad HUD (TU-07): on/off, volume, clock (TU-38), carols (TU-25), optional crackle; persisted. */
 const { settings, update } = useSoundSettings('board')
 const open = ref(false)
 
@@ -80,6 +94,9 @@ function setEnabled(enabled: boolean) {
 }
 function onVolume(e: Event) {
   update({ volume: Number((e.target as HTMLInputElement).value) / 100 })
+}
+function onClockVolume(e: Event) {
+  update({ clockVolume: Number((e.target as HTMLInputElement).value) / 100 })
 }
 function onMusic(e: Event) {
   update({ music: (e.target as HTMLInputElement).checked })
@@ -93,6 +110,9 @@ function onAmbient(e: Event) {
 /** Short sample so the level can be judged. */
 function preview() {
   getSoundOutput().play('turn', 0.05)
+}
+function previewClock() {
+  getSoundOutput().play('tick', 0.05)
 }
 </script>
 

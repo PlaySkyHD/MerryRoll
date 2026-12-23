@@ -355,6 +355,9 @@ test.describe('iPad table', () => {
     const music = page.getByRole('checkbox', { name: 'Weihnachtsmusik' })
     await expect(music).toBeChecked()
     await music.uncheck()
+    // TU-38: the clock has its own level.
+    await page.getByRole('slider', { name: 'Lautstärke der Uhr' }).fill('90')
+    expect(await soundLog()).toContain('tick')
     expect((await page.getByRole('dialog', { name: 'Ton' }).boundingBox())!.height).toBeGreaterThan(250)
     await page.getByRole('dialog', { name: 'Ton' }).getByRole('button', { name: 'Ton aus', exact: true }).click()
     await expect(soundBtn).toHaveText('Ton aus')
@@ -366,6 +369,7 @@ test.describe('iPad table', () => {
     await expect(page.locator('.field .t-title')).toHaveText(panelText!)
     await expect(page.locator('.sound-btn')).toHaveText('Ton aus')
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('merryroll.sound.board')!).music)).toBe(false)
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('merryroll.sound.board')!).clockVolume)).toBe(0.9)
     // The first view after a reload is silent.
     expect(await soundLog()).toEqual([])
 

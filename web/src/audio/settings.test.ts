@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BOARD_DEFAULTS, loadSettings, PHONE_DEFAULTS, saveSettings, type KeyValueStore } from './settings'
+import { BOARD_DEFAULTS, clockGain, loadSettings, PHONE_DEFAULTS, saveSettings, type KeyValueStore } from './settings'
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore & { data: Record<string, string> } {
   const data = { ...initial }
@@ -22,8 +22,8 @@ describe('sound settings', () => {
 
   it('round-trips through storage, separately for board and phone', () => {
     const store = memoryStore()
-    saveSettings('board', { enabled: false, volume: 0.4, ambient: true, music: false, musicVolume: 0.2 }, store)
-    expect(loadSettings('board', store)).toEqual({ enabled: false, volume: 0.4, ambient: true, music: false, musicVolume: 0.2 })
+    saveSettings('board', { enabled: false, volume: 0.4, ambient: true, music: false, musicVolume: 0.2, clockVolume: 0.9 }, store)
+    expect(loadSettings('board', store)).toEqual({ enabled: false, volume: 0.4, ambient: true, music: false, musicVolume: 0.2, clockVolume: 0.9 })
     expect(loadSettings('phone', store)).toEqual(PHONE_DEFAULTS)
   })
 
@@ -40,6 +40,20 @@ describe('sound settings', () => {
     expect(loadSettings('board', odd)).toEqual({ ...BOARD_DEFAULTS, volume: 1 })
     const neg = memoryStore({ 'merryroll.sound.board': JSON.stringify({ volume: -2 }) })
     expect(loadSettings('board', neg).volume).toBe(0)
+  })
+
+  it('gives settings saved before the clock had its own level the default (TU-38)', () => {
+    const old = memoryStore({ 'merryroll.sound.board': JSON.stringify({ enabled: true, volume: 0.4, musicVolume: 0.1 }) })
+    expect(loadSettings('board', old)).toEqual({ ...BOARD_DEFAULTS, volume: 0.4, musicVolume: 0.1 })
+  })
+
+  it('makes the clock louder by default, silent at 0 and never overdrives the bell (TU-38)', () => {
+    expect(clockGain('tick', BOARD_DEFAULTS.clockVolume)).toBeGreaterThan(1.5)
+    expect(clockGain('timeUp', BOARD_DEFAULTS.clockVolume)).toBeGreaterThan(1)
+    expect(clockGain('tick', 1)).toBeGreaterThan(clockGain('tick', 0.7))
+    expect(clockGain('timeUp', 1)).toBeLessThanOrEqual(1.25)
+    expect(clockGain('tick', 0)).toBe(0)
+    expect(clockGain('timeUp', 0)).toBe(0)
   })
 
   it('never throws when storage is unavailable', () => {

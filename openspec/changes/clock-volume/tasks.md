@@ -1,0 +1,4 @@
+- [x] 1.1 Tests: Standardwert, Speichern, alte Einstellungen, Lautstärkekurve (Vitest)
+- [x] 1.2 Regler „Uhr“ und Verstärkung von Ticken und Glocke
+- [x] 1.3 Playwright: Regler sichtbar, Wert übersteht Neuladen
+- [ ] 1.4 Hörprobe am iPad (offen)

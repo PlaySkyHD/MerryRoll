@@ -136,7 +136,7 @@ describe('test mode (TU-10)', () => {
   it('records nothing while muted', () => {
     const log: { sound: SoundId; at: number }[] = []
     const out = new RecordingOutput(log)
-    out.apply({ enabled: false, volume: 0.7, ambient: false, music: false, musicVolume: 0 })
+    out.apply({ enabled: false, volume: 0.7, ambient: false, music: false, musicVolume: 0, clockVolume: 0 })
     out.play('finale')
     expect(log).toEqual([])
   })

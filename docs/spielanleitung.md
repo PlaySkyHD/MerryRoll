@@ -92,7 +92,7 @@ Wer mehr als fünf Geschenke hat, ist in manchen Bescherungen mehrmals dran. Das
 
 - Das Brett spielt kurze Weihnachtsklänge: Würfel, Hüpfer, Feld, Sterne, Minispiel, Countdown der Pantomime, Bescherung, Lichterkette, im Duell Rundenstart, „JETZT!“ (nur auf dem geteilten iPad), Rundensieg, Treffer/Daneben und Duellsieg – alles erst, wenn es ohnehin zu sehen ist – und am Ende eine Fanfare.
 - Der Ton startet erst mit der ersten Berührung (z. B. **Fortsetzen** oder **Würfeln**). Vorher bleibt das iPad still – das ist Absicht von Safari, kein Fehler.
-- Oben rechts der **Lautsprecher-Knopf** („Ton an“/„Ton aus“): darin **Ton an** / **Ton aus**, **Lautstärke** und **Kaminknistern** (leises Feuer im Hintergrund, standardmäßig aus). Das iPad merkt sich die Einstellung.
+- Oben rechts der **Lautsprecher-Knopf** („Ton an“/„Ton aus“): darin **Ton an** / **Ton aus**, **Lautstärke**, **Uhr** (Ticken von Timer und Pantomime, tickt beim Loslassen zur Probe), Musik und **Kaminknistern** (leises Feuer im Hintergrund, standardmäßig aus). Das iPad merkt sich die Einstellung.
 - Handys geben höchstens kurze, leise Hinweise (du bist dran, Eingabe offen, Abgabe angekommen) – erst nachdem man einmal aufs Handy getippt hat. Abschalten im Handy-Menü **⋮** → **Töne aus**.
 - Kein Klang verrät etwas: Abgaben klingen immer gleich, richtig oder falsch hört man erst bei der Auflösung.
 

@@ -11,7 +11,7 @@
 import type { SoundId } from './cues'
 import type { Mood } from './mood'
 import { MusicPlayer } from './music'
-import type { SoundSettings } from './settings'
+import { clockGain, type SoundSettings } from './settings'
 import { renderAmbient, renderImpulse, renderSound } from './synth'
 
 export interface SoundOutput {
@@ -22,7 +22,7 @@ export interface SoundOutput {
   /** Render the given sounds ahead of time, spread over idle timer tasks. */
   prewarm(ids: readonly SoundId[]): void
   apply(settings: SoundSettings): void
-  /** Plays `sound` in `at` seconds at `gain` (0–1, default 1), transposed by `pitch` semitones. Dropped silently while muted or not yet unlocked. */
+  /** Plays `sound` in `at` seconds at `gain` (default 1), transposed by `pitch` semitones. Dropped silently while muted or not yet unlocked. */
   play(sound: SoundId, at?: number, gain?: number, pitch?: number): void
   /** Background music for the moment; `null` = silence. */
   setMood(mood: Mood | null): void
@@ -94,7 +94,7 @@ export class WebAudioOutput implements SoundOutput {
   private ambientSource: AudioBufferSourceNode | null = null
   private ambientBuffer: AudioBuffer | null = null
   private primed = false
-  private settings: SoundSettings = { enabled: false, volume: 0, ambient: false, music: false, musicVolume: 0 }
+  private settings: SoundSettings = { enabled: false, volume: 0, ambient: false, music: false, musicVolume: 0, clockVolume: 0 }
   private music: MusicPlayer | null = null
   private mood: Mood | null = null
   private readonly pcm = new Map<SoundId, Float32Array>()
@@ -173,6 +173,7 @@ export class WebAudioOutput implements SoundOutput {
   }
 
   play(sound: SoundId, at = 0, gain = 1, pitch = 0): void {
+    if (sound === 'tick' || sound === 'timeUp') gain *= clockGain(sound, this.settings.clockVolume)
     const ctx = this.ctx
     if (!ctx || !this.bus || !this.settings.enabled || ctx.state !== 'running' || gain <= 0) return
     try {
@@ -182,7 +183,7 @@ export class WebAudioOutput implements SoundOutput {
       if (cents) src.playbackRate.value = 2 ** (cents / 1200)
       const duck = DUCK[sound]
       if (duck) this.music?.duck(Math.max(0, at), duck)
-      if (gain < 1) {
+      if (gain !== 1) {
         const g = ctx.createGain()
         g.gain.value = gain
         src.connect(g).connect(this.bus)

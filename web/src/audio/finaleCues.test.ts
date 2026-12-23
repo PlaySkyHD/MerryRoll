@@ -29,10 +29,10 @@ describe('sounds of the ceremony (TU-32)', () => {
   it('stays silent when muted', () => {
     const out = new RecordingOutput()
     const director = new BoardSoundDirector(out, () => ROLL_TIMING_3D)
-    out.apply({ enabled: false, volume: 1, ambient: false, music: true, musicVolume: 1 })
+    out.apply({ enabled: false, volume: 1, ambient: false, music: true, musicVolume: 1, clockVolume: 1 })
     director.finale(true)
     expect(out.log).toEqual([])
-    out.apply({ enabled: true, volume: 1, ambient: false, music: true, musicVolume: 1 })
+    out.apply({ enabled: true, volume: 1, ambient: false, music: true, musicVolume: 1, clockVolume: 1 })
     director.finale(false)
     expect(out.log).toHaveLength(finaleCues(false).length)
   })
