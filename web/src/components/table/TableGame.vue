@@ -295,7 +295,7 @@ const finale = createFinaleShow({
   async play() {
     // The board gets the final view first.
     await nextTick()
-    await host.value!.playFinale(view.value?.results?.winners ?? [])
+    await host.value!.playFinale(view.value?.results?.standings ?? [])
   },
   skip() {
     sounds.skip()

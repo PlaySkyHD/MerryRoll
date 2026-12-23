@@ -2,6 +2,7 @@
  * Dev-only stage for the 3D board: mock data, no server, not part of the build
  * (Vite only bundles index.html). Query: lights=0..5, gather=<field>, spread, reduced, debug,
  * gifts=5,6,5,6,5 (per seat), opened=0..n (everybody).
+ * stars=20,25,18,20,9 sets the stars per seat instead and with them all ranks of the podium.
  * finale=1 plays the ceremony with title and results panel, winners=2,4 (seats 0..4) decides who wins,
  * finale=wait only prepares it (`__finale.start()`).
  * Driven by scripts/boardshots.mjs.
@@ -24,8 +25,10 @@ if (q.has('finale')) void showFinale()
 else showBoard()
 
 async function showFinale() {
-  const winners = (q.get('winners') ?? '1').split(',').map(Number)
-  const stars = view.players.map((p) => (winners.includes(p.seat) ? 23 : 12 + ((p.seat * 3) % 7)))
+  const given = q.get('stars')?.split(',').map(Number)
+  const top = given ? given.flatMap((s, i) => (s === Math.max(...given) ? [i] : [])) : null
+  const winners = top ?? (q.get('winners') ?? '1').split(',').map(Number)
+  const stars = given ?? view.players.map((p) => (winners.includes(p.seat) ? 23 : 12 + ((p.seat * 3) % 7)))
   const standings = view.players
     .map((p) => ({
       seat: p.seat,

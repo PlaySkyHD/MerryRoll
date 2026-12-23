@@ -5,13 +5,14 @@ import { arrangeFinale, cheerPose, easeInOut, finaleShot, GATHER_HOP, GATHER_LEA
 import { CALM_PERIOD, CALM_ROCKETS, CEREMONY_ROCKETS, FINALE, flashAt } from './finaleTimeline'
 import { hopHeight, hopTravel, type FigureMotion } from './motion'
 import type { Particles } from './particles'
+import { createPodium, type Podium } from './podium'
 import type { Residents } from './residents'
 import type { BoardTiles } from './tiles'
 import type { ChristmasTree } from './tree'
 
 /**
- * Plays the finale (TU-32): everybody hops to the front of the tree, the
- * winners cheer, the star flares up, fireworks colour the snow. After
+ * Plays the finale (TU-32): a podium grows out of the snow, everybody hops
+ * to the front of the tree, last place first (TU-35), the winners cheer, the star flares up, fireworks colour the snow. After
  * `FINALE.end` or `finish()` the scene stays festive but calm behind the
  * results. `stop()` puts everything back; the board places the figures itself.
  */
@@ -58,7 +59,7 @@ const FLASH = 1.5
 export interface Finale {
   readonly active: boolean
   readonly playing: boolean
-  start(cast: readonly Performer[], winners: readonly number[], fieldOf: (seat: number) => number, tiles: BoardTiles, fields: number, done: () => void): void
+  start(cast: readonly Performer[], ranks: ReadonlyMap<number, number>, fieldOf: (seat: number) => number, tiles: BoardTiles, fields: number, done: () => void): void
   update(dt: number): void
   /** Straight to the calm end of the ceremony. */
   finish(): void
@@ -73,6 +74,7 @@ export interface Finale {
 
 export function createFinale(stage: FinaleStage): Finale {
   let fireworks: Fireworks | null = null
+  let podium: Podium | null = null
   let cast: Cast[] = []
   let tiles: BoardTiles | null = null
   let active = false
@@ -101,12 +103,13 @@ export function createFinale(stage: FinaleStage): Finale {
 
   function settle() {
     for (const c of cast) {
-      c.who.root.position.set(c.spot.x, 0, c.spot.z)
+      c.who.root.position.set(c.spot.x, c.spot.y, c.spot.z)
       c.who.root.scale.setScalar(c.spot.scale)
       c.who.motion.hop(1, 0, 0)
       c.touched = c.stops.length
     }
     stage.die.scale.setScalar(0.001)
+    podium?.update(FINALE.end)
   }
 
   function calmDown() {
@@ -167,21 +170,26 @@ export function createFinale(stage: FinaleStage): Finale {
     get playing() {
       return playing
     },
-    start(performers, winners, fieldOf, boardTiles, fields, onDone) {
+    start(performers, ranks, fieldOf, boardTiles, fields, onDone) {
       if (active) this.stop()
       if (!fireworks) {
         fireworks = createFireworks(stage.scale)
         stage.scene.add(fireworks.points)
       }
+      if (!podium) {
+        podium = createPodium()
+        stage.scene.add(podium.group)
+      }
       tiles = boardTiles
       const seats = performers.map((p) => p.seat)
-      const spots = arrangeFinale(seats, winners, (seat) => {
+      const spots = arrangeFinale(seats, (seat) => ranks.get(seat), (seat) => {
         const p = performers.find((x) => x.seat === seat)!
-        // Seen in profile and looking right: on the left wing the reindeer faces the winners.
-        return p.figure === 'reindeer' && !winners.includes(seat) ? -100 : p.root.position.x
+        // Seen in profile and looking right: on the left the reindeer faces the podium.
+        return p.figure === 'reindeer' ? -100 : p.root.position.x
       })
       const routes = new Map(performers.map((p) => [p.seat, gatherRoute(fieldOf(p.seat), spots.get(p.seat)!.x, fields)]))
-      const times = gatherTimes(performers.map((p) => ({ seat: p.seat, hops: routes.get(p.seat)!.length, winner: spots.get(p.seat)!.winner })), FINALE.climax)
+      const times = gatherTimes(performers.map((p) => ({ seat: p.seat, hops: routes.get(p.seat)!.length, rank: ranks.get(p.seat) ?? 99 })), FINALE.climax)
+      podium.build(spots.values())
       cast = performers.map((who) => {
         const spot = spots.get(who.seat)!
         const route = routes.get(who.seat)!
@@ -190,7 +198,7 @@ export function createFinale(stage: FinaleStage): Finale {
           spot,
           ...times.get(who.seat)!,
           fields: route,
-          stops: [...route.map((f) => boardTiles.fieldCenter(f)), new THREE.Vector3(spot.x, 0, spot.z)],
+          stops: [...route.map((f) => boardTiles.fieldCenter(f)), new THREE.Vector3(spot.x, spot.y, spot.z)],
           from: who.root.position.clone(),
           fromScale: who.root.scale.x,
           touched: 0,
@@ -213,6 +221,7 @@ export function createFinale(stage: FinaleStage): Finale {
         stage.die.scale.setScalar(Math.max(0.001, 1 - leave * leave))
         if (t >= FINALE.end) calmDown()
       } else calm += dt
+      if (playing) podium?.update(t)
       for (const c of cast) {
         travel(c)
         const joy = Math.min(1, (t - c.land) / 0.4)
@@ -258,6 +267,7 @@ export function createFinale(stage: FinaleStage): Finale {
       stage.sky.color.copy(skyColor)
       stage.sky.intensity = skyLevel
       if (fireworks) fireworks.points.visible = false
+      podium?.hide()
       complete()
     },
     isWinner: (seat) => cast.some((c) => c.who.seat === seat && c.spot.winner && t >= c.land),
@@ -265,7 +275,8 @@ export function createFinale(stage: FinaleStage): Finale {
       const c = cast.find((x) => x.who.seat === seat)
       if (!c) return onTile
       const leap = (t - (c.land - GATHER_LEAP)) / GATHER_LEAP
-      return onTile * (1 - Math.min(1, Math.max(0, c.touched >= c.stops.length ? 1 : leap * 1.6)))
+      const u = Math.min(1, Math.max(0, c.touched >= c.stops.length ? 1 : leap * 1.6))
+      return onTile + (c.spot.y - onTile) * u
     },
     camera(base, aspect) {
       if (calm < 0) {
@@ -281,6 +292,8 @@ export function createFinale(stage: FinaleStage): Finale {
       fireworks?.points.removeFromParent()
       fireworks?.dispose()
       fireworks = null
+      podium?.dispose()
+      podium = null
       complete()
     },
   }

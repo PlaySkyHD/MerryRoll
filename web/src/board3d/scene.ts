@@ -15,7 +15,7 @@ import { createDieResult } from './dieResult'
 import { createNightEnvironment } from './environment'
 import { buildFigure, createFigureGeometries } from './figures'
 import { createFinale } from './finale'
-import type { Shot, Triple } from './finaleStage'
+import type { SeatRank, Shot, Triple } from './finaleStage'
 import { arrangeCrowd, FIGURE_CROWD_RANK } from './crowd'
 import { createContactShadows, createHaloMaterial, createTreeAura, haloScale } from './glow'
 import { createActiveMarker } from './marker'
@@ -69,11 +69,11 @@ export interface BoardScene {
    */
   setFocusInset(bottomPx: number): void
   /**
-   * Plays the ceremony with these winners (TU-32); resolves when the results
+   * Plays the ceremony with these ranks (TU-32, TU-35); resolves when the results
    * may open. Afterwards the board stays festive until a view leaves
    * `Finished`. Rejects if something goes wrong; resolves at once with reduced motion.
    */
-  playFinale(winners: readonly number[]): Promise<void>
+  playFinale(ranks: readonly SeatRank[]): Promise<void>
   /** Jumps to the calm end of a running ceremony. */
   skipFinale(): void
   /** Releases renderer, GPU resources, listeners and tweens. */
@@ -616,13 +616,13 @@ export function createBoardScene(canvas: HTMLCanvasElement, opts: BoardSceneOpti
     fitCamera()
   }
 
-  function playFinale(winners: readonly number[]): Promise<void> {
+  function playFinale(ranks: readonly SeatRank[]): Promise<void> {
     if (disposed || reduced) return Promise.resolve()
     return new Promise<void>((resolve, reject) => {
       try {
         endFinale()
         skipAll()
-        finale.start([...figures.values()], winners, (seat) => positions.get(seat) ?? 0, tiles, fields.length, resolve)
+        finale.start([...figures.values()], new Map(ranks.map((r) => [r.seat, r.rank])), (seat) => positions.get(seat) ?? 0, tiles, fields.length, resolve)
       } catch (e) {
         endFinale()
         reject(e)

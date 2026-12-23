@@ -79,7 +79,8 @@ Wer mehr als fünf Geschenke hat, ist in manchen Bescherungen mehrmals dran. Das
 
 1. Falls Missionen aktiv waren: **Missionen aufdecken** – wer mag, liest die eigene vor.
 2. **Abschlussquiz**: drei Fragen, jede richtige Antwort 1 Stern.
-3. **Siegerehrung**: Wer die meisten Sterne hat, gewinnt – bei Gleichstand gemeinsam. Die Rangliste zeigt je Person Sechsen, Minispiele (Schätzen, Wer würde eher, Pantomime), Duelle (gewonnene Duelle), Tipps (richtige Duell-Tipps), Wichtel (verschenkte Sterne) und Quiz. **Ganzen Abend anzeigen** blendet den Verlauf des Abends ein – Etappe für Etappe jeder Wurf, jedes Feld, jedes Minispiel und Duell, Lichterketten und Bescherungen mit allen Sternen (+/−); oben lässt er sich auf eine Person filtern. **Verlauf ausblenden** macht die Ansicht wieder kompakt. Die Ansicht bleibt stehen, bis jemand **Zur Startseite** tippt.
+3. **Podest**: Auf dem 3D-Brett stehen die ersten drei Plätze auf einem Podest vor dem Baum (gleicher Platz = gleiche Höhe), dazu Feuerwerk. **Zur Siegerehrung** überspringt es.
+4. **Siegerehrung**: Wer die meisten Sterne hat, gewinnt – bei Gleichstand gemeinsam. Die Rangliste zeigt je Person Sechsen, Minispiele (Schätzen, Wer würde eher, Pantomime), Duelle (gewonnene Duelle), Tipps (richtige Duell-Tipps), Wichtel (verschenkte Sterne) und Quiz. **Ganzen Abend anzeigen** blendet den Verlauf des Abends ein – Etappe für Etappe jeder Wurf, jedes Feld, jedes Minispiel und Duell, Lichterketten und Bescherungen mit allen Sternen (+/−); oben lässt er sich auf eine Person filtern. **Verlauf ausblenden** macht die Ansicht wieder kompakt. Die Ansicht bleibt stehen, bis jemand **Zur Startseite** tippt.
 
 ## Pause und Fortsetzen
 

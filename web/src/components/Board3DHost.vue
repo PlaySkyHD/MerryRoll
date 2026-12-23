@@ -108,8 +108,8 @@ function jumpTo(view: BoardView) {
 }
 
 /** Ceremony of TU-32; rejects when there is no scene to play it. */
-function playFinale(winners: readonly number[]): Promise<void> {
-  return scene.value ? scene.value.playFinale(winners) : Promise.reject(new Error('Kein 3D-Brett'))
+function playFinale(ranks: readonly { seat: number; rank: number }[]): Promise<void> {
+  return scene.value ? scene.value.playFinale(ranks) : Promise.reject(new Error('Kein 3D-Brett'))
 }
 
 function skipFinale() {

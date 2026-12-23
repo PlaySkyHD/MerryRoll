@@ -28,7 +28,7 @@ const again = ref(false)
 const finale = createFinaleShow({
   async play() {
     await nextTick()
-    await host.value!.playFinale(props.view.results!.winners)
+    await host.value!.playFinale(props.view.results!.standings)
   },
   skip: () => host.value?.skipFinale(),
   onChange(playing) {
