@@ -121,7 +121,8 @@ async function onFinish(p: SkillProgress) {
   finished.value = { score: p.score, attempts: [...p.attempts] }
   progress.value = finished.value
   const cmd: GameCommand = { type: 'SubmitSkillResult', taskId: props.taskId, round: props.round, seat: props.seat, score: p.score, attemptPoints: [...p.attempts] }
-  for (let i = 0; i < 8 && alive; i++) {
+  // Until it arrived: with nobody left to send it the duel would wait forever.
+  while (alive) {
     sendState.value = 'sending'
     const r = await props.send(cmd)
     if (accepted(r)) {
